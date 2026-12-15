@@ -49,22 +49,22 @@
   .cover-foot .barcode { height: 6mm; }
 
   /* Missionskarte */
-  .mhead { display: flex; align-items: center; justify-content: space-between; margin-top: 4mm; }
+  .mhead { display: flex; align-items: center; justify-content: space-between; margin-top: 3mm; }
   .mno { display: flex; align-items: baseline; gap: 2mm; }
   .mno .outline { font-size: 46pt; line-height: .9; -webkit-text-stroke: .45mm #000; }
   .mno span { font-family: Consolas, monospace; font-size: 10pt; }
   .mlabel { font-size: 8pt; letter-spacing: .35em; text-transform: uppercase; margin-top: 1mm; }
-  .order { position: relative; margin-top: 4mm; border: .5mm solid #000; border-radius: 3mm; padding: 6mm 4mm 5mm; min-height: 46mm; display: grid; place-items: center; text-align: center; }
+  .order { position: relative; margin-top: 4mm; border: .5mm solid #000; border-radius: 3mm; padding: 6mm 4mm 5mm; min-height: 42mm; display: grid; place-items: center; text-align: center; }
   .order::before { content: "AUFTRAG"; position: absolute; top: -2.3mm; left: 4mm; background: #fff; padding: 0 1.5mm; font-size: 7pt; letter-spacing: .3em; }
   .order p { font-size: 15.5pt; line-height: 1.25; font-weight: 600; }
   .order p.s { font-size: 13pt; } .order p.xs { font-size: 11pt; }
   .meta { display: grid; grid-template-columns: 1fr 1fr; margin-top: 4mm; border: .3mm solid #000; border-radius: 2mm; }
   .meta > div { padding: 1.8mm 2.5mm; } .meta > div + div { border-left: .3mm solid #000; }
   .meta small { display: block; font-size: 6.5pt; letter-spacing: .2em; text-transform: uppercase; }
-  .meta b { font-size: 11pt; }
-  .done { margin-top: 4mm; display: grid; grid-template-columns: 9mm 1fr; gap: 3mm; align-items: center; }
-  .done .box { width: 9mm; height: 9mm; border: .6mm solid #000; border-radius: 1.5mm; }
-  .done .sig { border-bottom: .3mm solid #000; height: 9mm; display: flex; align-items: flex-end; font-size: 7pt; letter-spacing: .15em; text-transform: uppercase; padding-bottom: .8mm; }
+  .meta b { font-size: 11pt; overflow-wrap: anywhere; }
+  .done { margin-top: 3mm; display: grid; grid-template-columns: 8mm 1fr; gap: 3mm; align-items: center; }
+  .done .box { width: 8mm; height: 8mm; border: .6mm solid #000; border-radius: 1.5mm; }
+  .done .sig { border-bottom: .3mm solid #000; height: 8mm; display: flex; align-items: flex-end; font-size: 7pt; letter-spacing: .15em; text-transform: uppercase; padding-bottom: .8mm; }
   .tiny { font-size: 7pt; letter-spacing: .12em; text-transform: uppercase; }
   .mfoot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; padding-top: 2mm; border-top: .3mm dashed #000; }
   .eye { position: absolute; right: 7mm; bottom: 20mm; width: 16mm; height: 16mm; fill: none; stroke: #000; stroke-width: .8; opacity: .9; }
@@ -117,7 +117,7 @@
       <div class="meta"><div><small>Schwierigkeit</small><span class="stars">${'★'.repeat(x.d)}${'☆'.repeat(5 - x.d)}</span></div><div><small>Belohnung</small><b>${x.d} ${x.d === 1 ? 'Punkt' : 'Punkte'}</b></div></div>
       <div class="meta" style="margin-top:2mm"><div><small>Agent:in</small><b>${esc(name)}</b></div><div><small>Deckname</small><b class="mono" style="font-size:9.5pt">${esc(code).toUpperCase()}</b></div></div>
       <div class="done"><div class="box"></div><div class="sig">Erfüllt · Uhrzeit: ________</div></div>
-      <div class="mfoot"><span class="tiny">Gültig bis ${endD} · ${endT}</span><span class="tiny">Bis zur Erfüllung geheim</span></div>
+      <div class="mfoot"><span class="tiny">Gültig bis ${endD} · ${endT}</span><span class="tiny">Geheim bis erfüllt</span></div>
     </div>`;
   };
 
