@@ -317,6 +317,7 @@ const newMissions = [
 ]
 ];
 newMissions.forEach((missions, i) => {
-  missions.forEach((t, j) => D.missions.push({id: 'M'+(i+1)+'-'+String(j+81).padStart(3,'0'), t, d: i+1}));
+  const minPlayers = [2,2,3,4,5][i];
+  missions.forEach((t, j) => D.missions.push({id: 'M'+(i+1)+'-'+String(j+81).padStart(3,'0'), t, d: i+1, minPlayers}));
 });
 })();

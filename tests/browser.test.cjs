@@ -34,7 +34,7 @@ async function checkNight(browser) {
     const card = (await state()).classic.card;
     if (expectedGame !== 'random') assert.equal(card.gameId, expectedGame);
     else assert.notEqual(card.gameId, 'random');
-    if (result === 'ok') await click('timer-toggle');
+    if (result === 'ok' && await page.locator('#btnTimer').isEnabled()) await click('timer-toggle');
     await page.locator(`[data-action="answer"][data-kind="${result}"]`).click();
     return card;
   };
@@ -45,10 +45,15 @@ async function checkNight(browser) {
   assert.equal(await page.locator('#btnMotion').getAttribute('aria-pressed'), 'false');
   await page.locator('.world-classic').click();
   await route('classic');
-  const games = await page.locator('#gameGrid button').evaluateAll(nodes => nodes.map(n => n.dataset.id));
+  const games = await page.locator('#gameGrid .tile').evaluateAll(nodes => nodes.map(n => n.dataset.id));
   assert.equal(games.length, 13);
-  await page.locator('[data-id="erklaer"]').click();
+  assert.equal(await page.locator('#gameGrid .game-options').count(), 13);
+  await page.getByRole('button',{name:'Einstellungen für Erklärbär'}).click();
   await route('classic-setup');
+  assert.equal(await page.locator('#classicSeconds').inputValue(), '75');
+  assert.ok(await page.locator('#classicSeconds').evaluate(el => el === document.activeElement));
+  await page.locator('#classicSeconds').fill('100');
+  await page.locator('#classicHouseRules').fill('Fremdwörter sind erlaubt.');
   while (await page.locator('[data-edit="player"]').count() > 5) await page.locator('[data-action="del-player"]').last().click();
   for (const [i, name] of names.entries()) await page.locator('[data-edit="player"]').nth(i).fill(name);
   while (Number(await page.locator('[data-step="rounds"] output').textContent()) > 1) {
@@ -56,6 +61,8 @@ async function checkNight(browser) {
   }
   await click('start-classic');
   await route('classic-play');
+  assert.equal(await page.locator('#timerNum').textContent(), '100');
+  assert.match(await page.locator('#classicTurnHouseRules').textContent(), /Fremdwörter/);
   await page.locator('[data-action="answer"][data-kind="ok"]').click();
   assert.equal(await page.locator('#curName').textContent(), 'Niels');
   const first = await playTurn('ok', names[0], 'erklaer');
@@ -128,18 +135,33 @@ async function checkNight(browser) {
     await page.locator(`[data-id="${game}"]`).click();
     await route('classic-setup');
     assert.ok(await page.locator('[data-edit="player"]').first().isDisabled());
+    if (game === 'quiz') await page.locator('#classicUntimed').check();
+    if (game === 'random') await page.locator('#classicSeconds').fill('95');
     await click('start-classic');
     await route('classic-play');
-    for (const [i, name] of names.entries()) await playTurn(game === 'panto' && i === 0 ? 'ok' : 'skip', name, game);
+    if (game === 'quiz') {
+      assert.equal(await page.locator('#timerNum').textContent(), '∞');
+      assert.ok(await page.locator('#btnTimer').isDisabled());
+    }
+    let lastRandom;
+    for (const [i, name] of names.entries()) {
+      if (game === 'random') assert.equal(await page.locator('#timerNum').textContent(), '95');
+      const card = await playTurn(['panto','quiz'].includes(game) && i === 0 ? 'ok' : 'skip', name, game);
+      if (game === 'random') {
+        assert.notEqual(card.gameId, lastRandom);
+        assert.equal((await state()).classic.turnTime, 95);
+        lastRandom = card.gameId;
+      }
+    }
     await route('classic-scores');
     console.log('Classic: vollständig gespielt: ' + game);
   }
   assert.equal((await state()).champ.history.length, 13);
   assert.deepEqual((await state()).champ.history.find(r => r.label === 'Pantomime').winners, ['p0']);
-  assert.equal((await state()).champ.history.filter(r => r.winners.length === 0).length, 11);
+  assert.equal((await state()).champ.history.filter(r => r.winners.length === 0).length, 10);
   await page.getByRole('button', { name: 'Gesamtwertung' }).click();
   await route('classic-champ');
-  assert.deepEqual(await page.locator('#champRanking .rank-pts').allTextContents(), ['6','3','0','0','0']);
+  assert.deepEqual(await page.locator('#champRanking .rank-pts').allTextContents(), ['9','3','0','0','0']);
   await click('finish-champ');
   await route('ceremony');
   assert.equal(await page.locator('#cerName').textContent(), 'Niels');
@@ -181,6 +203,12 @@ async function checkNight(browser) {
   await page.reload();
   await route('menu');
   assert.equal((await state()).vag.missions, null);
+  await page.locator('.world-classic').click();
+  await route('classic');
+  await page.getByRole('button',{name:'Einstellungen für Erklärbär'}).click();
+  await route('classic-setup');
+  assert.equal(await page.locator('#classicSeconds').inputValue(), '75');
+  assert.equal(await page.locator('#classicHouseRules').inputValue(), '');
   assert.deepEqual(errors, []);
   console.log('PASS: 1366×768, 13 Classic-Spiele × 5 Personen, Gleichstand, Nullrunden, Weltenwechsel, Reload, ' + (5 * missionCount) + ' unterschiedliche Missionen, Reihenfolge und Inhalt aller fünf Druckpakete, getrennte Siegerehrungen und Komplett-Reset.');
 }

@@ -47,15 +47,15 @@ window.PP_DATA = {
     { id: 'kritzel',  name: 'Kritzelduell',       kind: 'Zeichnen',    icon: 'pencil',   tone: 'violet', players: 'ab 3', time: 90,
       desc: 'Auf Zeit zeichnen, die anderen raten den Begriff.' },
     { id: 'quiz',     name: 'Blitzquiz',          kind: 'Wissen',      icon: 'bolt',     tone: 'gold',   players: 'ab 2', time: 30,
-      desc: 'Kurze Wissensfragen – wer zuerst weiß, punktet.' },
+      desc: 'Die aktive Person beantwortet eine Wissensfrage der Spielleitung.' },
     { id: 'summ',     name: 'Summ den Hit',       kind: 'Musik',       icon: 'music',    tone: 'ice',    players: 'ab 3', time: 45,
       desc: 'Melodie summen, die anderen erraten den Titel.' },
     { id: 'werbin',   name: 'Wer bin ich?',       kind: 'Raten',       icon: 'question', tone: 'violet', players: 'ab 3', time: 120,
       desc: 'Karte an die Stirn, nur Ja/Nein-Fragen erlaubt.' },
     { id: 'challenge',name: 'Silvester-Challenge',kind: 'Wettbewerb',  icon: 'trophy',   tone: 'gold',   players: 'ab 2', time: 60,
-      desc: 'Geschick, Tempo, Balance – kleine Duelle für alle.' },
+      desc: 'Kurze Kreativ- und Denkaufgaben, die die Spielleitung bewertet.' },
     { id: 'reim',     name: 'Reimkette',          kind: 'Wortspiel',   icon: 'link',     tone: 'ice',    players: 'ab 3', time: 45,
-      desc: 'Reihum reimen, wer hängt, fliegt aus der Runde.' }
+      desc: 'Nenne drei verschiedene Wörter, die sich auf das Startwort reimen.' }
   ],
 
   cards: {

@@ -235,6 +235,10 @@ body[data-view="vag-dash"] .topbar:hover { opacity: 1; }
 
 /* 5.2 Spielauswahl-Kacheln */
 .tile-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-5); }
+.game-choice { position: relative; display: grid; min-width: 0; }
+.game-choice .tile-sel { right: 68px; }
+.game-options { position: absolute; top: 14px; right: 14px; z-index: 1; width: 42px; height: 42px; }
+.game-options .ic { width: 20px; height: 20px; }
 .tile { --c: var(--gold); position: relative; overflow: hidden; text-align: left; min-height: 270px; padding: 28px; border-radius: var(--r-lg); display: flex; flex-direction: column; gap: 10px; background: radial-gradient(400px 260px at 100% 0%, color-mix(in srgb, var(--c) 22%, transparent), transparent 70%), var(--grad-panel); border: 1px solid var(--line); box-shadow: var(--shadow-1); transition: transform var(--dur-3) var(--ease-out), border-color var(--dur-3), box-shadow var(--dur-3); animation: tileIn var(--dur-4) var(--ease-out) both; animation-delay: calc(var(--i) * 55ms); }
 .tile:hover { transform: translateY(-6px); border-color: color-mix(in srgb, var(--c) 60%, transparent); box-shadow: var(--shadow-1), 0 0 50px -14px var(--c); }
 .tile-icon { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); margin-bottom: 8px; transition: transform var(--dur-4) var(--ease-spring); }
@@ -252,6 +256,13 @@ body[data-view="vag-dash"] .topbar:hover { opacity: 1; }
 /* 5.3 Setup */
 .setup-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr); gap: var(--sp-5); flex: 1; min-height: 0; }
 .setup-main, .vag-config { padding: 32px; overflow: auto; }
+.classic-untimed { display: flex; align-items: center; gap: 8px; }
+.classic-untimed input { width: 18px; height: 18px; accent-color: var(--gold); }
+#classicHouseRules { min-height: 64px; resize: vertical; }
+.classic-rule-note { position: relative; flex: none; color: var(--text-2); }
+.classic-rule-note summary { cursor: pointer; }
+.classic-rule-popover { position: absolute; z-index: 4; right: 0; top: calc(100% + 12px); width: min(390px, 60vw); padding: 16px; }
+.classic-rule-note p { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .vag-levels { border: 0; min-width: 0; margin: 0 0 12px; padding: 0; }
 .vag-levels > div { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .vag-levels label { display: flex; align-items: center; gap: 6px; min-height: 36px; cursor: pointer; }

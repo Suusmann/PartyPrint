@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PartyPrint</title>
+<link rel="icon" href="partyprint.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
@@ -100,13 +101,19 @@
       <div class="panel setup-main" id="setupMain"></div>
       <aside class="panel setup-side">
         <h3 class="h3">Spielregeln</h3>
+        <p id="classicDefaultRules" class="muted small"></p>
         <div class="field">
           <label>Runden</label>
           <div class="stepper" data-step="rounds" data-min="1" data-max="10" data-inc="1"></div>
         </div>
         <div class="field">
-          <label>Zeit pro Zug</label>
-          <div class="stepper" data-step="turnTime" data-min="15" data-max="180" data-inc="15" data-unit="s"></div>
+          <label for="classicSeconds">Sekunden pro Zug</label>
+          <input class="input input-mono" id="classicSeconds" type="number" min="10" max="600" step="1" value="75">
+        </div>
+        <label class="classic-untimed"><input id="classicUntimed" type="checkbox"> Ohne Zeitlimit spielen</label>
+        <div class="field">
+          <label for="classicHouseRules">Hausregeln (optional)</label>
+          <textarea class="input" id="classicHouseRules" maxlength="280" rows="2" placeholder="Was gilt für eure Runde?"></textarea>
         </div>
         <div class="summary" id="setupSummary"></div>
         <button class="btn btn-gold btn-lg btn-block" data-action="start-classic"><span data-icon="play"></span>Spiel starten</button>
@@ -123,6 +130,13 @@
         <b id="playRound">1</b><span class="muted">/ <span id="playRounds">3</span></span>
       </div>
       <div class="turn-dots" id="turnDots"></div>
+      <details class="classic-rule-note">
+        <summary>Spielregeln</summary>
+        <div class="panel classic-rule-popover">
+          <p id="classicTurnRules"></p>
+          <p id="classicTurnHouseRules" hidden></p>
+        </div>
+      </details>
       <button class="btn btn-ghost btn-sm" data-action="go" data-to="classic-scores"><span data-icon="trophy"></span>Punktestand</button>
     </div>
 
@@ -148,7 +162,7 @@
             <circle class="timer-ticks" cx="170" cy="170" r="164"/>
             <circle class="timer-ring" id="timerRing" cx="170" cy="170" r="150"/>
           </svg>
-          <div class="timer-num"><b id="timerNum">60</b><span>Sekunden</span></div>
+          <div class="timer-num"><b id="timerNum">60</b><span id="timerUnit">Sekunden</span></div>
         </div>
         <div class="timer-ctl">
           <button class="btn btn-ice" id="btnTimer" data-action="timer-toggle"><span data-icon="play"></span>Start</button>

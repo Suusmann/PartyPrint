@@ -1735,203 +1735,203 @@
   "reim": [
     {
       "term": "Haus",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Maus",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Nacht",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Licht",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Stern",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Hand",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Wand",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Tisch",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Fisch",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Ball",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Fall",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Stein",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Bein",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Baum",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Traum",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Tür",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Tier",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Zeit",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Kleid",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Geld",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Welt",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Wind",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Kind",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Hut",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Mut",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Weg",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Steg",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Sonne",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Tonne",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Regen",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Segen",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Fluss",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Kuss",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Meer",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Schere",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Wort",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Ort",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Sand",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Land",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Saal",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Zahl",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Brot",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Rot",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Boot",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Feld",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Herz",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Schmerz",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Klang",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Gesang",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     },
     {
       "term": "Spiel",
-      "hint": "Reihum je ein neues Reimwort innerhalb von fünf Sekunden. Der aktive Spieler erhält einen Punkt, wenn er drei gültige Wörter schafft."
+      "hint": "Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen."
     }
   ],
   "summ": [
@@ -2219,7 +2219,7 @@
   ],
   "challenge": [
     {
-      "term": "Nenne in 20 Sekunden fünf Tiere.",
+      "term": "Nenne fünf Tiere.",
       "hint": "Spielleitung bestätigt die Aufgabe. Freiwillig, sicher und ohne körperliches Risiko."
     },
     {
@@ -2231,7 +2231,7 @@
       "hint": "Spielleitung bestätigt die Aufgabe. Freiwillig, sicher und ohne körperliches Risiko."
     },
     {
-      "term": "Nenne fünf Filme in 30 Sekunden.",
+      "term": "Nenne fünf Filme.",
       "hint": "Spielleitung bestätigt die Aufgabe. Freiwillig, sicher und ohne körperliches Risiko."
     },
     {
@@ -2239,7 +2239,7 @@
       "hint": "Spielleitung bestätigt die Aufgabe. Freiwillig, sicher und ohne körperliches Risiko."
     },
     {
-      "term": "Zeichne in 30 Sekunden einen erkennbaren Elefanten.",
+      "term": "Zeichne einen erkennbaren Elefanten.",
       "hint": "Spielleitung bestätigt die Aufgabe. Freiwillig, sicher und ohne körperliches Risiko."
     },
     {

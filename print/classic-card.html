@@ -68,7 +68,7 @@
     erklaer: { term: 'Feuerwerk', taboo: 'Rakete|Silvester|Himmel|knallen|bunt' },
     panto: { term: 'Schlittschuhlaufen' }, kritzel: { term: 'Schneemann mit Sonnenbrille' },
     quiz: { term: 'Wie viele Sekunden hat eine Stunde?', answer: '3600' }, summ: { term: 'Ein bekanntes Weihnachtslied' },
-    werbin: { term: 'Pinguin' }, challenge: { term: 'Nenne in 20 Sekunden fünf Tiere.' }, reim: { term: 'Nacht' },
+    werbin: { term: 'Pinguin' }, challenge: { term: 'Nenne fünf Tiere.' }, reim: { term: 'Nacht' },
     drei: { term: 'Gelbe Lebensmittel' }, rueckwaerts: { term: 'RAKETE', answer: 'E T E K A R' }
   }[type] || {};
   const term = P('term', DEMO.term || 'Begriff'), hint = P('hint', '');
@@ -80,16 +80,16 @@
   const BODY = {
     oneword:()=>termBox('Ein einziges Hinweiswort')+'<div class="hint">'+esc(hint||'Keine Wortteile, keine weiteren Hinweise.')+'</div>',
     sound:()=>termBox('Geräusch darstellen')+'<div class="hint">'+esc(hint||'Keine Wörter und keine Gesten.')+'</div>',
-    drei: () => termBox('Kategorie') + '<div class="hint">Nenne drei verschiedene passende Antworten, bevor der Countdown endet.</div><div class="lines"><div>1.</div><div>2.</div><div>3.</div></div>',
+    drei: () => termBox('Kategorie') + '<div class="hint">Nenne drei verschiedene passende Antworten, innerhalb eurer vereinbarten Zeit.</div><div class="lines"><div>1.</div><div>2.</div><div>3.</div></div>',
     rueckwaerts: () => termBox('Wort vorlesen') + `<div class="hint">Wort verdeckt halten. Der aktive Spieler buchstabiert es rückwärts.</div><div class="fold"><div class="ans">${esc(P('answer', DEMO.answer))}</div></div>`,
     erklaer: () => termBox('Erkläre diesen Begriff') + `<div class="sec"><h4>Diese Wörter sind tabu</h4><ul class="xlist">${P('taboo', DEMO.taboo || '').split('|').filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`,
     panto: () => termBox('Stelle dar') + `<div class="pict">${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Kein Wort')}${crossed('M5 9v6h3l5 4V5L8 9z', 'Kein Ton')}${crossed('M4 6h16v12H4zM8 10h8M8 14h5', 'Keine Schrift')}</div>` + `<div class="hint">${esc(hint || 'Nur Gesten und Mimik – dein Team rät.')}</div>`,
     kritzel: () => termBox('Zeichne') + `<div class="pict">${crossed('M6 18L12 5l6 13M8.5 13h7', 'Buchstaben')}${crossed('M8 6h6l-6 12M16 10v8', 'Zahlen')}${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Sprechen')}</div>` + `<div class="hint">${esc(hint || 'Nur zeichnen – keine Pfeile auf Gegenstände im Raum.')}</div>`,
     quiz: () => termBox('Frage') + `<div class="hint">Spielleitung liest vor · Aktive Person antwortet.</div><div class="fold"><div class="ans">${esc(P('answer', DEMO.answer || hint.replace(/^Antwort:\s*/, '') || '—'))}</div></div>`,
-    summ: () => termBox('Summe diesen Titel') + `<svg class="staff" viewBox="0 0 200 40"><path d="M0 8h200M0 15h200M0 22h200M0 29h200M0 36h200"/><path d="M40 29a4 3 0 11-8 0 4 3 0 018 0zM40 29V6M90 22a4 3 0 11-8 0 4 3 0 018 0zM90 22V2M140 15a4 3 0 11-8 0 4 3 0 018 0zM140 15V-4"/></svg>` + `<div class="pict">${crossed('M4 6h16v12H4zM8 10h8M8 14h5', 'Kein Text')}${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Kein Titel')}<div><svg viewBox="0 0 24 24"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2"/></svg>45 Sek.</div></div>`,
+    summ: () => termBox('Summe diesen Titel') + `<svg class="staff" viewBox="0 0 200 40"><path d="M0 8h200M0 15h200M0 22h200M0 29h200M0 36h200"/><path d="M40 29a4 3 0 11-8 0 4 3 0 018 0zM40 29V6M90 22a4 3 0 11-8 0 4 3 0 018 0zM90 22V2M140 15a4 3 0 11-8 0 4 3 0 018 0zM140 15V-4"/></svg>` + `<div class="pict">${crossed('M4 6h16v12H4zM8 10h8M8 14h5', 'Kein Text')}${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Kein Titel')}<div><svg viewBox="0 0 24 24"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2"/></svg>Timer</div></div>`,
     werbin: () => `<div class="forehead"><i class="t"></i><b>${esc(term)}</b><i class="b"></i></div><div class="hint" style="margin-top:0">Nicht selbst ansehen! An die Stirn halten · nur Ja/Nein-Fragen.</div>`,
     challenge: () => termBox('Die Challenge') + `<div class="hint">${esc(hint || 'Spielleitung entscheidet bei Gleichstand.')}</div><div class="lines"><div>Aufgabe erfüllt:</div></div>`,
-    reim: () => termBox('Startwort') + `<div class="sec"><h4>Reimkette – 3 gültige Reime für den aktiven Spieler</h4><div class="lines">${[1, 2, 3, 4, 5, 6].map(n => `<div><span>${n}.</span></div>`).join('')}</div></div>`
+    reim: () => termBox('Startwort') + `<div class="sec"><h4>Reimkette – 3 gültige Reime für den aktiven Spieler</h4><div class="lines">${[1, 2, 3].map(n => `<div><span>${n}.</span></div>`).join('')}</div></div>`
   };
 
   document.getElementById('card').innerHTML = `

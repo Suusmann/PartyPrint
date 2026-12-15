@@ -9,8 +9,10 @@
     <AssemblyName>PartyPrint.Windows</AssemblyName>
     <Product>PartyPrint</Product>
     <Version>1.5.0</Version>
+    <ApplicationIcon>PartyPrint.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="PartyPrint.ico" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3800.47" />
     <Content Include="../prototype/**/*" Link="prototype/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="../print/**/*" Exclude="../print/screens/**/*" Link="print/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

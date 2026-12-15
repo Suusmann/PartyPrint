@@ -13,6 +13,7 @@ function mix(count, levels=[1,2,3,4,5]){
  });
 }
 function missionFits(m,n){
+ if(m.minPlayers)return n>=m.minPlayers;
  const t=m.t.toLowerCase();
  if(n<5&&(/vier andere|vier mitspieler|vier personen|vier freunde|drei andere.*vier|drei andere.*einen vier|drei.*ein weiterer|drei.*einen vierten/.test(t)))return false;
  if(n<4&&(/drei (andere|mitspieler|personen|freunde|leute|spieler)|zwei.*ein(en|em)? dritt/.test(t)))return false;
