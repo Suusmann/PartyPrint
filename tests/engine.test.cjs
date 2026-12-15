@@ -23,11 +23,15 @@ for(const level of [1,2,3,4,5]){
  assert.ok(packs.every(p=>p.items.length===15&&p.items.every(m=>m.d===level)));
 }
 assert.throws(()=>E.allocate([{id:1,name:'Niels'},{id:2,name:'niels'}],10,D.missions),/eindeutige/);
-const all=E.cardDeck(D,'random');assert.equal(all.length,581);assert.equal(new Set(all.map(c=>c.id)).size,581);
+const all=E.cardDeck(D,'random');assert.equal(all.length,631);assert.equal(new Set(all.map(c=>c.id)).size,631);
 assert.equal(E.cardDeck(D,'drei').length,50);
 assert.equal(E.cardDeck(D,'rueckwaerts').length,50);
+const memory = E.cardDeck(D,'merkduell');
+assert.equal(memory.length,50);
+assert.equal(new Set(memory.map(card => card.term)).size,50);
+assert.ok(memory.every(card => new Set(card.term.split(' · ')).size === 5));
 assert.deepEqual(E.ranked([{points:2},{points:2},{points:1}]).map(x=>x.rank),[1,1,3]);
-console.log('PASS: 500 einzigartige Missionen, 100 Standardziehungen, 75 einzigartige Aufträge je Einzelstufe, 581 Classic-Karten.');
+console.log('PASS: 500 einzigartige Missionen, 100 Standardziehungen, 75 einzigartige Aufträge je Einzelstufe, 631 Classic-Karten.');
 assert.deepEqual([1,2,3,4,5].map(d=>D.missions.filter(m=>m.d===d).length),[100,100,100,100,100]);
 const roster=[{id:'p0',name:'A'},{id:'p1',name:'B'},{id:'p2',name:'C'}];
 let ledger=E.awardRound([],'G1',1,roster,{p0:1,p1:0});

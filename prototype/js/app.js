@@ -122,15 +122,17 @@
     sound: 'Stelle den Begriff nur mit Geräuschen dar. Worte und Gesten sind aus. Ein richtiger Treffer zählt.',
     drei: 'Nenne drei unterschiedliche, passende Beispiele zur Kategorie.',
     rueckwaerts: 'Tragt die Namen im Uhrzeigersinn ein. Die erste Person zieht die Karte und liest das Wort vor. Die nächste Person buchstabiert rückwärts und bekommt bei Erfolg den Punkt. Beide Rollen rücken pro Zug einen Platz weiter. Beispiel: LAMPE → E – P – M – A – L.',
+    merkduell: 'Die nächste Person im Uhrzeigersinn liest die fünf Wörter einmal vor und hält die Karte verdeckt. Dann startet der Countdown. Die aktive Person bekommt einen Punkt für mindestens drei richtige Wörter in beliebiger Reihenfolge.',
     random: 'Die Karten wechseln zwischen den Minispielen. Die Regel des gezogenen Kartentyps gilt für den Zug.'
   };
-  const classicTimes = { erklaer:75, panto:75, kritzel:120, quiz:45, summ:60, werbin:150, challenge:90, reim:60, oneword:45, sound:60, drei:45, rueckwaerts:45, random:75 };
+  const classicTimes = { erklaer:75, panto:75, kritzel:120, quiz:45, summ:60, werbin:150, challenge:90, reim:60, oneword:45, sound:60, drei:45, rueckwaerts:45, merkduell:60, random:75 };
   const classicOptions = id => S.settings.classicOptions?.[id] || {};
   const defaultClassicTime = id => classicTimes[id] ?? game().time;
   let focusClassicOptions = false;
   const participants = () => (S.classic.mode === 'single' ? S.classic.players : S.classic.teams);
   function classicTurn(g = activeGame()) {
     const roster = participants(), index = S.classic.turnIdx % roster.length;
+    if (g.id === 'merkduell') return { solver: roster[index], reader: roster[(index + 1) % roster.length] };
     if (g.id !== 'rueckwaerts') return { solver: roster[index], reader: null };
     if (S.classic.gameId === 'rueckwaerts') {
       return { solver: roster[(index + 1) % roster.length], reader: roster[index] };
@@ -308,7 +310,7 @@
     const av = $('#curAvatar'); av.className = 'avatar avatar-xl tone-' + p.tone; av.textContent = (p.name || '?').charAt(0).toUpperCase();
     $('#curName').textContent = p.name;
     const soloTask = ['quiz','werbin','challenge','reim','drei','rueckwaerts'].includes(g.id);
-    $('#curRole').textContent = reader ? 'Buchstabiert' : 'Am Zug';
+    $('#curRole').textContent = g.id === 'rueckwaerts' ? 'Buchstabiert' : g.id === 'merkduell' ? 'Merkt die Wörter' : 'Am Zug';
     $('#curSub').textContent = reader
       ? (c.mode === 'teams' ? participantVoice(p) + ' · ' : '') + 'Karte ziehen und vorlesen: ' + participantVoice(reader)
       : c.mode === 'teams' ? 'Für das Team am Zug: ' + participantVoice(p) : soloTask ? 'Die Spielleitung wertet' : 'Alle anderen raten mit';
@@ -638,11 +640,49 @@
     const frame=$('#secretPrintFrame');frame.onload=()=>{frame.contentWindow.postMessage({type:'partyprint-print'},'*');};
     frame.src=url;toast(title+' · Druckdialog angefordert (Drucker auswählen)','printer');
   }
-  function openPrint(url, title) {
-    $('#printTitle').textContent = title; $('#printFrame').src = url;
+  const previewFrame = $('#printFrame');
+  const certificateName = $('#certificateName');
+  const certificateNameField = $('#certificateNameField');
+  const doPrintButton = $('[data-action="do-print"]');
+  function fitPrintPreview() {
+    const box = previewFrame.parentElement;
+    const scale = Math.min(box.clientWidth / 378, box.clientHeight / 567);
+    previewFrame.style.transform = `scale(${scale})`;
+    previewFrame.style.marginLeft = (box.clientWidth - 378 * scale) / 2 + 'px';
+  }
+  new ResizeObserver(fitPrintPreview).observe(previewFrame.parentElement);
+  function updateCertificatePreview() {
+    if (certificateNameField.hidden) return;
+    doPrintButton.disabled = !certificateName.value.trim();
+    previewFrame.contentWindow?.postMessage({type:'partyprint-certificate-name',name:certificateName.value},'*');
+  }
+  certificateName.addEventListener('input', updateCertificatePreview);
+  function openPrint(url, title, editableName = false) {
+    $('#printTitle').textContent = title;
+    certificateName.value = editableName ? S.ceremony.ranking[0].name : '';
+    certificateNameField.hidden = !editableName;
+    doPrintButton.disabled = false;
+    previewFrame.onload = editableName ? updateCertificatePreview : null;
+    previewFrame.src = url;
     $('#printModal').classList.add('open'); $('#printModal').setAttribute('aria-hidden', 'false');
   }
-  function closePrint() { $('#printModal').classList.remove('open'); $('#printModal').setAttribute('aria-hidden', 'true'); $('#printFrame').src='about:blank'; }
+  function closePrint() {
+    $('#printModal').classList.remove('open'); $('#printModal').setAttribute('aria-hidden', 'true');
+    previewFrame.onload = null;
+    previewFrame.src = 'about:blank';
+  }
+  function printPreview() {
+    let url = previewFrame.getAttribute('src');
+    const message = {type:'partyprint-print'};
+    if (!certificateNameField.hidden) {
+      if (!certificateName.value.trim()) return;
+      const personalized = new URL(url, location.href);
+      personalized.searchParams.set('name', certificateName.value);
+      url = personalized.href;
+      message.name = certificateName.value;
+    }
+    if (!nativePrint(url, $('#printTitle').textContent)) previewFrame.contentWindow.postMessage(message,'*');
+  }
 
   function renderTemplates() {
     const tpls = [
@@ -745,13 +785,13 @@
 
     'toggle-mission': el => { if(Date.now()<new Date(S.vag.end).getTime())return; const r = S.vag.results[el.dataset.p] ||= []; const j = +el.dataset.j; const k = r.indexOf(j); k < 0 ? r.push(j) : r.splice(k, 1); renderEval(); },
     evaluate,
-    'print-certificate': () => openPrint(PRINT.cert(), 'Siegerurkunde'),
+    'print-certificate': () => openPrint(PRINT.cert(), 'Siegerurkunde', S.ceremony.source === 'vag'),
     'replay-ceremony': () => { renderCeremony(); playCeremony(); },
     'open-tpl': el => openPrint(el.dataset.u + '?embed=1', el.dataset.t),
     'refresh-printer':refreshPrinter,
     'test-print': () => { openDrawer(false); openPrint('../print/classic-card.html?embed=1', 'Testetikett'); },
     'close-print': closePrint,
-    'do-print': () => { if(!nativePrint($('#printFrame').getAttribute('src'),$('#printTitle').textContent))$('#printFrame').contentWindow.postMessage({type:'partyprint-print'},'*'); }
+    'do-print': printPreview
   };
   document.addEventListener('click', e => { const el = e.target.closest('[data-action]'); if (el && A[el.dataset.action]) { e.preventDefault(); if(!el.disabled){A[el.dataset.action](el,e);persist();} } });
   document.addEventListener('input', e => {

@@ -46,8 +46,8 @@ async function checkNight(browser) {
   await page.locator('.world-classic').click();
   await route('classic');
   const games = await page.locator('#gameGrid .tile').evaluateAll(nodes => nodes.map(n => n.dataset.id));
-  assert.equal(games.length, 13);
-  assert.equal(await page.locator('#gameGrid .game-options').count(), 13);
+  assert.equal(games.length, 14);
+  assert.equal(await page.locator('#gameGrid .game-options').count(), 14);
   await page.getByRole('button',{name:'Einstellungen für Erklärbär'}).click();
   await route('classic-setup');
   assert.equal(await page.locator('#classicSeconds').inputValue(), '75');
@@ -157,6 +157,10 @@ async function checkNight(browser) {
         assert.equal(await page.locator('#curRole').textContent(), 'Buchstabiert');
         assert.ok((await page.locator('#curSub').textContent()).endsWith(name));
       }
+      if (game === 'merkduell') {
+        assert.equal(await page.locator('#curRole').textContent(), 'Merkt die Wörter');
+        assert.ok((await page.locator('#curSub').textContent()).endsWith(names[(i+1)%names.length]));
+      }
       const card = await playTurn(['panto','quiz','rueckwaerts'].includes(game) && i === 0 ? 'ok' : 'skip', expectedPlayer, game);
       if (reverse) {
         const label = await printFrame('classic-card.html');
@@ -172,9 +176,9 @@ async function checkNight(browser) {
     await route('classic-scores');
     console.log('Classic: vollständig gespielt: ' + game);
   }
-  assert.equal((await state()).champ.history.length, 13);
+  assert.equal((await state()).champ.history.length, 14);
   assert.deepEqual((await state()).champ.history.find(r => r.label === 'Pantomime').winners, ['p0']);
-  assert.equal((await state()).champ.history.filter(r => r.winners.length === 0).length, 9);
+  assert.equal((await state()).champ.history.filter(r => r.winners.length === 0).length, 10);
   assert.deepEqual((await state()).champ.history.find(r => r.label === 'Rückwärtscode').winners, ['p1']);
   await page.getByRole('button', { name: 'Gesamtwertung' }).click();
   await route('classic-champ');
@@ -204,12 +208,21 @@ async function checkNight(browser) {
   assert.equal(await cert.locator('#name').textContent(), 'Jonas');
   assert.equal(await cert.locator('#points').textContent(), String(maxPoints));
   assert.ok(await cert.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth > 1000)));
+  assert.equal(await page.locator('#certificateName').inputValue(), 'Jonas');
+  await page.locator('#certificateName').fill('');
+  assert.ok(await page.locator('[data-action="do-print"]').isDisabled());
+  const certificateText = 'Jónas André d’Ávila-Müller';
+  await page.locator('#certificateName').fill(certificateText);
+  await click('do-print');
+  await cert.locator('html[data-print-requested=yes]').waitFor();
+  assert.equal(await cert.locator('#name').textContent(), certificateText);
+  assert.equal((await state()).ceremony.ranking[0].name, 'Jonas');
   await page.keyboard.press('Escape');
   await page.evaluate(() => { location.hash = 'templates'; });
   await route('templates');
   assert.equal(await page.locator('.tpl').count(), 4);
   await page.reload();
-  assert.equal((await state()).champ.history.length, 13);
+  assert.equal((await state()).champ.history.length, 14);
   assert.deepEqual((await state()).vag.missions, packs);
 
   await click('open-settings');
@@ -227,7 +240,7 @@ async function checkNight(browser) {
   assert.equal(await page.locator('#classicSeconds').inputValue(), '75');
   assert.equal(await page.locator('#classicHouseRules').inputValue(), '');
   assert.deepEqual(errors, []);
-  console.log('PASS: 1366×768, 13 Classic-Spiele × 5 Personen, Gleichstand, Nullrunden, Weltenwechsel, Reload, ' + (5 * missionCount) + ' unterschiedliche Missionen, Reihenfolge und Inhalt aller fünf Druckpakete, getrennte Siegerehrungen und Komplett-Reset.');
+  console.log('PASS: 1366×768, 14 Classic-Spiele × 5 Personen, Gleichstand, Nullrunden, Weltenwechsel, Reload, ' + (5 * missionCount) + ' unterschiedliche Missionen, Druckpakete, getrennte Siegerehrungen, personalisierte Urkunde und Komplett-Reset.');
 }
 
 (async () => {

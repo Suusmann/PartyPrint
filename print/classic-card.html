@@ -33,6 +33,8 @@
   .spelling-steps { text-align: left; }
   .spelling-steps ol { padding-left: 5mm; }
   .spelling-steps li + li { margin-top: 1mm; }
+  .memory-words { padding: 3mm 0 3mm 9mm; font-size: 19pt; font-weight: 700; }
+  .memory-words li { margin: 1.7mm 0; }
   .fold .ans { transform: rotate(180deg); font-size: 16pt; font-weight: 700; }
   .lines { margin-top: 2mm; }
   .lines div { height: 8.5mm; border-bottom: .3mm solid #000; display: flex; align-items: flex-end; gap: 2mm; font-size: 8pt; padding-bottom: .8mm; }
@@ -66,15 +68,17 @@
     challenge: 'M8 4h8v5a4 4 0 01-8 0zM8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8 21h8M9 17h6',
     reim: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
     drei: 'M13 2L4 14h7l-1 8 9-12h-7z',
-    rueckwaerts: 'M19 11H5m0 0 5-5m-5 5 5 5'
+    rueckwaerts: 'M19 11H5m0 0 5-5m-5 5 5 5',
+    merkduell: 'M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z'
   };
-  const NAMES = { erklaer: ['Erklärbär', 'Erklärspiel'], panto: ['Pantomime', 'Darstellen'], kritzel: ['Kritzelduell', 'Zeichnen'], quiz: ['Blitzquiz', 'Wissen'], summ: ['Summ den Hit', 'Musik'], werbin: ['Wer bin ich?', 'Raten'], challenge: ['Silvester-Challenge', 'Wettbewerb'], reim: ['Reimkette', 'Wortspiel'], drei: ['Drei auf Zeit', 'Wortspiel'], rueckwaerts: ['Rückwärtscode', 'Buchstabieren'] };
+  const NAMES = { erklaer: ['Erklärbär', 'Erklärspiel'], panto: ['Pantomime', 'Darstellen'], kritzel: ['Kritzelduell', 'Zeichnen'], quiz: ['Blitzquiz', 'Wissen'], summ: ['Summ den Hit', 'Musik'], werbin: ['Wer bin ich?', 'Raten'], challenge: ['Silvester-Challenge', 'Wettbewerb'], reim: ['Reimkette', 'Wortspiel'], drei: ['Drei auf Zeit', 'Wortspiel'], rueckwaerts: ['Rückwärtscode', 'Buchstabieren'], merkduell: ['Merkduell', 'Gedächtnis'] };
   const DEMO = {
     erklaer: { term: 'Feuerwerk', taboo: 'Rakete|Silvester|Himmel|knallen|bunt' },
     panto: { term: 'Schlittschuhlaufen' }, kritzel: { term: 'Schneemann mit Sonnenbrille' },
     quiz: { term: 'Wie viele Sekunden hat eine Stunde?', answer: '3600' }, summ: { term: 'Ein bekanntes Weihnachtslied' },
     werbin: { term: 'Pinguin' }, challenge: { term: 'Nenne fünf Tiere.' }, reim: { term: 'Nacht' },
-    drei: { term: 'Gelbe Lebensmittel' }, rueckwaerts: { term: 'RAKETE', answer: 'E T E K A R' }
+    drei: { term: 'Gelbe Lebensmittel' }, rueckwaerts: { term: 'RAKETE', answer: 'E T E K A R' },
+    merkduell: { term: 'Zitrone · Wolke · Koffer · Hafen · Pinguin' }
   }[type] || {};
   const term = P('term', DEMO.term || 'Begriff'), hint = P('hint', '');
   const [gname, kind] = NAMES[type] || [P('game', 'Classic'), 'Spiel'];
@@ -88,6 +92,7 @@
     sound:()=>termBox('Geräusch darstellen')+'<div class="hint">'+esc(hint||'Keine Wörter und keine Gesten.')+'</div>',
     drei: () => termBox('Kategorie') + '<div class="hint">Nenne drei verschiedene passende Antworten, innerhalb eurer vereinbarten Zeit.</div><div class="lines"><div>1.</div><div>2.</div><div>3.</div></div>',
     rueckwaerts: () => `<div class="term"><small>Wort vorlesen</small><b class="spelling${term.length > 10 ? ' long' : ''}">${spellingWord}</b></div><div class="hint spelling-steps"><ol><li>${q.get('reader') ? esc(q.get('reader')) + ' liest vor. Die Karte bleibt verdeckt.' : 'Lies das Wort vor. Die Karte bleibt verdeckt.'}</li><li>${esc(P('player','Die nächste Person'))} buchstabiert von hinten nach vorn.</li></ol></div><div class="fold spelling"><div class="ans">${esc(P('answer', DEMO.answer))}</div></div>`,
+    merkduell: () => `<div class="sec"><h4>Fünf Wörter einmal vorlesen</h4><ol class="memory-words">${term.split(' · ').map(word => `<li>${esc(word)}</li>`).join('')}</ol></div><div class="hint">${q.get('reader') ? esc(q.get('reader')) + ' liest vor. ' : ''}Karte verdeckt halten. Mindestens drei richtige Wörter in beliebiger Reihenfolge zählen.</div>`,
     erklaer: () => termBox('Erkläre diesen Begriff') + `<div class="sec"><h4>Diese Wörter sind tabu</h4><ul class="xlist">${P('taboo', DEMO.taboo || '').split('|').filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`,
     panto: () => termBox('Stelle dar') + `<div class="pict">${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Kein Wort')}${crossed('M5 9v6h3l5 4V5L8 9z', 'Kein Ton')}${crossed('M4 6h16v12H4zM8 10h8M8 14h5', 'Keine Schrift')}</div>` + `<div class="hint">${esc(hint || 'Nur Gesten und Mimik – dein Team rät.')}</div>`,
     kritzel: () => termBox('Zeichne') + `<div class="pict">${crossed('M6 18L12 5l6 13M8.5 13h7', 'Buchstaben')}${crossed('M8 6h6l-6 12M16 10v8', 'Zahlen')}${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Sprechen')}</div>` + `<div class="hint">${esc(hint || 'Nur zeichnen – keine Pfeile auf Gegenstände im Raum.')}</div>`,

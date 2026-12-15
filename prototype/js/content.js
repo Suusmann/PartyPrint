@@ -3348,7 +3348,9 @@
     { id: 'drei', name: 'Drei auf Zeit', kind: 'Wortspiel', icon: 'bolt', tone: 'gold', players: 'ab 2', time: 15,
       desc: 'Nenne vor Ablauf der Zeit drei unterschiedliche, passende Beispiele.' },
     { id: 'rueckwaerts', name: 'Rückwärtscode', kind: 'Buchstabieren', icon: 'link', tone: 'ice', players: 'ab 2', time: 25,
-      desc: 'Eine Person liest das Wort vor. Die nächste im Uhrzeigersinn buchstabiert rückwärts.' }
+      desc: 'Eine Person liest das Wort vor. Die nächste im Uhrzeigersinn buchstabiert rückwärts.' },
+    { id: 'merkduell', name: 'Merkduell', kind: 'Gedächtnis', icon: 'sparkle', tone: 'violet', players: 'ab 2', time: 60,
+      desc: 'Hör dir fünf Wörter an und erinnere dich anschließend an mindestens drei.' }
   ];
   data.games.splice(data.games.findIndex(game => game.id === 'random'), 0, ...games);
   const categories = [
@@ -3457,4 +3459,17 @@
   ];
   data.cards.drei = categories.map(term => ({ term }));
   data.cards.rueckwaerts = words.map(term => ({ term, answer: [...term].reverse().join(' ') }));
+  const memoryWords = [
+    ['Pinguin','Fuchs','Giraffe','Delfin','Kaninchen','Papagei','Schildkröte','Biene','Dachs','Schwan'],
+    ['Zitrone','Brezel','Kartoffel','Kakao','Melone','Käse','Mandarine','Waffel','Apfel','Honig'],
+    ['Schlüssel','Schere','Trommel','Bürste','Kompass','Kissen','Lineal','Kerze','Koffer','Glocke'],
+    ['Schnee','Nebel','Wind','Regenbogen','Gischt','Blitz','Frost','Tau','Wolke','Sonnenschein'],
+    ['Bahnhof','Leuchtturm','Bäckerei','Zirkus','Wald','Berg','Kino','Hafen','Brücke','Insel']
+  ];
+  data.cards.merkduell = Array.from({length:50}, (_, i) => {
+    const shift = Math.floor(i / 10);
+    const list = memoryWords.map((column, j) => column[(i + shift*j + 2*j) % column.length]);
+    const start = (i + shift) % list.length;
+    return {term:[...list.slice(start),...list.slice(0,start)].join(' · ')};
+  });
 })();

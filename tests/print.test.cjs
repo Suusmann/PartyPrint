@@ -33,4 +33,7 @@ const reverse=render('classic-card',{type:'rueckwaerts',term:'STERNSCHNUPPE',pla
 assert.ok(reverse.includes('STERN&shy;SCHNUPPE'));
 assert.ok(reverse.includes('Niels liest vor.'));
 assert.ok(reverse.includes('Mara buchstabiert'));
-console.log('PASS: 581 Classic-Druckinhalte, Standardpaket mit 11 und Stufe-5-Paket mit 16 Etiketten.');
+const memory=render('classic-card',{type:'merkduell',reader:'Mara',term:'Zitrone · Wolke · Koffer · Hafen · Pinguin'});
+assert.match(memory, /Mara liest vor/);
+assert.equal((memory.match(/<li>/g)||[]).length,5);
+console.log('PASS: 631 Classic-Druckinhalte, Standardpaket mit 11 und Stufe-5-Paket mit 16 Etiketten.');

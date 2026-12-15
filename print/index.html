@@ -32,7 +32,7 @@
   document.getElementById('classic').innerHTML = [
     ['erklaer', 'Erklärbär'], ['panto', 'Pantomime'], ['kritzel', 'Kritzelduell'], ['quiz', 'Blitzquiz'],
     ['summ', 'Summ den Hit'], ['werbin', 'Wer bin ich? (Stirnkarte)'], ['challenge', 'Silvester-Challenge'], ['reim', 'Reimkette'],
-    ['oneword', 'Ein-Wort-Challenge'], ['sound', 'Geräuscheraten'], ['drei', 'Drei auf Zeit'], ['rueckwaerts', 'Rückwärtscode']
+    ['oneword', 'Ein-Wort-Challenge'], ['sound', 'Geräuscheraten'], ['drei', 'Drei auf Zeit'], ['rueckwaerts', 'Rückwärtscode'], ['merkduell', 'Merkduell']
   ].map(([t, n]) => fig(`classic-card.html?embed=1&type=${t}&game=${encodeURIComponent(n)}`, n)).join('');
   const m = encodeURIComponent(JSON.stringify([
     { t: 'Bringe Felix dazu, das Wort „Raumstation“ zu sagen.', d: 2 },
