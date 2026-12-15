@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><title>PartyPrint – Alle Thermodruck-Layouts (100 × 150 mm)</title>
+<style>
+  body { margin: 0; padding: 32px; background: #14112A; color: #F5F2FF; font-family: Bahnschrift, "Segoe UI", sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 34px; letter-spacing: .04em; } h1 b { color: #F7C548; }
+  p { margin: 0 0 28px; color: #BDB5DB; }
+  h2 { font-size: 15px; letter-spacing: .25em; text-transform: uppercase; color: #9A5BFF; margin: 36px 0 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 24px; }
+  figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  .paper { width: 302px; height: 454px; background: #fff; border-radius: 4px; overflow: hidden; box-shadow: 0 20px 50px -15px #000; }
+  iframe { width: 378px; height: 567px; border: 0; transform: scale(.8); transform-origin: 0 0; }
+  figcaption { font-size: 14px; color: #BDB5DB; } figcaption a { color: #5CE1FF; }
+</style>
+</head>
+<body>
+<h1>PARTY<b>PRINT</b> · Thermodruck-Layouts</h1>
+<p>Inateck PR40_W · Etikett 100 × 150 mm · Schwarzweiß · jede Karte = ein Etikett. Beispieldaten, Texte liefert später die App.</p>
+
+<h2>Classic – Kartenlayouts</h2>
+<div class="row" id="classic"></div>
+
+<h2>Vaganten – Agentenkarte + je Mission eine Karte</h2>
+<div class="row" id="vag"></div>
+
+<h2>Siegerehrung</h2>
+<div class="row" id="cert"></div>
+
+<script>
+  const fig = (src, cap) => `<figure><div class="paper"><iframe src="${src}" loading="lazy"></iframe></div><figcaption>${cap} · <a href="${src.replace('embed=1&', '').replace('?embed=1', '')}" target="_blank">öffnen</a></figcaption></figure>`;
+  document.getElementById('classic').innerHTML = [
+    ['erklaer', 'Erklärbär'], ['panto', 'Pantomime'], ['kritzel', 'Kritzelduell'], ['quiz', 'Blitzquiz'],
+    ['summ', 'Summ den Hit'], ['werbin', 'Wer bin ich? (Stirnkarte)'], ['challenge', 'Silvester-Challenge'], ['reim', 'Reimkette'],
+    ['oneword', 'Ein-Wort-Challenge'], ['sound', 'Geräuscheraten'], ['drei', 'Drei auf Zeit'], ['rueckwaerts', 'Rückwärtscode']
+  ].map(([t, n]) => fig(`classic-card.html?embed=1&type=${t}&game=${encodeURIComponent(n)}`, n)).join('');
+  const m = encodeURIComponent(JSON.stringify([
+    { t: 'Bringe Felix dazu, das Wort „Raumstation“ zu sagen.', d: 2 },
+    { t: 'Verwende im Gespräch unauffällig das Wort „Quittenmarmelade“.', d: 1 },
+    { t: 'Sorge dafür, dass mindestens vier Personen gleichzeitig tanzen – ohne dass jemand merkt, dass du das eingefädelt hast.', d: 3 }]));
+  document.getElementById('vag').innerHTML =
+    fig(`mission-pack.html?embed=1&name=Anna&code=Nachtfalter&m=${m}`, 'Agentenkarte (Deckkarte)') +
+    [0, 1, 2].map(i => fig(`mission-pack.html?embed=1&name=Anna&code=Nachtfalter&m=${m}&only=${i}`, `Missionskarte ${i + 1}`)).join('');
+  document.getElementById('cert').innerHTML = fig('certificate.html?embed=1', 'Classic-Siegerurkunde') +
+    fig('vaganten-urkunde.html?embed=1', 'Vaganten-Siegerurkunde');
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+/* PartyPrint – Druckbasis für Inateck PR40_W, 100 × 150 mm, Schwarzweiß.
+   Regeln: nur Linien und Text, keine großen schwarzen Flächen, Linien 0.3–0.6 mm. */
+@page { size: 100mm 150mm; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #fff; color: #000; }
+body { font-family: "Bahnschrift", "Arial Narrow", Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.label { width: 100mm; height: 150mm; padding: 6mm; position: relative; overflow: hidden; display: flex; flex-direction: column; break-after: page; page-break-after: always; background: #fff; }
+.label:last-child { break-after: auto; page-break-after: auto; }
+@media screen { body:not(.embed) { background: #d9d6e3; padding: 8mm; display: flex; flex-wrap: wrap; gap: 8mm; justify-content: center; } body:not(.embed) .label { box-shadow: 0 2mm 8mm rgba(0,0,0,.25); } }
+
+/* Schnittmarken */
+.cut { position: absolute; width: 4mm; height: 4mm; border: 0 solid #000; }
+.cut.tl { top: 2mm; left: 2mm; border-top-width: .3mm; border-left-width: .3mm; }
+.cut.tr { top: 2mm; right: 2mm; border-top-width: .3mm; border-right-width: .3mm; }
+.cut.bl { bottom: 2mm; left: 2mm; border-bottom-width: .3mm; border-left-width: .3mm; }
+.cut.br { bottom: 2mm; right: 2mm; border-bottom-width: .3mm; border-right-width: .3mm; }
+
+.head { display: flex; justify-content: space-between; align-items: center; border-bottom: .5mm solid #000; padding-bottom: 2mm; }
+.brand { font-weight: 700; font-size: 13pt; letter-spacing: .12em; }
+.brand .o { color: #fff; -webkit-text-stroke: .25mm #000; }
+.tag { font-size: 8pt; letter-spacing: .2em; text-transform: uppercase; border: .3mm solid #000; padding: .8mm 2mm; border-radius: 3mm; }
+.foot { margin-top: auto; border-top: .3mm dashed #000; padding-top: 2mm; display: flex; justify-content: space-between; font-size: 8pt; letter-spacing: .06em; }
+.ic { width: 7mm; height: 7mm; fill: none; stroke: #000; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.muted { font-size: 8pt; letter-spacing: .1em; text-transform: uppercase; }

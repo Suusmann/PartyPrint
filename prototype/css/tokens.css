@@ -1,0 +1,79 @@
+/* ==========================================================================
+   PartyPrint – Design Tokens v1.0
+   Einzige Quelle für Farben, Typografie, Abstände, Radien, Schatten, Motion.
+   Gespiegelt in ../../design-tokens.json und ../../wpf/Themes/PartyPrint.Theme.xaml
+   ========================================================================== */
+:root {
+  /* --- Hintergründe ------------------------------------------------------ */
+  --bg-0: #06050B;
+  --bg-1: #0C0A17;
+  --bg-2: #131026;
+  --surface: #1A1533;
+  --surface-hi: #241D45;
+  --line: rgba(255, 255, 255, .08);
+  --line-strong: rgba(255, 255, 255, .16);
+
+  /* --- Text -------------------------------------------------------------- */
+  --text: #F5F2FF;
+  --text-2: #BDB5DB;
+  --text-3: #7E779E;
+
+  /* --- Akzente ----------------------------------------------------------- */
+  --gold: #F7C548;   --gold-hi: #FFE3A0;   --gold-lo: #B8862B;
+  --violet: #9A5BFF; --violet-hi: #C9A6FF; --violet-lo: #5A2DB8;
+  --ice: #5CE1FF;    --ice-hi: #C2F5FF;    --ice-lo: #1F8FB8;
+
+  /* --- Status ------------------------------------------------------------ */
+  --ok: #35E59A;
+  --bad: #FF4F7B;
+  --skip: #8E88AE;
+
+  /* --- Spielerfarben (Avatare, Teams) ------------------------------------ */
+  --p1: #F7C548; --p2: #5CE1FF; --p3: #9A5BFF; --p4: #FF7AB6; --p5: #5CF2C0; --p6: #FF9F4A;
+
+  /* --- Verläufe ---------------------------------------------------------- */
+  --grad-gold: linear-gradient(135deg, #FFE9B0 0%, #F7C548 45%, #C98E22 100%);
+  --grad-ice: linear-gradient(135deg, #E2FBFF 0%, #5CE1FF 50%, #2A8FD6 100%);
+  --grad-violet: linear-gradient(135deg, #E0CCFF 0%, #9A5BFF 50%, #4B21A8 100%);
+  --grad-panel: linear-gradient(180deg, rgba(36, 29, 69, .78), rgba(20, 16, 40, .78));
+
+  /* --- Typografie (nur Windows-Systemschriften → keine Abhängigkeiten) --- */
+  --font-display: "Bahnschrift", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "Consolas", monospace;
+
+  --fs-hero: clamp(72px, 9vw, 136px);
+  --fs-display: 64px;
+  --fs-h1: 44px;
+  --fs-h2: 32px;
+  --fs-h3: 24px;
+  --fs-lg: 20px;
+  --fs-md: 17px;
+  --fs-sm: 14px;
+  --fs-xs: 12px;
+
+  /* --- Abstände (8er-Raster mit 4er-Halbschritt) ------------------------- */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
+  --sp-6: 32px; --sp-7: 48px; --sp-8: 64px; --sp-9: 96px;
+
+  /* --- Radien ------------------------------------------------------------ */
+  --r-sm: 10px; --r-md: 16px; --r-lg: 24px; --r-xl: 32px; --r-pill: 999px;
+
+  /* --- Bedienelement-Höhen (große Partyziele) ---------------------------- */
+  --ctl-h-sm: 48px;
+  --ctl-h: 64px;
+  --ctl-h-lg: 88px;
+
+  /* --- Schatten & Glows -------------------------------------------------- */
+  --shadow-1: 0 12px 40px -12px rgba(0, 0, 0, .75);
+  --shadow-2: 0 24px 80px -20px rgba(0, 0, 0, .85);
+  --glow-gold: 0 0 0 1px rgba(247, 197, 72, .45), 0 10px 40px -8px rgba(247, 197, 72, .55);
+  --glow-violet: 0 0 0 1px rgba(154, 91, 255, .5), 0 10px 40px -8px rgba(154, 91, 255, .6);
+  --glow-ice: 0 0 0 1px rgba(92, 225, 255, .45), 0 10px 40px -8px rgba(92, 225, 255, .5);
+
+  /* --- Motion ------------------------------------------------------------ */
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --dur-1: 120ms; --dur-2: 220ms; --dur-3: 360ms; --dur-4: 600ms; --dur-5: 1200ms;
+}

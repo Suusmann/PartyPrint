@@ -1,0 +1,191 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+
+const app = pathToFileURL(path.resolve(__dirname, '../prototype/index.html')).href;
+const names = ['Niels', 'Mara', 'Jonas', 'Sophie', 'Tim'];
+const hard = process.env.PARTYPRINT_HARD === '1';
+const missionCount = hard ? 15 : 10;
+const maxPoints = hard ? 75 : 30;
+
+async function checkNight(browser) {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, timezoneId: 'Europe/Berlin' });
+  page.setDefaultTimeout(7000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('dialog', dialog => dialog.accept());
+  await page.clock.install({ time: new Date('2026-12-31T23:00:00+01:00') });
+  await page.addInitScript(() => {
+    window.print = () => { document.documentElement.dataset.printRequested = 'yes'; };
+  });
+  const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('pp.session.v3')));
+  const route = id => page.locator(`.view[data-view="${id}"].active`).waitFor();
+  const click = action => page.locator(`[data-action="${action}"]:visible`).click();
+  const printFrame = async template => {
+    const frame = page.frameLocator('#secretPrintFrame');
+    await frame.locator('html[data-print-requested=yes]').waitFor();
+    assert.ok((await frame.locator('html').evaluate(node => node.ownerDocument.URL)).includes(template));
+    return frame;
+  };
+  const playTurn = async (result, player, expectedGame) => {
+    assert.equal(await page.locator('#curName').textContent(), player);
+    await click('draw-card');
+    const card = (await state()).classic.card;
+    if (expectedGame !== 'random') assert.equal(card.gameId, expectedGame);
+    else assert.notEqual(card.gameId, 'random');
+    if (result === 'ok') await click('timer-toggle');
+    await page.locator(`[data-action="answer"][data-kind="${result}"]`).click();
+    return card;
+  };
+
+  await page.goto(app + '?motion=0#menu');
+  await route('menu');
+  assert.equal(await page.locator('.world').count(), 2);
+  assert.equal(await page.locator('#btnMotion').getAttribute('aria-pressed'), 'false');
+  await page.locator('.world-classic').click();
+  await route('classic');
+  const games = await page.locator('#gameGrid button').evaluateAll(nodes => nodes.map(n => n.dataset.id));
+  assert.equal(games.length, 13);
+  await page.locator('[data-id="erklaer"]').click();
+  await route('classic-setup');
+  while (await page.locator('[data-edit="player"]').count() > 5) await page.locator('[data-action="del-player"]').last().click();
+  for (const [i, name] of names.entries()) await page.locator('[data-edit="player"]').nth(i).fill(name);
+  while (Number(await page.locator('[data-step="rounds"] output').textContent()) > 1) {
+    await page.locator('[data-step="rounds"] [data-d="-1"]').click();
+  }
+  await click('start-classic');
+  await route('classic-play');
+  await page.locator('[data-action="answer"][data-kind="ok"]').click();
+  assert.equal(await page.locator('#curName').textContent(), 'Niels');
+  const first = await playTurn('ok', names[0], 'erklaer');
+  assert.ok(first.term);
+  const classicFrame = await printFrame('classic-card.html');
+  assert.equal(await classicFrame.locator('.label').count(), 1);
+  await playTurn('ok', names[1], 'erklaer');
+  console.log('Classic: erster Spielwechsel nach zwei gewerteten Zügen.');
+  await page.locator('.brand-mini').click();
+  await route('menu');
+  await page.locator('.world-vag').click();
+  await route('vag-setup');
+  if (hard) {
+    await page.locator('#vagMissionCount').fill('25');
+    for (const level of [1,2,3,4]) await page.locator(`[name=vagLevel][value="${level}"]`).uncheck();
+    assert.match(await page.locator('#vagMix').textContent(), /reicht/);
+    await page.locator('#agentName').fill('Nicht zuteilbar');
+    await click('generate');
+    assert.equal((await state()).vag.missions, null);
+    await page.locator('#vagMissionCount').fill(String(missionCount));
+  }
+  for (const [i, name] of names.entries()) {
+    await page.locator('#agentName').fill(name);
+    await click('generate');
+    const pack = (await state()).vag.missions[i];
+    assert.equal(pack.name, name);
+    assert.deepEqual(pack.items.map(m => m.d).sort(), hard ? Array(15).fill(5) : [1,1,2,2,3,3,4,4,5,5]);
+    const frame = await printFrame('mission-pack.html');
+    await frame.locator('.nm').filter({ hasText: name }).waitFor();
+    assert.equal(await frame.locator('.label').count(), missionCount + 1);
+    assert.equal(await frame.locator('.label').first().locator('.nm').textContent(), name);
+    assert.equal(await frame.locator('.rules li').count(), 4);
+    assert.deepEqual(await frame.locator('.order p').allTextContents(), pack.items.map(m => m.t));
+  }
+  assert.equal(await page.locator('#envelopes button').count(), 0);
+  const packs = (await state()).vag.missions;
+  assert.ok(await page.locator('#vagMissionCount').isDisabled());
+  assert.ok(await page.locator('[name=vagLevel]').first().isDisabled());
+  assert.equal(new Set(packs.map(p => p.codename)).size, 5);
+  assert.equal(new Set(packs.flatMap(p => p.items.map(m => m.id))).size, 5 * missionCount);
+  console.log('Vaganten: fünf gespeicherte Pakete mit jeweils ' + (missionCount + 1) + ' korrekten Etiketten.');
+  await page.locator('#btnDash').click();
+  await route('vag-dash');
+  assert.equal(await page.locator('#dashRoster .agent-chip').count(), 5);
+  const dashText = await page.locator('#dashRoster').textContent();
+  for (const pack of packs) for (const mission of pack.items) assert.ok(!dashText.includes(mission.t));
+  await page.evaluate(() => { location.hash = 'vag-eval'; });
+  await route('vag-dash');
+  assert.equal(await page.locator('#evalGrid').textContent(), '');
+  assert.ok(await page.locator('#btnEval').isDisabled());
+  await page.reload();
+  await route('vag-dash');
+  assert.deepEqual((await state()).vag.missions, packs);
+
+  await page.locator('#btnBack').click();
+  await route('vag-setup');
+  await page.locator('.brand-mini').click();
+  await route('menu');
+  await page.locator('.world-classic').click();
+  await route('classic');
+  await page.locator('[data-id="erklaer"]').click();
+  await route('classic-play');
+  for (const name of names.slice(2)) await playTurn('bad', name, 'erklaer');
+  await route('classic-scores');
+  assert.deepEqual((await state()).champ.history[0].winners, ['p0', 'p1']);
+
+  for (const game of games.filter(id => id !== 'erklaer')) {
+    await page.getByRole('button', { name: 'Weitere Spiele' }).click();
+    await route('classic');
+    await page.locator(`[data-id="${game}"]`).click();
+    await route('classic-setup');
+    assert.ok(await page.locator('[data-edit="player"]').first().isDisabled());
+    await click('start-classic');
+    await route('classic-play');
+    for (const [i, name] of names.entries()) await playTurn(game === 'panto' && i === 0 ? 'ok' : 'skip', name, game);
+    await route('classic-scores');
+    console.log('Classic: vollständig gespielt: ' + game);
+  }
+  assert.equal((await state()).champ.history.length, 13);
+  assert.deepEqual((await state()).champ.history.find(r => r.label === 'Pantomime').winners, ['p0']);
+  assert.equal((await state()).champ.history.filter(r => r.winners.length === 0).length, 11);
+  await page.getByRole('button', { name: 'Gesamtwertung' }).click();
+  await route('classic-champ');
+  assert.deepEqual(await page.locator('#champRanking .rank-pts').allTextContents(), ['6','3','0','0','0']);
+  await click('finish-champ');
+  await route('ceremony');
+  assert.equal(await page.locator('#cerName').textContent(), 'Niels');
+  await click('print-certificate');
+  await page.frameLocator('#printFrame').locator('#world').waitFor();
+  assert.match(await page.frameLocator('#printFrame').locator('#world').textContent(), /Classic/);
+  await page.keyboard.press('Escape');
+
+  await page.clock.setFixedTime(new Date('2027-01-01T00:01:00+01:00'));
+  await page.evaluate(() => { location.hash = 'vag-dash'; });
+  await route('vag-dash');
+  await page.locator('#btnEval').click();
+  await route('vag-eval');
+  for (let i=0; i<missionCount; i++) await page.locator(`[data-action="toggle-mission"][data-p="a2"][data-j="${i}"]`).click();
+  assert.equal(await page.locator('.eval-sum').nth(2).textContent(), String(maxPoints));
+  await click('evaluate');
+  await route('ceremony');
+  assert.equal(await page.locator('#cerName').textContent(), 'Jonas');
+  assert.equal(await page.locator('#cerPoints').textContent(), String(maxPoints));
+  await click('print-certificate');
+  const cert = page.frameLocator('#printFrame');
+  await cert.locator('#contest').waitFor();
+  assert.equal(await cert.locator('#name').textContent(), 'Jonas');
+  assert.equal(await cert.locator('#points').textContent(), String(maxPoints));
+  assert.ok(await cert.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth > 1000)));
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { location.hash = 'templates'; });
+  await route('templates');
+  assert.equal(await page.locator('.tpl').count(), 4);
+  await page.reload();
+  assert.equal((await state()).champ.history.length, 13);
+  assert.deepEqual((await state()).vag.missions, packs);
+
+  await click('open-settings');
+  await click('reset-app');
+  await route('menu');
+  assert.equal((await state()).vag.missions, null);
+  assert.equal((await state()).champ.history.length, 0);
+  await page.reload();
+  await route('menu');
+  assert.equal((await state()).vag.missions, null);
+  assert.deepEqual(errors, []);
+  console.log('PASS: 1366×768, 13 Classic-Spiele × 5 Personen, Gleichstand, Nullrunden, Weltenwechsel, Reload, ' + (5 * missionCount) + ' unterschiedliche Missionen, Reihenfolge und Inhalt aller fünf Druckpakete, getrennte Siegerehrungen und Komplett-Reset.');
+}
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, headless: true });
+  try { await checkNight(browser); } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

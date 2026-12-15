@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><title>PartyPrint – Classic-Spielkarte</title>
+<link rel="stylesheet" href="print.css">
+<!--
+  EINE Vorlage für alle Classic-Spiele. Layout-Variante über ?type=
+    erklaer   Begriff + Tabuwörter            panto     Begriff + Verbots-Piktogramme
+    kritzel   Begriff + Zeichenregeln         quiz      Frage + Antwort zum Umknicken
+    summ      Liedtitel + Notenlinie          werbin    Stirnkarte (Begriff quer, riesig)
+    challenge Aufgabe + Duell-Ergebnisfelder  reim      Startwort + Reimkette zum Ausfüllen
+  Weitere Parameter: game, term, taboo (a|b|c), hint, answer, player, round, no, event
+-->
+<style>
+  .game { display: flex; align-items: center; gap: 2.5mm; margin: 3.5mm 0 2.5mm; font-size: 11pt; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; }
+  .game .kind { margin-left: auto; font-size: 7.5pt; letter-spacing: .2em; border: .3mm solid #000; border-radius: 2mm; padding: .6mm 1.8mm; }
+  .term { border: .6mm solid #000; outline: .25mm solid #000; outline-offset: 1.2mm; border-radius: 4mm; margin: 1.5mm; padding: 6mm 4mm; text-align: center; }
+  .term small { display: block; font-size: 7.5pt; letter-spacing: .28em; text-transform: uppercase; margin-bottom: 2mm; }
+  .term b { display: block; font-size: 27pt; line-height: 1.05; font-weight: 700; overflow-wrap: anywhere; }
+  .term b.long { font-size: 19pt; }
+  .sec { margin-top: 5mm; }
+  .sec h4 { display: flex; align-items: center; gap: 2mm; font-size: 8.5pt; letter-spacing: .22em; text-transform: uppercase; border-bottom: .3mm solid #000; padding-bottom: 1.3mm; margin-bottom: 1.5mm; }
+  .xlist li { list-style: none; font-size: 14pt; padding: 1.2mm 0; border-bottom: .2mm dotted #000; display: flex; gap: 3mm; align-items: center; }
+  .xlist li::before { content: "✕"; flex: none; font-size: 8pt; width: 5mm; height: 5mm; border: .3mm solid #000; border-radius: 50%; display: grid; place-items: center; }
+  .pict { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin-top: 5mm; }
+  .pict div { border: .3mm solid #000; border-radius: 3mm; padding: 2.5mm 1mm; text-align: center; font-size: 8pt; letter-spacing: .08em; text-transform: uppercase; }
+  .pict svg { width: 11mm; height: 11mm; fill: none; stroke: #000; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; display: block; margin: 0 auto 1.5mm; }
+  .hint { margin-top: 4mm; border: .3mm dashed #000; border-radius: 3mm; padding: 2.5mm 3mm; font-size: 11pt; text-align: center; }
+  .fold { margin-top: auto; border-top: .4mm dashed #000; position: relative; padding-top: 4mm; text-align: center; }
+  .fold::before { content: "✂  hier umknicken – Antwort nur für die Spielleitung"; position: absolute; top: -2.2mm; left: 50%; transform: translateX(-50%); background: #fff; padding: 0 2mm; font-size: 7pt; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+  .fold .ans { transform: rotate(180deg); font-size: 16pt; font-weight: 700; }
+  .lines { margin-top: 2mm; }
+  .lines div { height: 8.5mm; border-bottom: .3mm solid #000; display: flex; align-items: flex-end; gap: 2mm; font-size: 8pt; padding-bottom: .8mm; }
+  .lines div span { width: 5mm; }
+  .staff { width: 100%; height: 18mm; margin-top: 4mm; fill: none; stroke: #000; stroke-width: .7; }
+  .duel { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin-top: 4mm; }
+  .duel div { border: .3mm solid #000; border-radius: 3mm; height: 18mm; padding: 1.5mm 2mm; font-size: 7.5pt; letter-spacing: .14em; text-transform: uppercase; }
+  /* Stirnkarte */
+  .forehead { flex: 1; display: grid; place-items: center; border: .6mm solid #000; border-radius: 4mm; margin: 3mm 0; position: relative; }
+  .forehead b { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 44pt; line-height: 1; font-weight: 700; text-align: center; max-height: 95mm; overflow-wrap: anywhere; }
+  .forehead i { position: absolute; left: 3mm; right: 3mm; border-top: .3mm dashed #000; }
+  .forehead i.t { top: 6mm; } .forehead i.b { bottom: 6mm; }
+  .spark { position: absolute; width: 6mm; height: 6mm; fill: none; stroke: #000; stroke-width: 1; }
+</style>
+</head>
+<body>
+<div class="label" id="card"></div>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('embed')) document.body.classList.add('embed');
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const P = (k, d) => q.get(k) || d;
+  const type = P('type', 'erklaer');
+  const SV = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+  const ICON = {
+    erklaer: 'M4 5h16v10H9l-5 4z', panto: 'M8 13V5.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V11m0-5a1.5 1.5 0 013 0v7c0 4-2.5 7-6.5 7S5 17 5 14v-2a1.5 1.5 0 013 0',
+    kritzel: 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3', quiz: 'M13 2L4 14h7l-1 8 9-12h-7z',
+    summ: 'M9 18V5l11-2v13M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z',
+    werbin: 'M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9.2a2.6 2.6 0 115 1c-.6 1-2.5 1.4-2.5 3.3M12 17h.01',
+    challenge: 'M8 4h8v5a4 4 0 01-8 0zM8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8 21h8M9 17h6',
+    reim: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
+    drei: 'M13 2L4 14h7l-1 8 9-12h-7z',
+    rueckwaerts: 'M19 11H5m0 0 5-5m-5 5 5 5'
+  };
+  const NAMES = { erklaer: ['Erklärbär', 'Erklärspiel'], panto: ['Pantomime', 'Darstellen'], kritzel: ['Kritzelduell', 'Zeichnen'], quiz: ['Blitzquiz', 'Wissen'], summ: ['Summ den Hit', 'Musik'], werbin: ['Wer bin ich?', 'Raten'], challenge: ['Silvester-Challenge', 'Wettbewerb'], reim: ['Reimkette', 'Wortspiel'], drei: ['Drei auf Zeit', 'Wortspiel'], rueckwaerts: ['Rückwärtscode', 'Buchstabieren'] };
+  const DEMO = {
+    erklaer: { term: 'Feuerwerk', taboo: 'Rakete|Silvester|Himmel|knallen|bunt' },
+    panto: { term: 'Schlittschuhlaufen' }, kritzel: { term: 'Schneemann mit Sonnenbrille' },
+    quiz: { term: 'Wie viele Sekunden hat eine Stunde?', answer: '3600' }, summ: { term: 'Ein bekanntes Weihnachtslied' },
+    werbin: { term: 'Pinguin' }, challenge: { term: 'Nenne in 20 Sekunden fünf Tiere.' }, reim: { term: 'Nacht' },
+    drei: { term: 'Gelbe Lebensmittel' }, rueckwaerts: { term: 'RAKETE', answer: 'E T E K A R' }
+  }[type] || {};
+  const term = P('term', DEMO.term || 'Begriff'), hint = P('hint', '');
+  const [gname, kind] = NAMES[type] || [P('game', 'Classic'), 'Spiel'];
+  const NOT = '<line x1="4" y1="20" x2="20" y2="4"/>';
+  const crossed = (d, label) => `<div><svg viewBox="0 0 24 24"><path d="${d}"/><circle cx="12" cy="12" r="10.5"/><path d="M4.6 19.4L19.4 4.6"/></svg>${label}</div>`;
+  const termBox = (label) => `<div class="term"><small>${label}</small><b class="${term.length > 18 ? 'long' : ''}">${esc(term)}</b></div>`;
+
+  const BODY = {
+    oneword:()=>termBox('Ein einziges Hinweiswort')+'<div class="hint">'+esc(hint||'Keine Wortteile, keine weiteren Hinweise.')+'</div>',
+    sound:()=>termBox('Geräusch darstellen')+'<div class="hint">'+esc(hint||'Keine Wörter und keine Gesten.')+'</div>',
+    drei: () => termBox('Kategorie') + '<div class="hint">Nenne drei verschiedene passende Antworten, bevor der Countdown endet.</div><div class="lines"><div>1.</div><div>2.</div><div>3.</div></div>',
+    rueckwaerts: () => termBox('Wort vorlesen') + `<div class="hint">Wort verdeckt halten. Der aktive Spieler buchstabiert es rückwärts.</div><div class="fold"><div class="ans">${esc(P('answer', DEMO.answer))}</div></div>`,
+    erklaer: () => termBox('Erkläre diesen Begriff') + `<div class="sec"><h4>Diese Wörter sind tabu</h4><ul class="xlist">${P('taboo', DEMO.taboo || '').split('|').filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`,
+    panto: () => termBox('Stelle dar') + `<div class="pict">${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Kein Wort')}${crossed('M5 9v6h3l5 4V5L8 9z', 'Kein Ton')}${crossed('M4 6h16v12H4zM8 10h8M8 14h5', 'Keine Schrift')}</div>` + `<div class="hint">${esc(hint || 'Nur Gesten und Mimik – dein Team rät.')}</div>`,
+    kritzel: () => termBox('Zeichne') + `<div class="pict">${crossed('M6 18L12 5l6 13M8.5 13h7', 'Buchstaben')}${crossed('M8 6h6l-6 12M16 10v8', 'Zahlen')}${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Sprechen')}</div>` + `<div class="hint">${esc(hint || 'Nur zeichnen – keine Pfeile auf Gegenstände im Raum.')}</div>`,
+    quiz: () => termBox('Frage') + `<div class="hint">Spielleitung liest vor · Aktive Person antwortet.</div><div class="fold"><div class="ans">${esc(P('answer', DEMO.answer || hint.replace(/^Antwort:\s*/, '') || '—'))}</div></div>`,
+    summ: () => termBox('Summe diesen Titel') + `<svg class="staff" viewBox="0 0 200 40"><path d="M0 8h200M0 15h200M0 22h200M0 29h200M0 36h200"/><path d="M40 29a4 3 0 11-8 0 4 3 0 018 0zM40 29V6M90 22a4 3 0 11-8 0 4 3 0 018 0zM90 22V2M140 15a4 3 0 11-8 0 4 3 0 018 0zM140 15V-4"/></svg>` + `<div class="pict">${crossed('M4 6h16v12H4zM8 10h8M8 14h5', 'Kein Text')}${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Kein Titel')}<div><svg viewBox="0 0 24 24"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2"/></svg>45 Sek.</div></div>`,
+    werbin: () => `<div class="forehead"><i class="t"></i><b>${esc(term)}</b><i class="b"></i></div><div class="hint" style="margin-top:0">Nicht selbst ansehen! An die Stirn halten · nur Ja/Nein-Fragen.</div>`,
+    challenge: () => termBox('Die Challenge') + `<div class="hint">${esc(hint || 'Spielleitung entscheidet bei Gleichstand.')}</div><div class="lines"><div>Aufgabe erfüllt:</div></div>`,
+    reim: () => termBox('Startwort') + `<div class="sec"><h4>Reimkette – 3 gültige Reime für den aktiven Spieler</h4><div class="lines">${[1, 2, 3, 4, 5, 6].map(n => `<div><span>${n}.</span></div>`).join('')}</div></div>`
+  };
+
+  document.getElementById('card').innerHTML = `
+    <i class="cut tl"></i><i class="cut tr"></i><i class="cut bl"></i><i class="cut br"></i>
+    <div class="head"><span class="brand">PARTY<span class="o">PRINT</span></span><span class="tag">Classic · #${esc(P('no', '01'))}</span></div>
+    <div class="game"><svg class="ic" viewBox="0 0 24 24"><path d="${ICON[type] || ICON.erklaer}"/></svg>${esc(gname)}<span class="kind">${kind}</span></div>
+    ${(BODY[type] || BODY.erklaer)()}
+    <svg class="spark" style="right:9mm;top:27mm" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
+    <div class="foot" ${['quiz','rueckwaerts'].includes(type) ? 'style="margin-top:3mm"' : ''}><span>Runde <b>${esc(P('round', '1'))}</b> · Am Zug: <b>${esc(P('player', 'Lisa'))}</b></span><span>${esc(P('event', 'Silvester 2026'))}</span></div>`;
+})();
+window.addEventListener('message',e=>{if(e.source===window.parent&&e.data?.type==='partyprint-print')window.print();});
+</script>
+</body>
+</html>

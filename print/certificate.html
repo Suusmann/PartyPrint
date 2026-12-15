@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><title>PartyPrint – Siegerurkunde</title>
+<link rel="stylesheet" href="print.css">
+<style>
+  .frame { position: absolute; inset: 5mm; border: .6mm solid #000; border-radius: 2mm; }
+  .frame::after { content: ""; position: absolute; inset: 1.5mm; border: .25mm solid #000; border-radius: 1mm; }
+  .orn { position: absolute; width: 9mm; height: 9mm; fill: none; stroke: #000; stroke-width: 1.2; }
+  .inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; height: 100%; padding: 5mm 4mm 3mm; }
+  .trophy { width: 30mm; height: 33mm; fill: none; stroke: #000; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+  h1 { font-size: 30pt; letter-spacing: .32em; margin: 2mm 0 0 .32em; font-weight: 700; }
+  .sub { font-size: 9pt; letter-spacing: .2em; text-transform: uppercase; }
+  .to { margin-top: 6mm; font-size: 11pt; font-style: italic; }
+  .name { font-size: 28pt; font-weight: 700; margin-top: 1mm; padding: 0 6mm 1.5mm; border-bottom: .4mm solid #000; }
+  .place { margin-top: 5mm; font-size: 15pt; font-weight: 700; letter-spacing: .1em; }
+  .pts { font-size: 12pt; margin-top: 1mm; }
+  .world { margin-top: 3mm; font-size: 9pt; }
+  .laurel { width: 46mm; height: 12mm; margin-top: 3mm; fill: none; stroke: #000; stroke-width: 1; }
+  .sign { margin-top: auto; width: 100%; display: flex; justify-content: space-between; gap: 6mm; font-size: 8pt; letter-spacing: .1em; text-transform: uppercase; }
+  .sign span { flex: 1; border-top: .3mm solid #000; padding-top: 1.5mm; }
+</style>
+</head>
+<body>
+<div class="label">
+  <div class="frame"></div>
+  <svg class="orn" style="left:8mm;top:8mm" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
+  <svg class="orn" style="right:8mm;top:8mm" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
+  <div class="inner">
+    <svg class="trophy" viewBox="0 0 200 220">
+      <path d="M52 34H26c0 30 14 46 34 48M148 34h26c0 30-14 46-34 48"/>
+      <path d="M50 20h100v50c0 34-22 58-50 58S50 104 50 70z"/>
+      <path d="M100 44l6.5 13.2 14.5 2.1-10.5 10.2 2.5 14.5L100 77.2 87 84l2.5-14.5L79 59.3l14.5-2.1z"/>
+      <path d="M90 128v28h20v-28M62 156h76l8 22H54zM46 178h108v22H46z"/>
+    </svg>
+    <h1>URKUNDE</h1>
+    <div class="sub">PartyPrint · <span id="event">Silvester 2026</span></div>
+    <div class="to">verliehen an</div>
+    <div class="name" id="name">Lisa</div>
+    <div class="place">1. PLATZ</div>
+    <div class="pts">mit <b id="points">42</b> Punkten</div>
+    <div class="world" id="world">PartyPrint Classic · Erklärbär</div>
+    <svg class="laurel" viewBox="0 0 120 30">
+      <path d="M60 26C40 26 20 20 8 6M60 26c20 0 40-6 52-20"/>
+      <path d="M18 14c-4-4-4-8-2-10 3 2 4 6 2 10zM30 19c-5-2-7-6-6-9 3 1 6 5 6 9zM44 23c-5-1-8-4-8-7 3 0 7 3 8 7zM102 14c4-4 4-8 2-10-3 2-4 6-2 10zM90 19c5-2 7-6 6-9-3 1-6 5-6 9zM76 23c5-1 8-4 8-7-3 0-7 3-8 7z"/>
+    </svg>
+    <div class="sign"><span id="date">31.12.2026</span><span>Spielleitung</span></div>
+  </div>
+</div>
+<script>
+  const q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+  if (q.get('embed')) document.body.classList.add('embed');
+  for (const k of ['name', 'points', 'world', 'event']) if (q.get(k)) $(k).textContent = q.get(k);
+  $('date').textContent = q.get('date') || new Date().toLocaleDateString('de-DE');
+window.addEventListener('message',e=>{if(e.source===window.parent&&e.data?.type==='partyprint-print')window.print();});
+</script>
+</body>
+</html>
