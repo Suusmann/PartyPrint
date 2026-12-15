@@ -87,7 +87,7 @@
     oneword:()=>termBox('Ein einziges Hinweiswort')+'<div class="hint">'+esc(hint||'Keine Wortteile, keine weiteren Hinweise.')+'</div>',
     sound:()=>termBox('Geräusch darstellen')+'<div class="hint">'+esc(hint||'Keine Wörter und keine Gesten.')+'</div>',
     drei: () => termBox('Kategorie') + '<div class="hint">Nenne drei verschiedene passende Antworten, innerhalb eurer vereinbarten Zeit.</div><div class="lines"><div>1.</div><div>2.</div><div>3.</div></div>',
-    rueckwaerts: () => `<div class="term"><small>Wort vorlesen</small><b class="spelling${term.length > 10 ? ' long' : ''}">${spellingWord}</b></div><div class="hint spelling-steps"><ol><li>Lies das Wort vor. Die Karte bleibt verdeckt.</li><li>Die aktive Person sagt die Buchstaben von hinten nach vorn.</li></ol></div><div class="fold spelling"><div class="ans">${esc(P('answer', DEMO.answer))}</div></div>`,
+    rueckwaerts: () => `<div class="term"><small>Wort vorlesen</small><b class="spelling${term.length > 10 ? ' long' : ''}">${spellingWord}</b></div><div class="hint spelling-steps"><ol><li>${q.get('reader') ? esc(q.get('reader')) + ' liest vor. Die Karte bleibt verdeckt.' : 'Lies das Wort vor. Die Karte bleibt verdeckt.'}</li><li>${esc(P('player','Die nächste Person'))} buchstabiert von hinten nach vorn.</li></ol></div><div class="fold spelling"><div class="ans">${esc(P('answer', DEMO.answer))}</div></div>`,
     erklaer: () => termBox('Erkläre diesen Begriff') + `<div class="sec"><h4>Diese Wörter sind tabu</h4><ul class="xlist">${P('taboo', DEMO.taboo || '').split('|').filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`,
     panto: () => termBox('Stelle dar') + `<div class="pict">${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Kein Wort')}${crossed('M5 9v6h3l5 4V5L8 9z', 'Kein Ton')}${crossed('M4 6h16v12H4zM8 10h8M8 14h5', 'Keine Schrift')}</div>` + `<div class="hint">${esc(hint || 'Nur Gesten und Mimik – dein Team rät.')}</div>`,
     kritzel: () => termBox('Zeichne') + `<div class="pict">${crossed('M6 18L12 5l6 13M8.5 13h7', 'Buchstaben')}${crossed('M8 6h6l-6 12M16 10v8', 'Zahlen')}${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Sprechen')}</div>` + `<div class="hint">${esc(hint || 'Nur zeichnen – keine Pfeile auf Gegenstände im Raum.')}</div>`,
@@ -104,7 +104,7 @@
     <div class="game"><svg class="ic" viewBox="0 0 24 24"><path d="${ICON[type] || ICON.erklaer}"/></svg>${esc(gname)}<span class="kind">${kind}</span></div>
     ${(BODY[type] || BODY.erklaer)()}
     <svg class="spark" style="right:9mm;top:27mm" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
-    <div class="foot" ${['quiz','rueckwaerts'].includes(type) ? 'style="margin-top:3mm"' : ''}><span>Runde <b>${esc(P('round', '1'))}</b> · Am Zug: <b>${esc(P('player', 'Lisa'))}</b></span><span>${esc(P('event', 'Silvester 2026'))}</span></div>`;
+    <div class="foot" ${['quiz','rueckwaerts'].includes(type) ? 'style="margin-top:3mm"' : ''}><span>Runde <b>${esc(P('round', '1'))}</b> · ${type==='rueckwaerts'?'Buchstabiert':'Am Zug'}: <b>${esc(P('player', 'Lisa'))}</b></span><span>${esc(P('event', 'Silvester 2026'))}</span></div>`;
 })();
 window.addEventListener('message',e=>{if(e.source===window.parent&&e.data?.type==='partyprint-print')window.print();});
 </script>

@@ -121,7 +121,7 @@
     oneword: 'Gib ein einziges Hinweiswort ohne Bestandteile des Zielbegriffs. Ein richtiger Treffer der Mitspieler zählt.',
     sound: 'Stelle den Begriff nur mit Geräuschen dar. Worte und Gesten sind aus. Ein richtiger Treffer zählt.',
     drei: 'Nenne drei unterschiedliche, passende Beispiele zur Kategorie.',
-    rueckwaerts: 'Jemand liest der aktiven Person das Wort vor und hält die Karte verdeckt. Sie sagt die Buchstaben einzeln von hinten nach vorn. Beispiel: LAMPE → E – P – M – A – L.',
+    rueckwaerts: 'Tragt die Namen im Uhrzeigersinn ein. Die erste Person zieht die Karte und liest das Wort vor. Die nächste Person buchstabiert rückwärts und bekommt bei Erfolg den Punkt. Beide Rollen rücken pro Zug einen Platz weiter. Beispiel: LAMPE → E – P – M – A – L.',
     random: 'Die Karten wechseln zwischen den Minispielen. Die Regel des gezogenen Kartentyps gilt für den Zug.'
   };
   const classicTimes = { erklaer:75, panto:75, kritzel:120, quiz:45, summ:60, werbin:150, challenge:90, reim:60, oneword:45, sound:60, drei:45, rueckwaerts:45, random:75 };
@@ -129,7 +129,20 @@
   const defaultClassicTime = id => classicTimes[id] ?? game().time;
   let focusClassicOptions = false;
   const participants = () => (S.classic.mode === 'single' ? S.classic.players : S.classic.teams);
-  const cur = () => participants()[S.classic.turnIdx % participants().length];
+  function classicTurn(g = activeGame()) {
+    const roster = participants(), index = S.classic.turnIdx % roster.length;
+    if (g.id !== 'rueckwaerts') return { solver: roster[index], reader: null };
+    if (S.classic.gameId === 'rueckwaerts') {
+      return { solver: roster[(index + 1) % roster.length], reader: roster[index] };
+    }
+    return { solver: roster[index], reader: roster[(index + roster.length - 1) % roster.length] };
+  }
+  function participantVoice(participant) {
+    const members = participant.members;
+    return S.classic.mode === 'teams' && members?.length
+      ? members[(S.classic.round - 1) % members.length]
+      : participant.name;
+  }
   const score = id => S.classic.scores[id] || 0;
   const rankingClassic = () => E.ranked(participants().map(p => ({ id: p.id, name: p.name, tone: p.tone, points: score(p.id) })));
 
@@ -212,20 +225,38 @@
     S.champ={roster:[],mode:null,history:[],gameSerial:0,finished:false};S.classic.started=false;S.classic.finished=false;
     if(S.ceremony.source!=='vag')S.ceremony={source:'classic',ranking:null};persist();go('classic');
   }
+  function seatControls(person, index, length) {
+    const name = esc(person.name);
+    return `<span class="seat-buttons"><button class="icon-btn" data-action="move-seat" data-i="${index}" data-dir="-1" aria-label="${name} früher setzen" ${index === 0 ? 'disabled' : ''}>↑</button><button class="icon-btn" data-action="move-seat" data-i="${index}" data-dir="1" aria-label="${name} später setzen" ${index === length-1 ? 'disabled' : ''}>↓</button></span>`;
+  }
+  function moveClassicSeat(button) {
+    if (S.champ.roster.length) return;
+    const roster = participants(), from = Number(button.dataset.i), dir = Number(button.dataset.dir), to = from + dir;
+    if (!roster[from] || !roster[to]) return;
+    [roster[from],roster[to]] = [roster[to],roster[from]];
+    renderSetup();
+    const selector = `[data-action="move-seat"][data-i="${to}"]`;
+    ($(`${selector}[data-dir="${dir}"]:enabled`) || $(`${selector}:enabled`))?.focus();
+  }
   function renderSetup() { lockRoster();
     const c = S.classic;
     $('#setupGameName').textContent = 'Classic · ' + game().name;
     $$('[data-action="mode"]').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === c.mode));
     let html;
+    const seatHelp = S.champ.roster.length
+      ? 'Die Sitzreihenfolge ist für diese Meisterschaft gespeichert.'
+      : 'Ordnet die Plätze mit den Pfeilen im Uhrzeigersinn. Mit Platz 1 beginnt die Runde.';
     if (c.mode === 'single') {
-      html = `<label class="label-sm" style="margin-top:0">Spieler (${c.players.length})</label><div class="player-list">` +
-        c.players.map((p, i) => `<div class="player-row" style="--i:${i}"><span class="avatar tone-${p.tone}">${initial(p.name)}</span>
-          <input class="input" value="${esc(p.name)}" data-edit="player" data-i="${i}" aria-label="Name Spieler ${i + 1}">
+      html = `<label class="label-sm" style="margin-top:0">Sitzreihenfolge · ${c.players.length} Spieler</label><p class="muted small seat-help">${seatHelp}</p><div class="player-list">` +
+        c.players.map((p, i) => `<div class="player-row" style="--i:${i}"><span class="seat-number" aria-hidden="true">${i+1}.</span><span class="avatar tone-${p.tone}">${initial(p.name)}</span>
+          <input class="input" value="${esc(p.name)}" data-edit="player" data-i="${i}" aria-label="Name auf Platz ${i + 1}">
+          ${seatControls(p,i,c.players.length)}
           <button class="icon-btn" data-action="del-player" data-i="${i}" aria-label="Entfernen">${icon('x')}</button></div>`).join('') +
         `</div><button class="btn btn-ghost add-row" data-action="add-player">${icon('plus')}Spieler hinzufügen</button>`;
     } else {
-      html = `<label class="label-sm" style="margin-top:0">Teams (${c.teams.length})</label><div class="team-cols">` +
+      html = `<label class="label-sm" style="margin-top:0">Reihenfolge · ${c.teams.length} Teams</label><p class="muted small seat-help">${seatHelp}</p><div class="team-cols">` +
         c.teams.map((t, ti) => `<div class="team-col tone-${t.tone}">
+          <div class="seat-heading"><span class="seat-number">Platz ${ti+1}</span>${seatControls(t,ti,c.teams.length)}</div>
           <input class="input input-team" value="${esc(t.name)}" data-edit="team" data-t="${ti}" aria-label="Teamname">
           ${t.members.map((m, mi) => `<div class="member"><span class="avatar tone-${t.tone}" style="width:36px;height:36px;font-size:15px">${initial(m)}</span>
             <input class="input" value="${esc(m)}" data-edit="member" data-t="${ti}" data-m="${mi}" aria-label="Mitglied">
@@ -270,14 +301,17 @@
   }
 
   function renderPlay() {
-    const c = S.classic, p = cur(), g = activeGame();
+    const c = S.classic, g = activeGame(), {solver:p, reader} = classicTurn(g);
     $('#playGame').innerHTML = icon(g.icon) + esc(g.name);
     $('#playRound').textContent = c.round; $('#playRounds').textContent = c.rounds;
     $('#turnDots').innerHTML = participants().map((_, i) => `<i class="${i < c.turnIdx ? 'done' : i === c.turnIdx ? 'now' : ''}"></i>`).join('');
     const av = $('#curAvatar'); av.className = 'avatar avatar-xl tone-' + p.tone; av.textContent = (p.name || '?').charAt(0).toUpperCase();
     $('#curName').textContent = p.name;
     const soloTask = ['quiz','werbin','challenge','reim','drei','rueckwaerts'].includes(g.id);
-    $('#curSub').textContent = c.mode === 'teams' ? 'Für das Team am Zug: ' + (p.members[(c.round - 1) % p.members.length] || '–') : soloTask ? 'Die Spielleitung wertet' : 'Alle anderen raten mit';
+    $('#curRole').textContent = reader ? 'Buchstabiert' : 'Am Zug';
+    $('#curSub').textContent = reader
+      ? (c.mode === 'teams' ? participantVoice(p) + ' · ' : '') + 'Karte ziehen und vorlesen: ' + participantVoice(reader)
+      : c.mode === 'teams' ? 'Für das Team am Zug: ' + participantVoice(p) : soloTask ? 'Die Spielleitung wertet' : 'Alle anderen raten mit';
     $('#turnPoints').textContent = score(p.id);
     $('#miniRank').innerHTML = rankingClassic().slice(0, 6).map((r, i) => `<li class="${r.id === p.id ? 'me' : ''}"><span class="muted">${r.rank}.</span><span class="avatar tone-${r.tone}">${initial(r.name)}</span>${esc(r.name)}<b>${r.points}</b></li>`).join('');
     $('#cardHint').textContent=c.card?'Karte #'+pad(c.cardNo)+' · '+(g.id==='werbin'?'Nur Mitspieler ansehen':p.name):'Noch keine Karte';
@@ -343,7 +377,7 @@
     if(kind==='ok'){
       if(!c.untimed&&c.timer.left<=0){toast('Zeit abgelaufen – kein Punkt','clock');return;}
       if(!c.untimed&&c.timer.left===c.turnTime&&!c.timer.running){toast('Zuerst den Countdown starten','clock');return;}
-      const p=cur();c.scores[p.id]=score(p.id)+1;c.roundScores||={};c.roundScores[p.id]=(c.roundScores[p.id]||0)+1;flash('ok');
+      const {solver:p}=classicTurn();c.scores[p.id]=score(p.id)+1;c.roundScores||={};c.roundScores[p.id]=(c.roundScores[p.id]||0)+1;flash('ok');
     }else if(kind==='bad')flash('bad');
     endTurn();persist();
   }
@@ -533,7 +567,8 @@
   const PRINT = {
     card() {
       const c=S.classic,card=c.card;if(!card)throw Error('Keine Karte gezogen');
-      return '../print/classic-card.html?' + new URLSearchParams({ embed: 1, type: card.gameId, game: activeGame().name, term: card.term, answer: card.answer||'', event:S.settings.eventTitle, taboo: (card.taboo || []).join('|'), hint: card.hint || '', player: cur().name, round: c.round, no: pad(Math.max(1, c.cardNo)) });
+      const {solver, reader} = classicTurn();
+      return '../print/classic-card.html?' + new URLSearchParams({ embed: 1, type: card.gameId, game: activeGame().name, term: card.term, answer: card.answer||'', event:S.settings.eventTitle, taboo: (card.taboo || []).join('|'), hint: card.hint || '', player: reader ? participantVoice(solver) : solver.name, reader: reader ? participantVoice(reader) : '', round: c.round, no: pad(Math.max(1, c.cardNo)) });
     },
     pack(i) {
       const p = S.vag.missions[i];
@@ -684,6 +719,7 @@
     density: el => { S.settings.particles = el.dataset.v; applySettings(); },
     'pick-game': el => pickClassic(el.dataset.id),
     'configure-game': el => pickClassic(el.dataset.game, true),
+    'move-seat': moveClassicSeat,
     mode: el => { if(S.champ.roster.length)return; S.classic.mode = el.dataset.mode; renderSetup(); },
     step: el => {
       const st = el.closest('.stepper'), p = st.dataset.step;if(p.startsWith('vag.')&&S.vag.missions)return; const inc = +st.dataset.inc * +el.dataset.d;
@@ -746,6 +782,11 @@
     }
     else if (el.dataset.bind === 'vag.end'&&!S.vag.missions) S.vag.end = el.value;
     else if (el.dataset.set) { S.settings[el.dataset.set] = el.type === 'checkbox' ? el.checked : el.value; applySettings(); }
+    if (k === 'player' || k === 'team') {
+      for (const button of $$('[data-action="move-seat"]', el.closest('.player-row,.team-col'))) {
+        button.setAttribute('aria-label', el.value + (button.dataset.dir === '-1' ? ' früher setzen' : ' später setzen'));
+      }
+    }
     persist(); if (k === 'player' || k === 'member') { const av = el.parentElement.querySelector('.avatar'); if (av) av.textContent = (el.value || '?').charAt(0).toUpperCase(); }
   });
   document.addEventListener('keydown', e => {

@@ -3348,7 +3348,7 @@
     { id: 'drei', name: 'Drei auf Zeit', kind: 'Wortspiel', icon: 'bolt', tone: 'gold', players: 'ab 2', time: 15,
       desc: 'Nenne vor Ablauf der Zeit drei unterschiedliche, passende Beispiele.' },
     { id: 'rueckwaerts', name: 'Rückwärtscode', kind: 'Buchstabieren', icon: 'link', tone: 'ice', players: 'ab 2', time: 25,
-      desc: 'Die Spielleitung liest ein Wort vor. Buchstabiere es von hinten nach vorn.' }
+      desc: 'Eine Person liest das Wort vor. Die nächste im Uhrzeigersinn buchstabiert rückwärts.' }
   ];
   data.games.splice(data.games.findIndex(game => game.id === 'random'), 0, ...games);
   const categories = [

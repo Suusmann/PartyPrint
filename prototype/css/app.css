@@ -269,8 +269,14 @@ body[data-view="vag-dash"] .topbar:hover { opacity: 1; }
 .vag-levels input { width: 18px; height: 18px; accent-color: var(--violet); }
 .setup-side, .vag-side { padding: 32px; display: flex; flex-direction: column; gap: var(--sp-5); }
 .player-list { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; }
-.player-row { display: flex; align-items: center; gap: 14px; animation: tileIn var(--dur-4) var(--ease-out) both; animation-delay: calc(var(--i) * 40ms); }
+.player-row { display: flex; align-items: center; gap: 8px; animation: tileIn var(--dur-4) var(--ease-out) both; animation-delay: calc(var(--i) * 40ms); }
 .player-row .icon-btn { flex: none; }
+.player-row .input { min-width: 0; }
+.seat-number { flex: none; min-width: 20px; font: 600 13px var(--font-mono); color: var(--text-3); }
+.seat-buttons { display: flex; flex: none; gap: 3px; }
+.seat-buttons .icon-btn { width: 30px; height: 34px; font-size: 15px; }
+.seat-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.seat-help { margin-bottom: 12px; }
 .add-row { margin-top: 20px; }
 .team-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--sp-5); }
 .team-col { --c: var(--gold); padding: 22px; border-radius: var(--r-md); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 10%, transparent), transparent); display: flex; flex-direction: column; gap: 12px; }

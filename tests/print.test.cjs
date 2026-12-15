@@ -29,4 +29,8 @@ const hardPrint = render('mission-pack',{name:hard.name,code:hard.codename,m:JSO
 assert.equal((hardPrint.match(/class="label"/g)||[]).length,16);
 assert.ok(hardPrint.includes('15 Karten · 1 Stufe'));
 assert.ok(hardPrint.includes('MISSION 15 / 15'));
+const reverse=render('classic-card',{type:'rueckwaerts',term:'STERNSCHNUPPE',player:'Mara',reader:'Niels'});
+assert.ok(reverse.includes('STERN&shy;SCHNUPPE'));
+assert.ok(reverse.includes('Niels liest vor.'));
+assert.ok(reverse.includes('Mara buchstabiert'));
 console.log('PASS: 581 Classic-Druckinhalte, Standardpaket mit 11 und Stufe-5-Paket mit 16 Etiketten.');

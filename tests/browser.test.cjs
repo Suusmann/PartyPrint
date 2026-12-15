@@ -56,6 +56,10 @@ async function checkNight(browser) {
   await page.locator('#classicHouseRules').fill('Fremdwörter sind erlaubt.');
   while (await page.locator('[data-edit="player"]').count() > 5) await page.locator('[data-action="del-player"]').last().click();
   for (const [i, name] of names.entries()) await page.locator('[data-edit="player"]').nth(i).fill(name);
+  await page.getByRole('button',{name:'Mara früher setzen'}).click();
+  assert.equal(await page.locator('[data-edit="player"]').first().inputValue(), 'Mara');
+  await page.getByRole('button',{name:'Mara später setzen'}).click();
+  assert.equal(await page.locator('[data-edit="player"]').first().inputValue(), 'Niels');
   while (Number(await page.locator('[data-step="rounds"] output').textContent()) > 1) {
     await page.locator('[data-step="rounds"] [data-d="-1"]').click();
   }
@@ -135,6 +139,7 @@ async function checkNight(browser) {
     await page.locator(`[data-id="${game}"]`).click();
     await route('classic-setup');
     assert.ok(await page.locator('[data-edit="player"]').first().isDisabled());
+    assert.ok(await page.locator('[data-action="move-seat"]').nth(1).isDisabled());
     if (game === 'quiz') await page.locator('#classicUntimed').check();
     if (game === 'random') await page.locator('#classicSeconds').fill('95');
     await click('start-classic');
@@ -146,7 +151,18 @@ async function checkNight(browser) {
     let lastRandom;
     for (const [i, name] of names.entries()) {
       if (game === 'random') assert.equal(await page.locator('#timerNum').textContent(), '95');
-      const card = await playTurn(['panto','quiz'].includes(game) && i === 0 ? 'ok' : 'skip', name, game);
+      const reverse = game === 'rueckwaerts';
+      const expectedPlayer = reverse ? names[(i + 1) % names.length] : name;
+      if (reverse) {
+        assert.equal(await page.locator('#curRole').textContent(), 'Buchstabiert');
+        assert.ok((await page.locator('#curSub').textContent()).endsWith(name));
+      }
+      const card = await playTurn(['panto','quiz','rueckwaerts'].includes(game) && i === 0 ? 'ok' : 'skip', expectedPlayer, game);
+      if (reverse) {
+        const label = await printFrame('classic-card.html');
+        await label.locator('.spelling-steps').filter({ hasText: name + ' liest vor' }).waitFor();
+        assert.ok((await label.locator('.spelling-steps').textContent()).includes(expectedPlayer + ' buchstabiert'));
+      }
       if (game === 'random') {
         assert.notEqual(card.gameId, lastRandom);
         assert.equal((await state()).classic.turnTime, 95);
@@ -158,10 +174,11 @@ async function checkNight(browser) {
   }
   assert.equal((await state()).champ.history.length, 13);
   assert.deepEqual((await state()).champ.history.find(r => r.label === 'Pantomime').winners, ['p0']);
-  assert.equal((await state()).champ.history.filter(r => r.winners.length === 0).length, 10);
+  assert.equal((await state()).champ.history.filter(r => r.winners.length === 0).length, 9);
+  assert.deepEqual((await state()).champ.history.find(r => r.label === 'Rückwärtscode').winners, ['p1']);
   await page.getByRole('button', { name: 'Gesamtwertung' }).click();
   await route('classic-champ');
-  assert.deepEqual(await page.locator('#champRanking .rank-pts').allTextContents(), ['9','3','0','0','0']);
+  assert.deepEqual(await page.locator('#champRanking .rank-pts').allTextContents(), ['9','6','0','0','0']);
   await click('finish-champ');
   await route('ceremony');
   assert.equal(await page.locator('#cerName').textContent(), 'Niels');
