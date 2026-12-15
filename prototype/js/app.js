@@ -121,7 +121,7 @@
     oneword: 'Gib ein einziges Hinweiswort ohne Bestandteile des Zielbegriffs. Ein richtiger Treffer der Mitspieler zählt.',
     sound: 'Stelle den Begriff nur mit Geräuschen dar. Worte und Gesten sind aus. Ein richtiger Treffer zählt.',
     drei: 'Nenne drei unterschiedliche, passende Beispiele zur Kategorie.',
-    rueckwaerts: 'Die Spielleitung liest das Wort vor und hält die Karte verdeckt. Buchstabiere es von hinten nach vorn.',
+    rueckwaerts: 'Jemand liest der aktiven Person das Wort vor und hält die Karte verdeckt. Sie sagt die Buchstaben einzeln von hinten nach vorn. Beispiel: LAMPE → E – P – M – A – L.',
     random: 'Die Karten wechseln zwischen den Minispielen. Die Regel des gezogenen Kartentyps gilt für den Zug.'
   };
   const classicTimes = { erklaer:75, panto:75, kritzel:120, quiz:45, summ:60, werbin:150, challenge:90, reim:60, oneword:45, sound:60, drei:45, rueckwaerts:45, random:75 };

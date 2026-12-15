@@ -18,6 +18,7 @@
   .term small { display: block; font-size: 7.5pt; letter-spacing: .28em; text-transform: uppercase; margin-bottom: 2mm; }
   .term b { display: block; font-size: 27pt; line-height: 1.05; font-weight: 700; overflow-wrap: anywhere; }
   .term b.long { font-size: 19pt; }
+  .term b.spelling { overflow-wrap: normal; hyphens: manual; }
   .sec { margin-top: 5mm; }
   .sec h4 { display: flex; align-items: center; gap: 2mm; font-size: 8.5pt; letter-spacing: .22em; text-transform: uppercase; border-bottom: .3mm solid #000; padding-bottom: 1.3mm; margin-bottom: 1.5mm; }
   .xlist li { list-style: none; font-size: 14pt; padding: 1.2mm 0; border-bottom: .2mm dotted #000; display: flex; gap: 3mm; align-items: center; }
@@ -28,6 +29,10 @@
   .hint { margin-top: 4mm; border: .3mm dashed #000; border-radius: 3mm; padding: 2.5mm 3mm; font-size: 11pt; text-align: center; }
   .fold { margin-top: auto; border-top: .4mm dashed #000; position: relative; padding-top: 4mm; text-align: center; }
   .fold::before { content: "✂  hier umknicken – Antwort nur für die Spielleitung"; position: absolute; top: -2.2mm; left: 50%; transform: translateX(-50%); background: #fff; padding: 0 2mm; font-size: 7pt; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+  .fold.spelling::before { content: "✂  hier umknicken"; }
+  .spelling-steps { text-align: left; }
+  .spelling-steps ol { padding-left: 5mm; }
+  .spelling-steps li + li { margin-top: 1mm; }
   .fold .ans { transform: rotate(180deg); font-size: 16pt; font-weight: 700; }
   .lines { margin-top: 2mm; }
   .lines div { height: 8.5mm; border-bottom: .3mm solid #000; display: flex; align-items: flex-end; gap: 2mm; font-size: 8pt; padding-bottom: .8mm; }
@@ -76,12 +81,13 @@
   const NOT = '<line x1="4" y1="20" x2="20" y2="4"/>';
   const crossed = (d, label) => `<div><svg viewBox="0 0 24 24"><path d="${d}"/><circle cx="12" cy="12" r="10.5"/><path d="M4.6 19.4L19.4 4.6"/></svg>${label}</div>`;
   const termBox = (label, longAfter = 18) => `<div class="term"><small>${label}</small><b class="${term.length > longAfter ? 'long' : ''}">${esc(term)}</b></div>`;
+  const spellingWord = esc(term).replace('STERNSCHNUPPE', 'STERN&shy;SCHNUPPE');
 
   const BODY = {
     oneword:()=>termBox('Ein einziges Hinweiswort')+'<div class="hint">'+esc(hint||'Keine Wortteile, keine weiteren Hinweise.')+'</div>',
     sound:()=>termBox('Geräusch darstellen')+'<div class="hint">'+esc(hint||'Keine Wörter und keine Gesten.')+'</div>',
     drei: () => termBox('Kategorie') + '<div class="hint">Nenne drei verschiedene passende Antworten, innerhalb eurer vereinbarten Zeit.</div><div class="lines"><div>1.</div><div>2.</div><div>3.</div></div>',
-    rueckwaerts: () => termBox('Wort vorlesen', 10) + `<div class="hint">Wort verdeckt halten. Der aktive Spieler buchstabiert es rückwärts.</div><div class="fold"><div class="ans">${esc(P('answer', DEMO.answer))}</div></div>`,
+    rueckwaerts: () => `<div class="term"><small>Wort vorlesen</small><b class="spelling${term.length > 10 ? ' long' : ''}">${spellingWord}</b></div><div class="hint spelling-steps"><ol><li>Lies das Wort vor. Die Karte bleibt verdeckt.</li><li>Die aktive Person sagt die Buchstaben von hinten nach vorn.</li></ol></div><div class="fold spelling"><div class="ans">${esc(P('answer', DEMO.answer))}</div></div>`,
     erklaer: () => termBox('Erkläre diesen Begriff') + `<div class="sec"><h4>Diese Wörter sind tabu</h4><ul class="xlist">${P('taboo', DEMO.taboo || '').split('|').filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`,
     panto: () => termBox('Stelle dar') + `<div class="pict">${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Kein Wort')}${crossed('M5 9v6h3l5 4V5L8 9z', 'Kein Ton')}${crossed('M4 6h16v12H4zM8 10h8M8 14h5', 'Keine Schrift')}</div>` + `<div class="hint">${esc(hint || 'Nur Gesten und Mimik – dein Team rät.')}</div>`,
     kritzel: () => termBox('Zeichne') + `<div class="pict">${crossed('M6 18L12 5l6 13M8.5 13h7', 'Buchstaben')}${crossed('M8 6h6l-6 12M16 10v8', 'Zahlen')}${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Sprechen')}</div>` + `<div class="hint">${esc(hint || 'Nur zeichnen – keine Pfeile auf Gegenstände im Raum.')}</div>`,

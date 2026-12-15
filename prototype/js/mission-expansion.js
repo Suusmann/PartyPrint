@@ -313,7 +313,7 @@ const newMissions = [
   "Lass drei Mitspieler je einen Satz als Beweis für einen gelungenen Abend formulieren. Eine weitere Person soll daraus ohne Stichwortliste eine Ansage mit allen drei Ideen machen.",
   "Erfinde eine Schlagzeile in drei Wörtern. Lass drei andere je eines der Wörter in getrennten Antworten einbauen und einen Zuhörer anschließend die Schlagzeile zusammensetzen.",
   "Organisiere eine Mini-Talentshow für zwei freiwillige Geräuschkünstler und einen Moderator. Sorge dafür, dass ein Zuhörer beiden Geräuschen richtig je einen Titel zuordnet.",
-  "Lass drei andere einen zusammenhängenden 30-Sekunden-Wetterbericht für einen ausgedachten Planeten liefern. Beim zweiten Versuch tauschen alle die Rollen und behalten trotzdem die Handlung bei."
+  "Bitte drei Mitspieler um einen Wetterbericht für einen erfundenen Planeten. Einer meldet das Wetter, einer warnt vor etwas Absurdem, einer gibt den Ausblick für morgen. Dann tauschen sie ihre Rollen und wiederholen den Bericht."
 ]
 ];
 newMissions.forEach((missions, i) => {
