@@ -395,7 +395,7 @@ async function checkMarketControls(browser) {
           text: 'ABC-123 kauft Anteile von Lea' }
       ];
       session.market.nextNews = session.market.nextTrade = session.market.nextLive = now + 60000;
-      localStorage.setItem('pp.settings', JSON.stringify({ marketAuto: true, liveAuto: true, balanceBonus: true }));
+      localStorage.setItem('pp.settings', JSON.stringify({ marketAuto: true, liveAuto: true }));
       localStorage.setItem('pp.session.v3', JSON.stringify(session));
     });
     await page.goto(app + '?motion=0#boerse');
@@ -426,9 +426,9 @@ async function checkMarketControls(browser) {
     await page.evaluate(() => { Math.random = () => 0.1; });
     await page.locator('#marketCode').fill('T5TX');
     await page.locator('#marketCode').press('Enter');
-    const redeemed = (await state()).market.events.slice(-2);
-    assert.deepEqual(redeemed.map(e => [e.type, e.agent, e.pct]), [['code', 'lea', 8], ['balance', 'mara', 2]]);
-    assert.equal(await price(page, 'mara').textContent(), '3,00 €');
+    const redeemed = (await state()).market.events.slice(-1);
+    assert.deepEqual(redeemed.map(e => [e.type, e.agent, e.pct]), [['code', 'lea', 8]]);
+    assert.equal(await price(page, 'mara').textContent(), '1,00 €');
     await page.locator('[data-action="market-undo"]').click();
     assert.deepEqual((await state()).market.events, original);
     assert.equal(await price(page, 'mara').textContent(), '1,00 €');
@@ -462,7 +462,7 @@ async function checkMarketControls(browser) {
     await page.locator('[data-action="live-duel"]').click();
     await page.clock.fastForward(4 * 60000);
     assert.equal((await state()).market.events.filter(e => e.outcome === 'timeout' && e.pct === -1).length, 2);
-    console.log('PASS: Börsenautomatik, Händler-Laufband auf beiden Fenstern, stabile Kurse, Aufholbonus und Rückgängig.');
+    console.log('PASS: Börsenautomatik, Händler-Laufband auf beiden Fenstern, stabile Kurse und Rückgängig.');
   } finally {
     await context.close();
   }

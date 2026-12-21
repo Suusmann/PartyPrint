@@ -124,7 +124,7 @@
   $('date').textContent = q.get('date') || new Date().toLocaleDateString('de-DE');
   const points = q.get('points') ?? '';
   $('points').textContent = points;
-  if (mode === 'boerse') { $('scoreLead').textContent = 'mit '; $('unit').textContent = q.has('total') ? '€ Gesamtwert' : '€ Schlusskurs'; }
+  if (mode === 'boerse') { $('scoreLead').textContent = 'mit '; $('unit').textContent = '€ Schlusskurs'; }
   if (!points) { $('scoreLead').hidden = $('points').hidden = $('unit').hidden = true; }
   /* Der Name wird so groß wie möglich, aber höchstens zwei Zeilen hoch. */
   const nameField = $('name');

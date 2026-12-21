@@ -636,9 +636,12 @@ body.tv { cursor: default; }
 .stock .chart i.bingo { background: var(--ok); } .stock .chart i.classic { background: var(--gold); }
 .stock .chart i.risk { width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 2px; transform: rotate(45deg); background: var(--gold); }
 .stock .chart i.risk.down { background: var(--bad); }
-.stock .chart i.now { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--dir); box-shadow: 0 0 0 3px #120e24, 0 0 14px 3px color-mix(in srgb, var(--dir) 70%, transparent); animation: nowpulse 1.8s ease-in-out infinite; }
+.stock .chart i.now { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--dir); box-shadow: 0 0 0 3px #120e24, 0 0 14px 3px color-mix(in srgb, var(--dir) 70%, transparent); }
+/* Lichthof als eigene Ebene: nur transform/opacity, das zeichnet die Grafikkarte ohne Neumalen. */
+.stock .chart i.now::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--dir) 60%, transparent) 0 35%, transparent 70%); animation: nowhalo 1.8s ease-in-out infinite; will-change: transform, opacity; pointer-events: none; }
+@keyframes nowhalo { 0%, 100% { transform: scale(.7); opacity: .45; } 50% { transform: scale(1.35); opacity: 1; } }
 @keyframes nowpulse { 50% { box-shadow: 0 0 0 3px #120e24, 0 0 22px 7px color-mix(in srgb, var(--dir) 45%, transparent); } }
-.no-motion .stock .chart i.now { animation: none; }
+.no-motion .stock .chart i.now, .no-motion .stock .chart i.now::after { animation: none; }
 .stock.is-first { box-shadow: 0 0 0 1px var(--gold), 0 10px 40px -18px var(--gold); }
 .market-alert { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: radial-gradient(circle at center, color-mix(in srgb, var(--tone) 30%, #06040e), rgba(6, 4, 14, .96) 72%); backdrop-filter: blur(8px); animation: alertin .35s ease-out both; cursor: pointer; }
 .market-alert.bad { --tone: var(--bad); } .market-alert.good { --tone: var(--ok); }
@@ -662,11 +665,6 @@ body.quake .app, body.quake .view-boerse { animation: quake .8s cubic-bezier(.36
 .dash-boerse { position: absolute; left: 40px; bottom: 32px; }
 
 .agent-roster-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.stock-depot { color: var(--text-2); padding-block: 4px; }
-.market-portfolios { padding: 10px 16px; }
-.market-portfolios summary { cursor: pointer; font-weight: 600; }
-#marketLots { display: grid; gap: 8px; padding-top: 8px; }
-#marketLots p { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
 #auctionPrizeSeg { flex-wrap: wrap; }
 .market-start { display: flex; flex-wrap: wrap; gap: 12px; }
 .custom-panel { width: min(100%, 680px); margin-inline: auto; padding: clamp(20px, 4vw, 36px); }
@@ -1023,3 +1021,82 @@ body.tv .market-history, body.tv #caughtBtn { display: none !important; }
 .stock .chart i.caught { background: var(--violet-hi); }
 .view-boerse .market-grid { min-height: min-content; }
 .view-boerse .market-form { max-width: 640px; }
+
+/* 10 ─ Feinschliff 3.0: zusammengefasste Knöpfe, Chips, mehr Farbe ─────────
+   Verwandte Aktionen teilen sich eine Knopfleiste. Animationen nur über transform/opacity. */
+.btn-group { display: inline-flex; align-items: stretch; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: rgba(255, 255, 255, .03); overflow: hidden; }
+.btn-group > .btn { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.btn-group > .btn:hover { transform: none; background: rgba(255, 255, 255, .08); }
+.btn-group > .btn:active { transform: scale(.97); }
+.btn-group > .btn + .btn { box-shadow: inset 1px 0 0 var(--line-strong); }
+.btn-group > .btn[hidden] + .btn { box-shadow: inset 1px 0 0 var(--line-strong); }
+.btn-group:has(> .btn-sm) { border-radius: var(--r-sm); }
+
+/* Börse: Kopf in einer Zeile, darunter eine Aktionsleiste für Code und Live-Aktionen */
+.view-boerse .view-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.view-boerse .head-actions.market-buttons { display: flex; flex-wrap: nowrap; gap: 10px; grid-column: auto; }
+.view-boerse .market-buttons .btn-group .btn { --h: 46px; padding: 0 18px; font-size: 15.5px; }
+.market-bar { display: flex; align-items: center; gap: 14px 24px; flex-wrap: wrap; flex: none; }
+.market-bar:not(:has(> :not([hidden]))) { display: none; }
+.view-boerse .market-bar .market-form { flex: 1 1 420px; max-width: 620px; justify-self: auto; }
+.market-bar .market-form > div { align-items: center; }
+.market-bar .market-form label { font-size: 13px; margin-bottom: 6px; color: var(--text-3); letter-spacing: .02em; }
+.market-bar .market-live-start { margin-left: auto; gap: 12px; }
+.market-bar .market-live-start > span { font: 700 12px/1 var(--font-mono, monospace); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.market-bar .market-live-start small { margin-left: 0; color: var(--text-3); }
+body.tv .market-bar { display: none !important; }
+
+/* Nachrichtenbalken: farbiger Streifen links zeigt die Richtung */
+.market-news { position: relative; overflow: hidden; }
+.market-news::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--ice); opacity: .7; }
+.market-news[data-dir="up"]::before { background: var(--ok); box-shadow: 0 0 18px var(--ok); }
+.market-news[data-dir="down"]::before { background: var(--bad); box-shadow: 0 0 18px var(--bad); }
+.market-news[data-dir="up"] { background: linear-gradient(90deg, color-mix(in srgb, var(--ok) 12%, transparent), rgba(255, 255, 255, .03) 45%); }
+.market-news[data-dir="down"] { background: linear-gradient(90deg, color-mix(in srgb, var(--bad) 12%, transparent), rgba(255, 255, 255, .03) 45%); }
+
+/* Spitzenreiter: goldener Schimmer, der langsam atmet (nur opacity) */
+.stock { position: relative; isolation: isolate; transition: border-color var(--dur-3, .3s), transform var(--dur-2, .2s); }
+.stock:hover { transform: translateY(-2px); }
+.stock.is-first::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: radial-gradient(120% 80% at 50% 0%, rgba(247, 197, 72, .16), transparent 60%); animation: leaderGlow 3.2s ease-in-out infinite; }
+@keyframes leaderGlow { 50% { opacity: .35; } }
+.stock.is-first .stock-rank { color: var(--gold); }
+.no-motion .stock.is-first::after, .no-motion .stock:hover { animation: none; transform: none; }
+
+/* Vaganten: Stufen als Chips statt Kästchen */
+.vag-levels > div { gap: 8px; }
+.vag-levels > div > label { position: relative; min-height: 40px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: rgba(255, 255, 255, .03); font-weight: 600;
+  transition: background var(--dur-2, .2s), border-color var(--dur-2, .2s), color var(--dur-2, .2s), transform var(--dur-2, .2s); }
+.vag-levels > div > label > input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.vag-levels > div > label:hover { transform: translateY(-1px); border-color: var(--violet); }
+.vag-levels > div > label:has(input:checked) { background: color-mix(in srgb, var(--violet) 28%, transparent); border-color: var(--violet); color: #fff; box-shadow: 0 0 18px -4px var(--violet); }
+.vag-levels > div > label:has(input:checked)::before { content: '✓'; font-weight: 800; color: var(--violet-hi, #c9a8ff); }
+.vag-levels > div > label.hardcore:has(input:checked) { background: color-mix(in srgb, var(--bad) 24%, transparent); border-color: var(--bad); box-shadow: 0 0 18px -4px var(--bad); }
+.vag-levels > div > label.hardcore:has(input:checked)::before { color: #ffb3c0; }
+.vag-levels > div > label:has(input:focus-visible) { outline: 2px solid var(--ice); outline-offset: 2px; }
+.vag-levels > div > label:has(input:disabled) { opacity: .5; cursor: default; transform: none; }
+.vag-expose { padding: 8px 12px; border-radius: var(--r-sm); transition: background var(--dur-2, .2s); }
+.vag-expose:has(input:checked) { background: color-mix(in srgb, var(--violet) 12%, transparent); }
+.vag-expose input { accent-color: var(--violet); width: 18px; height: 18px; }
+
+/* Eingabe mit Knopf in einer Zeile */
+.input-row { display: flex; gap: 10px; align-items: stretch; }
+.input-row > .input { flex: 1; min-width: 0; }
+.input-row > .btn { flex: none; }
+
+/* Ansichtswechsel: etwas weicher, mit kurzer Unschärfe */
+@keyframes viewIn { from { opacity: 0; transform: translateY(14px) scale(.99); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+/* Umschläge: Vorschau und Drucken teilen sich einen Knopf, Nachschub darunter über die volle Breite */
+.envelopes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.envelope { min-width: 0; }
+.envelope .btn-group { margin-top: 8px; display: flex; width: 100%; }
+.envelope .btn-group .btn { margin-top: 0; flex: 1 1 0; min-width: 0; padding: 0 6px; gap: 6px; font-size: 14px; }
+.envelope .btn-group .btn .ic { width: 16px; height: 16px; flex: none; }
+.envelope .bingo-actions { width: 100%; }
+.envelope .bingo-actions > .btn-gold { flex: 1 1 100%; }
+/* Schmale Bildschirme: Einrichtung untereinander in voller Höhe, die Ansicht scrollt statt die Blöcke zu quetschen */
+@media (max-width: 1180px) {
+  .setup-grid { flex: none; grid-template-rows: auto; }
+  .setup-grid > .panel { overflow: visible; min-height: auto; max-height: none; }
+  .setup-grid .envelopes { overflow: visible; }
+}

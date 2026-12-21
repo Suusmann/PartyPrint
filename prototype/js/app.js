@@ -24,7 +24,7 @@
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const defaultState = () => ({
-    settings: { motion: !reduced, particles: 'mid', fireworks: true, liveAuto: true, marketAuto: false, balanceBonus: false, previewOnly: false, bingoVerify: false, tradePace: 'normal', tradeRange: 'normal', auctionMode: 'loud', auctionPrize: 'mixed', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
+    settings: { motion: !reduced, fireworks: true, liveAuto: true, marketAuto: false, previewOnly: false, bingoVerify: false, auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
     classic: {
       gameId: 'erklaer', mode: 'single',
       players: D.classicPlayers.map((n, i) => ({ id: 'p' + i, name: n, tone: TONES[i % 6] })),
@@ -643,7 +643,7 @@
       const fresh = pk.items.length - (pk.printFrom || 0), done = packDone(pk), open = Date.now() < new Date(S.vag.end).getTime();
       const refill = done && open ? `<button class="btn btn-gold btn-sm" data-action="refill-pack" data-i="${i}">${icon('plus')}Neue Missionen</button>` : '';
       const info = (pk.round > 1 ? `Runde ${pk.round} · ${fresh} neue` : `${fresh} ${fresh === 1 ? 'Mission' : 'Missionen'}`) + ' · ' + (done ? 'alle erledigt' : state);
-      return `<div class="envelope${done ? ' is-done' : ''}" style="--i:${i}"><span class="seal">${icon(done ? 'check' : 'lock')}</span><b>${esc(pk.name)}</b><small>${info}</small><div class="bingo-actions">${preview}${print}${refill}</div></div>`;
+      return `<div class="envelope${done ? ' is-done' : ''}" style="--i:${i}"><span class="seal">${icon(done ? 'check' : 'lock')}</span><b>${esc(pk.name)}</b><small>${info}</small><div class="bingo-actions"><div class="btn-group">${preview}${print}</div>${refill}</div></div>`;
     }).join('');
     $('#packCount').textContent=(m.length+S.vag.roster.length)+'/'+S.vag.targetCount+' Agenten';
     $('#btnDash').disabled=m.length<2;
@@ -944,9 +944,7 @@
     const now = Math.min(Date.now(), marketEnd());
     const {stocks, events} = S.market;
     return E.ranked(stocks.map((p, i) => {
-      const depot = E.portfolioTotal(stocks, events, p.id, now);
-      const points = Math.round((E.marketPrice(p.id, events, now, p.joined) + depot) * 100) / 100;
-      return { name: p.name, tone: TONES[i % 6], points, depot };
+      return { name: p.name, tone: TONES[i % 6], points: Math.round(E.marketPrice(p.id, events, now, p.joined) * 100) / 100 };
     }));
   }
   function moveMarket(names, type, pct, text) {
@@ -959,7 +957,7 @@
   const signed = v => { const r = Math.round(v * 100) / 100, a = Math.abs(r); return (r > 0 ? '+' : r < 0 ? '−' : '±') + (Number.isInteger(a) ? String(a) : a.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + ' €'; };
   const signedRound = v => signed(Math.round(v));
   function tickMarket() {
-    if (TV) { loadSession(); if (current === 'boerse') renderMarket(); return; }
+    if (TV) { const raw = localStorage.getItem(SESSION_KEY); if (raw !== tvRaw) { tvRaw = raw; loadSession(); } if (current === 'boerse' && !document.hidden) renderMarket(); return; }
     const stocks = S.market.stocks, now = Date.now();
     if (S.settings.marketAuto && stocks.length >= 2 && now < marketEnd() && now >= S.market.nextNews) {
       if (S.market.nextNews) {
@@ -973,38 +971,35 @@
     tickLive(now);
     renderMarketShortcut();
     if (S.settings.marketAuto && stocks.length >= 2 && now < marketEnd()) {
-      const pace = { calm: 2, normal: 1, wild: .5 }[S.settings.tradePace] || 1;
-      const nextTradeIn = () => (E.TRADE.every[0] + Math.random() * (E.TRADE.every[1] - E.TRADE.every[0])) * pace;
+      const nextTradeIn = () => E.TRADE.every[0] + Math.random() * (E.TRADE.every[1] - E.TRADE.every[0]);
       if (!S.market.nextTrade) { S.market.nextTrade = now + nextTradeIn(); persist(); }
       else if (now >= S.market.nextTrade) {
-        const t = E.marketTrade(stocks, S.market.events, now, Math.random, S.market.live, E.TRADE.caps[S.settings.tradeRange] || E.TRADE.cap);
+        const t = E.marketTrade(stocks, S.market.events, now, Math.random, S.market.live);
         if (t) S.market.events.push(t);
         S.market.nextTrade = now + nextTradeIn();
         persist();
       }
     }
+    if (document.hidden) return;
     if (current === 'boerse') renderMarket();
     if (current === 'custom-game') updateCustomMarketStatus();
   }
+  let tvRaw = null;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && current === 'boerse') renderMarket(); });
   /* Live-Aktionen: Der Laptop steuert die Zeit, der Fernseher zeigt nur an. */
   const nextLiveIn = () => E.LIVE.every[0] + Math.random() * (E.LIVE.every[1] - E.LIVE.every[0]);
-  function startLive(kind, prizeMode = S.settings.auctionPrize, automatic = false) {
+  function startLive(kind) {
     const stocks = S.market.stocks, now = Date.now();
     if (S.market.live || now >= marketEnd() || stocks.length < 2) return;
-    const live = E.startLive(kind, stocks, S.market.events, D.duels, now, Math.random, kind === 'auction' && S.settings.auctionMode === 'sealed', prizeMode);
-    if (!live) {
-      if (automatic) { S.market.nextLive = now + nextLiveIn(); persist(); }
-      else toast('Derzeit passt kein Aktienpaket zur Wertgrenze', 'clock');
-      return;
-    }
-    if (live.offer) stocks.find(s => s.id === live.offer.issuer).totalShares = live.offer.totalShares;
+    const live = E.startLive(kind, stocks, S.market.events, D.duels, now, Math.random, kind === 'auction' && S.settings.auctionMode === 'sealed');
+    if (!live) return;
     S.market.live = live; S.market.liveCount = (S.market.liveCount || 0) + 1; S.market.nextLive = now + nextLiveIn();
     persist(); renderMarket();
   }
   function tickLive(now) {
     const L = S.market.live, stocks = S.market.stocks, open = now < marketEnd();
     if (L) {
-      const gone = L.kind === 'duel' ? !(stocks.some(s => s.id === L.a) && stocks.some(s => s.id === L.b)) : L.offer && !stocks.some(s => s.id === L.offer.issuer);
+      const gone = L.kind === 'duel' ? !(stocks.some(s => s.id === L.a) && stocks.some(s => s.id === L.b)) : false;
       if (!open || gone) { S.market.live = null; persist(); }
       else if (L.kind === 'duel' && L.acceptedAt == null && now >= L.end) endUnacceptedDuel(now);
       else if (L.kind === 'auction' && L.sealed && now >= L.end) revealAuction();
@@ -1013,7 +1008,7 @@
     }
     if (stocks.length < 2 || !open || !S.settings.marketAuto || !S.settings.liveAuto) return;
     if (!S.market.nextLive) { S.market.nextLive = now + nextLiveIn(); persist(); return; }
-    if (now >= S.market.nextLive) startLive((S.market.liveCount || 0) % 3 === 2 ? 'auction' : 'duel', S.settings.auctionPrize, true);
+    if (now >= S.market.nextLive) startLive((S.market.liveCount || 0) % 3 === 2 ? 'auction' : 'duel');
   }
   function endUnacceptedDuel(now, declined = false) {
     const live = S.market.live;
@@ -1038,14 +1033,9 @@
     S.market.events.push(...r.events); S.market.live = null; persist(); renderMarket(); flash('ok');
   }
   function bookAuction(result) {
-    const {event, extra = []} = result;
-    S.market.events.push(...extra, event);
-    if (event.holding) {
-      const names = S.market.stocks.filter(s => s.id === event.agent || s.id === event.holding.issuer).map(s => s.name);
-      S.market = E.joinMarket(S.market, names, 'shares', event.at);
-    }
+    S.market.events.push(result.event);
     S.market.live = null;
-    persist(); renderMarket(); flash(result.net < 0 && !event.holding ? 'bad' : 'ok');
+    persist(); renderMarket(); flash(result.net < 0 ? 'bad' : 'ok');
   }
   function finishAuction() {
     const L = S.market.live; if (L?.kind !== 'auction') return;
@@ -1077,8 +1067,7 @@
     if (!r) { persist(); renderMarket(); toast('Auktion ohne Gebote beendet', 'clock'); return; }
     bookAuction(r);
   }
-  const sharePercent = p => (100 * p.shares / p.totalShares).toLocaleString('de-DE', { maximumFractionDigits: 3 }) + ' %';
-  const auctionTitle = live => live.offer ? 'Aktienpaket' : live.prizeKind === 'cash' ? 'Prämienumschlag' : 'Multiplikator-Umschlag';
+  const auctionTitle = () => 'Multiplikator-Umschlag';
   let arenaKey = null;
   function renderArena(now, open) {
     const L = S.market.live, box = $('#marketArena'), stocks = S.market.stocks;
@@ -1087,18 +1076,14 @@
     $('#liveNext').textContent = auto && S.market.nextLive > now ? `Nächste automatisch in ca. ${Math.max(1, Math.round((S.market.nextLive - now) / 60000))} Min` : auto ? '' : 'Automatik aus (Einstellungen)';
     if (!L || !open) { if (arenaKey) { box.hidden = true; box.replaceChildren(); arenaKey = null; } return; }
     const name = id => esc(stocks.find(s => s.id === id)?.name || id);
-    const bidders = stocks.filter(s => s.id !== L.offer?.issuer);
+    const bidders = stocks;
     const accepted = L.kind === 'duel' && L.acceptedAt != null;
     const key = L.id + (accepted ? ':accepted' : '');
     if (arenaKey !== key) {
       arenaKey = key; box.hidden = false; box.className = 'market-arena ' + L.kind;
       const body = (game, note) => `<div class="arena-body"><p class="arena-game">${game}</p><div class="arena-meter"><div class="arena-bar"><i></i></div><span class="arena-time"></span></div><p class="arena-note">${note}</p></div>`;
-      const prize = L.offer
-        ? `${L.offer.shares} von ${L.offer.totalShares} Anteilen (${sharePercent(L.offer)}) von ${name(L.offer.issuer)} · Richtwert <b id="offerLiveValue"></b>. Nur das höchste Gebot wird bezahlt und geht an ${name(L.offer.issuer)}.`
-        : L.prizeKind === 'cash'
-          ? 'Der Umschlag enthält 2 bis 14 €. Nur der Höchstbietende zahlt. Seine Kursänderung ist Prämie minus Gebot.'
-          : 'Nur der Höchstbietende zahlt. Der Umschlag gibt sein Gebot ×0, ×1, ×2 oder ×3 zurück.';
-      const limit = `Höchstens ${E.euro(E.auctionLimit(L))} und höchstens der eigene Kurs.`;
+      const prize = 'Nur der Höchstbietende zahlt. Der Umschlag gibt sein Gebot ×0, ×1, ×2 oder ×3 zurück.';
+      const limit = `Höchstens ${E.euro(E.auctionLimit())} und höchstens der eigene Kurs.`;
       if (L.kind === 'auction' && L.sealed) {
         box.innerHTML = `<div class="arena-head"><span class="arena-badge">${icon('envelope')}Verdeckte Auktion</span><div class="arena-vs"><b>${auctionTitle(L)}</b></div></div>
           ${body(prize, limit + ' Gebt am Laptop in der Börse geheim ab. Ein neues Gebot ersetzt das alte.')}
@@ -1119,7 +1104,6 @@
           <div class="arena-controls"><select class="input" id="auctionWho" aria-label="Wer hat am meisten geboten?">${bidders.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><input class="input" id="auctionBid" inputmode="decimal" autocomplete="off" placeholder="Gebot in €" aria-label="Gebot in Euro"><button class="btn btn-gold" data-action="auction-win">Zuschlag</button><button class="link-btn" data-action="live-cancel">Keiner hat geboten</button></div>`;
       fillIcons(box);
     }
-    if (L.offer) $('#offerLiveValue').textContent = E.euro(E.shareValue(stocks, S.market.events, L.offer, now));
     if (L.sealed) {
       const done = L.bids || {}, html = bidders.map(s => `<span class="${done[s.id] ? 'done' : ''}">${done[s.id] ? '✓' : '…'} ${esc(s.name)}</span>`).join('');
       const bidBox = $('#arenaBids'); if (bidBox && bidBox.dataset.k !== html) { bidBox.innerHTML = html; bidBox.dataset.k = html; }
@@ -1128,20 +1112,6 @@
     box.classList.toggle('closing', bidding);
     box.querySelector('.arena-bar i').style.width = (Math.max(0, Math.min(1, left / total)) * 100).toFixed(1) + '%';
     box.querySelector('.arena-time').textContent = L.kind === 'duel' ? (accepted ? `Angenommen · Restzeit steht bei ${waitText(left)}` : `Annehmen: noch ${waitText(Math.max(0, left))}`) : L.sealed ? `Gebote abgeben! Noch ${waitText(Math.max(0, left))} · ${Object.keys(L.bids || {}).length} von ${bidders.length} haben geboten` : left > 0 ? `Bietet jetzt! Noch ${waitText(left)}` : 'Zuschlag: Wer hat am meisten geboten?';
-  }
-  function renderPortfolios(stocks, events, now) {
-    const rows = stocks.map(s => {
-      const positions = E.portfolio(stocks, events, s.id, now);
-      if (!positions.length) return '';
-      const lots = positions.map(p => {
-        const name = stocks.find(issuer => issuer.id === p.issuer)?.name || p.issuer;
-        return `${p.shares} von ${p.totalShares} Anteilen (${sharePercent(p)}) von ${esc(name)} · ${E.euro(p.value)}`;
-      });
-      return `<p><b>${esc(s.name)}</b> · ${lots.join(' · ')}</p>`;
-    }).filter(Boolean).join('');
-    $('#marketPortfolios').hidden = !rows;
-    const target = $('#marketLots');
-    if (target.innerHTML !== rows) target.innerHTML = rows;
   }
   function renderMarket() {
     const stocks = S.market.stocks, vag = S.vag.missions?.length > 0, now = Math.min(Date.now(), marketEnd()), open = Date.now() < marketEnd(), events = S.market.events;
@@ -1153,11 +1123,10 @@
     $('[data-action="oracle-open"]').hidden = TV || !stocks.length;
     renderOracleLock();
     renderArena(now, open);
-    renderPortfolios(stocks, events, now);
     renderHistory(stocks, events);
     $('#caughtBtn').hidden = TV || !(S.vag.missions?.length && S.vag.expose);
     $('#caughtBtn').disabled = !open;
-    if (!stocks.length) { $('#marketClock').textContent = 'PartyPrint Börse'; $('#marketGrid').replaceChildren(); renderTicker([]); return; }
+    if (!stocks.length) { $('#marketClock').textContent = 'PartyPrint Börse'; $('#marketGrid').replaceChildren(); $('#marketGrid').dataset.k = ''; renderTicker([]); return; }
     const left = !vag ? 0 : Math.max(0, Math.floor((marketEnd() - Date.now()) / 1000));
     $('#marketClock').textContent = !vag ? 'Börse geöffnet' : open ? `Börsenschluss in ${Math.floor(left / 3600)}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}` : 'Börse geschlossen';
     $('#marketCode').disabled = $('[data-action="market-code"]').disabled = !open;
@@ -1168,42 +1137,85 @@
     const line = last ? `${clock(last.at)} Uhr · ${own ? last.text : `${last.type === 'code' ? (lastStock?.name || 'Jemand') + ' hat eine Mission geschafft.' : last.text} ${signed(last.pct)}`}` : 'Die Börse ist eröffnet.';
     if ($('#marketNews').textContent !== line) $('#marketNews').textContent = line;
     marketAlert(events);
-    $('#marketKind').textContent = !last ? 'Börse' : { code: 'Mission', classic: 'Classic', bingo: 'Bingo', risk: 'Risiko', duel: 'Duell', auction: 'Auktion', balance: 'Aufholbonus', custom: 'Eigenes Spiel', caught: 'Enttarnt' }[last.type] || 'Eilmeldung';
+    $('#marketKind').textContent = !last ? 'Börse' : { code: 'Mission', classic: 'Classic', bingo: 'Bingo', risk: 'Risiko', duel: 'Duell', auction: 'Auktion', custom: 'Eigenes Spiel', caught: 'Enttarnt' }[last.type] || 'Eilmeldung';
     $('#marketNews').parentElement.dataset.dir = !last ? '' : last.type === 'risk' ? (riskDown ? 'down' : 'up') : last.type === 'duel' ? (last.outcome === 'win' ? 'up' : 'down') : last.pct > 0 ? 'up' : last.pct < 0 ? 'down' : '';
-    /* Gemeinsame Zeit- und Kursachse, damit man die Aktien vergleichen kann. */
+    /* Gemeinsame Zeit- und Kursachse, damit man die Aktien vergleichen kann.
+       Der teure Kursverlauf wird nur neu berechnet, wenn eine Buchung dazukommt oder 20 Sekunden vergangen sind.
+       Jede Sekunde kommt nur der aktuelle Punkt dazu. */
     const t0 = Math.min(now - 60000, ...stocks.map(p => p.joined)), W = 300, H = 100;
-    const rows = stocks.map(p => {
-      const from = Math.min(p.joined, now), times = Array.from({ length: 91 }, (_, i) => t0 + (now - t0) * i / 90).filter(t => t > from);
-      for (const e of events) if (e.at > from && e.at <= now && (e.agent === null || e.agent === p.id)) times.push(e.at - 1, e.at);
-      times.push(from, now); times.sort((a, b) => a - b);
-      const points = times.map(t => [t, E.marketPrice(p.id, events, t, p.joined)]);
-      return { p, points, price: points[points.length - 1][1], depot: E.portfolioTotal(stocks, events, p.id, now) };
+    const histKey = stocks.map(p => p.id + p.joined).join() + '|' + events.length + '|' + (events[events.length - 1]?.at || 0) + '|' + Math.floor(now / 20000);
+    if (chartCache.key !== histKey) {
+      chartCache.key = histKey;
+      chartCache.rows = stocks.map(p => {
+        const from = Math.min(p.joined, now), times = Array.from({ length: 91 }, (_, i) => t0 + (now - t0) * i / 90).filter(t => t > from && t < now);
+        for (const e of events) if (e.at > from && e.at <= now && (e.agent === null || e.agent === p.id)) times.push(e.at - 1, e.at);
+        times.push(from); times.sort((a, b) => a - b);
+        const marks = events.filter(e => e.agent === p.id && e.at > p.joined && e.at <= now && e.type !== 'news' && e.type !== 'trade').slice(-12)
+          .map(e => ({ e, v: E.marketPrice(p.id, events, e.at, p.joined) }));
+        return { id: p.id, points: times.map(t => [t, E.marketPrice(p.id, events, t, p.joined)]), marks };
+      });
+    }
+    const rows = stocks.map((p, k) => {
+      const c = chartCache.rows[k], price = E.marketPrice(p.id, events, now, p.joined);
+      const points = c.points.filter(([t]) => t < now); points.push([now, price]);
+      return { p, points, price, marks: c.marks };
     });
     const all = rows.flatMap(r => r.points.map(x => x[1])), lo = Math.min(0, ...all), hi = Math.max(20, ...all) * 1.08;
     const x = t => (t - t0) / (now - t0) * W, y = v => H - (v - lo) / (hi - lo) * H;
-    const ranks = E.ranked(rows.map(r => ({ id: r.p.id, points: Math.round((r.price + r.depot) * 100) })));
-    const grid = $('#marketGrid');
-    grid.dataset.cols = stocks.length <= 4 ? 2 : stocks.length <= 6 ? 3 : 4;
-    grid.innerHTML = rows.map(({ p, points, price, depot }) => {
+    const ranks = E.ranked(rows.map(r => ({ id: r.p.id, points: Math.round(r.price * 100) })));
+    const grid = $('#marketGrid'), cols = String(stocks.length <= 4 ? 2 : stocks.length <= 6 ? 3 : 4);
+    if (grid.dataset.cols !== cols) grid.dataset.cols = cols;
+    const cardKey = stocks.map(p => p.id + ':' + p.name).join('|');
+    if (grid.dataset.k !== cardKey || grid.children.length !== stocks.length) {
+      grid.dataset.k = cardKey;
+      grid.innerHTML = stocks.map(p => {
+        const g = 'g-' + p.id.replace(/[^a-z0-9]/gi, '_');
+        return `<article class="stock" data-id="${esc(p.id)}">
+        <header><span class="stock-rank"></span><b>${esc(p.name)}</b><span class="stock-change"></span></header>
+        <div class="stock-price"></div>
+        <div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Kursverlauf von ${esc(p.name)}"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g0"/><stop offset="1" class="g1"/></linearGradient></defs><path class="area" fill="url(#${g})"/><line x1="0" x2="${W}"/><path class="curve"/></svg><span class="marks" style="display:contents"></span><i class="now"></i></div>
+        <div class="cooldown" role="progressbar" aria-label="Sperre bis zum nächsten Code" aria-valuemin="0" aria-valuemax="100" hidden><i></i></div>
+        <footer><span></span><span></span><span></span></footer></article>`;
+      }).join('');
+      cardEls.clear();
+      for (const el of grid.children) cardEls.set(el.dataset.id, {
+        el, rank: el.querySelector('.stock-rank'), change: el.querySelector('.stock-change'), price: el.querySelector('.stock-price'),
+        area: el.querySelector('.area'), line: el.querySelector('line'), curve: el.querySelector('.curve'), marks: el.querySelector('.marks'),
+        now: el.querySelector('.now'), cool: el.querySelector('.cooldown'), foot: el.querySelectorAll('footer span')
+      });
+    }
+    const put = (el, prop, v) => { if (el[prop] !== v) el[prop] = v; };
+    const attr = (el, name, v) => { if (v == null) { if (el.hasAttribute(name)) el.removeAttribute(name); } else if (el.getAttribute(name) !== v) el.setAttribute(name, v); };
+    const pos = (t, v) => `left:${(x(t) / W * 100).toFixed(2)}%;top:${(y(v) / H * 100).toFixed(2)}%`;
+    for (const { p, points, price, marks } of rows) {
+      const c = cardEls.get(p.id); if (!c) continue;
       const change = price - E.MARKET.start, dir = Math.round(change) > 0 ? 'up' : Math.round(change) < 0 ? 'down' : 'flat', rank = ranks.find(r => r.id === p.id).rank;
       const next = E.nextRedeem(p.id, events), wait = open && next > now;
       const path = points.map(([t, v], i) => (i ? 'L' : 'M') + x(t).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
-      const area = path + `L${x(now).toFixed(1)} ${H}L${x(points[0][0]).toFixed(1)} ${H}Z`;
-      const pos = (t, v) => `left:${(x(t) / W * 100).toFixed(2)}%;top:${(y(v) / H * 100).toFixed(2)}%`;
-      const marks = events.filter(e => e.agent === p.id && e.at > p.joined && e.at <= now && e.type !== 'news' && e.type !== 'trade').slice(-12)
-        .map(e => `<i class="mark ${e.type}${e.type === 'risk' ? ' ' + (e.outcome === 'crash' || e.outcome === 'fall' ? 'down' : 'up') : ''}" style="${pos(e.at, E.marketPrice(p.id, events, e.at, p.joined))}" title="${clock(e.at)} Uhr"></i>`).join('');
       const rankMove = trackRank(p.id, rank);
-      return `<article class="stock ${dir}${rank === 1 ? ' is-first' : ''}${moveClass(p.id)}" data-id="${esc(p.id)}">
-        <header><span class="stock-rank${rankMove ? ' moved ' + rankMove.dir : ''}"${rankMove ? ` style="animation-delay:-${rankMove.age}ms"` : ''}>${rank}.</span><b>${esc(p.name)}</b><span class="stock-change">${dir === 'up' ? '▲' : dir === 'down' ? '▼' : '■'} ${signedRound(change)}</span></header>
-        <div class="stock-price"${moveStyle(p.id)}>${money(shownPrice(p.id, price))}</div>
-        ${depot ? `<small class="stock-depot">Depot ${money(depot)} · Gesamt ${money(price + depot)}</small>` : ''}
-        <div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Kursverlauf von ${esc(p.name)}"><defs><linearGradient id="g-${p.id.replace(/[^a-z0-9]/gi, '_')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g0"/><stop offset="1" class="g1"/></linearGradient></defs><path class="area" fill="url(#g-${p.id.replace(/[^a-z0-9]/gi, '_')})" d="${area}"/><line x1="0" x2="${W}" y1="${y(100).toFixed(1)}" y2="${y(100).toFixed(1)}"/><path class="curve" d="${path}"/></svg>${marks}<i class="now" style="${pos(now, price)}"></i></div>
-        ${wait ? `<div class="cooldown" role="progressbar" aria-label="Sperre bis zum nächsten Code" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(100 - (next - now) / E.MARKET.cooldown * 100)}"><i style="width:${(100 - (next - now) / E.MARKET.cooldown * 100).toFixed(1)}%"></i></div>` : ''}
-        <footer><span>${clock(t0)}</span><span>${!open ? 'Schlusskurs' : wait ? 'Nächster Code in ' + waitText(next - now) : codeOpen(p.id) ? 'Code möglich' : ''}</span><span>${clock(now)}</span></footer></article>`;
-    }).join('');
+      put(c.el, 'className', `stock ${dir}${rank === 1 ? ' is-first' : ''}${moveClass(p.id)}`);
+      put(c.rank, 'className', 'stock-rank' + (rankMove ? ' moved ' + rankMove.dir : ''));
+      attr(c.rank, 'style', rankMove ? `animation-delay:-${rankMove.age}ms` : null);
+      put(c.rank, 'textContent', rank + '.');
+      put(c.change, 'textContent', `${dir === 'up' ? '▲' : dir === 'down' ? '▼' : '■'} ${signedRound(change)}`);
+      put(c.price, 'textContent', money(shownPrice(p.id, price)));
+      attr(c.price, 'style', moveStyle(p.id) || null);
+      attr(c.curve, 'd', path);
+      attr(c.area, 'd', path + `L${x(now).toFixed(1)} ${H}L${x(points[0][0]).toFixed(1)} ${H}Z`);
+      attr(c.line, 'y1', y(100).toFixed(1)); attr(c.line, 'y2', y(100).toFixed(1));
+      const markHtml = marks.map(({ e, v }) => `<i class="mark ${e.type}${e.type === 'risk' ? ' ' + (e.outcome === 'crash' || e.outcome === 'fall' ? 'down' : 'up') : ''}" style="${pos(e.at, v)}" title="${clock(e.at)} Uhr"></i>`).join('');
+      if (c.marks.dataset.k !== markHtml) { c.marks.innerHTML = markHtml; c.marks.dataset.k = markHtml; }
+      attr(c.now, 'style', pos(now, price));
+      put(c.cool, 'hidden', !wait);
+      if (wait) { const done = 100 - (next - now) / E.MARKET.cooldown * 100; attr(c.cool, 'aria-valuenow', String(Math.round(done))); c.cool.firstChild.style.width = done.toFixed(1) + '%'; }
+      put(c.foot[0], 'textContent', clock(t0));
+      put(c.foot[1], 'textContent', !open ? 'Schlusskurs' : wait ? 'Nächster Code in ' + waitText(next - now) : codeOpen(p.id) ? 'Code möglich' : '');
+      put(c.foot[2], 'textContent', clock(now));
+    }
   }
+  const chartCache = { key: '', rows: [] }, cardEls = new Map();
   /* Bewegte Kurse: Ändert sich ein Kurs, zählt die Zahl hoch oder runter und die Karte leuchtet kurz.
-     Das Raster wird jede Sekunde neu gezeichnet, darum laufen die Animationen über Startzeit und negative Verzögerung weiter. */
+     Die Karten bleiben stehen und werden nur gezielt geändert; die negative Verzögerung hält laufende Animationen im Takt. */
   const money = v => v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
   const priceMoves = {}, rankMoves = {}, MOVE_MS = 1400;
   function shownPrice(id, price) {
@@ -1297,11 +1309,9 @@
       else { const loser = pair.find(e => e !== last); showAlert('good', '▲', 'DUELL-SIEG', `${name(last.agent)} schlägt ${name(loser?.agent)}`, `${E.euro(last.euro)} wandern zu ${name(last.agent)}`); }
     } else {
       const f = last.factor;
-      const title = last.holding ? 'AKTIENPAKET' : last.outcome === 'cash' ? 'PRÄMIE' : ['NIETE', 'GELD ZURÜCK', 'DOPPELT!', 'DREIFACH!'][f] || 'AUKTION';
-      const detail = last.holding ? `${last.holding.shares} Anteile (${sharePercent(last.holding)}) von ${name(last.holding.issuer)}`
-        : last.outcome === 'cash' ? `Im Umschlag: ${E.euro(last.reward)} · ${signed(last.euro)}`
-        : `Im Umschlag: ×${f} · ${signed(last.euro)}`;
-      showAlert(last.holding || !last.euro ? 'gold' : last.euro < 0 ? 'bad' : 'good', '✉', title, `${name(last.agent)} hat ${E.euro(last.bid)} geboten`, detail);
+      const title = ['NIETE', 'GELD ZURÜCK', 'DOPPELT!', 'DREIFACH!'][f] || 'AUKTION';
+      const detail = `Im Umschlag: ×${f} · ${signed(last.euro)}`;
+      showAlert(!last.euro ? 'gold' : last.euro < 0 ? 'bad' : 'good', '✉', title, `${name(last.agent)} hat ${E.euro(last.bid)} geboten`, detail);
     }
   }
   function showAlert(tone, glyph, title, sub, small) {
@@ -1343,7 +1353,7 @@
       persist(); renderMarket(); toast(`${label} zurückgenommen`, 'check'); return;
     }
     if (!confirm(`Code ${e.code} von ${stock?.name || 'Unbekannt'} (${e.type === 'risk' ? 'Risiko' : e.type === 'caught' ? 'Enttarnt ' + signed(e.pct) : signed(e.pct)}, ${clock(e.at)} Uhr) zurücknehmen? Danach ist der Code wieder frei.`)) return;
-    S.market.events = events.filter(x => x !== e && x.risk !== e.code && x.balanceCode !== e.code);
+    S.market.events = events.filter(x => x !== e && x.risk !== e.code);
     if (e.type === 'caught') { const pk = (S.vag.missions || []).find(p => p.items.some(m => m.code === e.code)); if (pk) setCaught(pk.id, pk.items.findIndex(m => m.code === e.code), ''); }
     const player = e.type === 'bingo' && S.bingo.players.find(p => p.code === e.code);
     if (player) {
@@ -1390,9 +1400,9 @@
     const shown = list.filter(e => !who || e.agent === who || e.from === who);
     const rows = shown.slice().reverse().map(e => {
       const m = items.get(e.code), level = !m || m.type === 'bingo' ? '' : m.d === 6 ? 'Hardcore' : 'Stufe ' + m.d;
-      const all = events.find(x => x.risk === e.code), bonus = events.find(x => x.balanceCode === e.code);
+      const all = events.find(x => x.risk === e.code);
       const what = e.type === 'caught' ? `hat ${esc(nameOf(e.from))} enttarnt` : e.type === 'bingo' ? 'Bingo' : e.type === 'risk' ? 'Risiko: ' + (RISK_NAMES[e.outcome] || 'Wette') : 'Mission geschafft';
-      const extra = [level, all ? 'alle ' + signed(all.pct) : '', bonus ? `Aufholbonus für ${esc(nameOf(bonus.agent))}` : ''].filter(Boolean).join(' · ');
+      const extra = [level, all ? 'alle ' + signed(all.pct) : ''].filter(Boolean).join(' · ');
       const dir = e.pct > 0 ? 'up' : e.pct < 0 ? 'down' : '';
       return `<li class="${e.type} ${dir}"><time>${clock(e.at)}</time><b>${esc(nameOf(e.agent))}</b><span>${what}${extra ? `<small>${extra}</small>` : ''}</span><code>${esc(e.code)}</code><em>${signed(e.pct)}</em></li>`;
     }).join('') || '<li class="empty">Noch keine Codes für diese Person.</li>';
@@ -1412,10 +1422,6 @@
       input.select(); return;
     }
     S.market.events.push(...(r.extra || []), r.event);
-    if (S.settings.balanceBonus) {
-      const bonus = E.catchUpBonus(S.market.stocks, S.market.events, r.event);
-      if (bonus) S.market.events.push(bonus);
-    }
     input.value = '';
     if (r.risk) toast('⚡ ' + r.event.text, r.risk === 'win' || r.risk === 'rally' ? 'check' : 'x');
     else PP_SOUND.play('cash');
@@ -1476,7 +1482,6 @@
       const mode = src === 'vag' ? 'vag' : src === 'bingo' ? 'bingo' : src === 'boerse' ? 'boerse' : 'classic';
       return '../print/certificate.html?' + new URLSearchParams({
         embed: 1, mode, name: rk[0].name, event: S.settings.eventTitle, date: new Date().toLocaleDateString('de-DE'),
-        ...(mode === 'boerse' && rk.some(p => p.depot > 0) ? { total: 1 } : {}),
         points: mode === 'boerse' ? rk[0].points.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : mode === 'bingo' ? '' : amount(rk[0].points),
         ...(src === 'classic' ? { world: 'Classic · ' + game().name } : {})
       });
@@ -1689,26 +1694,23 @@
     const btn = $('[data-action="oracle-open"]'), open = oracleOpen();
     btn.classList.toggle('is-locked', !open);
     btn.title = open ? 'Persönliches Neujahrsorakel drucken' : `Gesperrt bis ${oracleWhen()}`;
-    $('#oracleLabel').textContent = open ? 'Neujahrsorakel' : `Orakel · noch ${oracleWait()}`;
-    btn.querySelector('[data-icon]').innerHTML = icon(open ? 'sparkle' : 'lock');
+    const label = open ? 'Neujahrsorakel' : `Orakel · noch ${oracleWait()}`;
+    if ($('#oracleLabel').textContent !== label) $('#oracleLabel').textContent = label;
+    const ic = btn.querySelector('[data-icon]'), want = open ? 'sparkle' : 'lock';
+    if (ic.dataset.shown !== want) { ic.innerHTML = icon(want); ic.dataset.shown = want; }
     if (!open) $('#oraclePick').hidden = true;
   }
   function applySettings() {
     const st = S.settings;
     if (!st.oracleFrom || Number.isNaN(new Date(st.oracleFrom).getTime())) st.oracleFrom = defaultOracleFrom();
     document.documentElement.classList.toggle('no-motion', !st.motion);
-    FX.setEnabled(st.motion); FX.setDensity(st.particles);
+    FX.setEnabled(st.motion);
     $('#btnMotion').setAttribute('aria-pressed', st.motion);
     $('#motionLabel').textContent = st.motion ? 'An' : 'Aus';
     $('#eventTitle').textContent = st.eventTitle;
     $$('[data-set]').forEach(el => { if (el.type === 'checkbox') el.checked = !!st[el.dataset.set]; else if (document.activeElement !== el) el.value = st[el.dataset.set]; });
-    $$('#densitySeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.particles));
     $$('#volumeSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.volume));
-    $$('#paceSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.tradePace));
-    $$('#rangeSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.tradeRange));
     $$('#auctionSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.auctionMode));
-    $$('#auctionPrizeSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.auctionPrize));
-    $('#tradeTuning').hidden = !st.marketAuto;
     $('[data-set="liveAuto"]').disabled = !st.marketAuto;
     E.NOISE.on = !!st.marketAuto;
     $('#volumeSeg').classList.toggle('is-off', !st.sound);
@@ -1778,10 +1780,7 @@
     },
     'toggle-motion': () => { S.settings.motion = !S.settings.motion; applySettings(); toast('Animationen ' + (S.settings.motion ? 'an' : 'aus'), 'sparkle'); },
     'open-settings': () => openDrawer(true), 'close-settings': () => openDrawer(false),
-    density: el => { S.settings.particles = el.dataset.v; applySettings(); },
     volume: el => { S.settings.volume = el.dataset.v; applySettings(); PP_SOUND.play('pop'); },
-    pace: el => { S.settings.tradePace = el.dataset.v; applySettings(); },
-    range: el => { S.settings.tradeRange = el.dataset.v; applySettings(); },
     'sound-test': () => PP_SOUND.play('win'),
     'countdown-test': () => { S.market.countdownTest = Date.now() + 15000; persist(); openDrawer(false); toast('Test-Countdown: 15 Sekunden bis zum Jahreswechsel', 'clock'); },
     'pick-game': el => pickClassic(el.dataset.id),
@@ -1841,7 +1840,6 @@
     'refill-pack': el => refillPack(+el.dataset.i),
     'live-duel': () => startLive('duel'),
     'live-auction': () => startLive('auction'),
-    'live-shares': () => startLive('auction', 'shares'),
     'duel-accept': acceptDuel,
     'duel-decline': () => endUnacceptedDuel(Date.now(), true),
     'duel-win': el => finishDuel(el.dataset.id),
@@ -1849,7 +1847,6 @@
     'sealed-bid': sealedSubmit,
     'sealed-reveal': () => { const n = Object.keys(S.market.live?.bids || {}).length; if (!n) { toast('Noch hat niemand geboten', 'x'); return; } if (confirm(`Jetzt aufdecken? ${n} von ${S.market.stocks.length} haben geboten.`)) revealAuction(); },
     auctionMode: el => { S.settings.auctionMode = el.dataset.v; applySettings(); },
-    auctionPrize: el => { S.settings.auctionPrize = el.dataset.v; applySettings(); },
     'live-cancel': () => { if (S.market.live?.kind !== 'auction' || !confirm('Auktion ohne Zuschlag beenden?')) return; S.market.live = null; persist(); renderMarket(); },
     'oracle-open': () => { if (!oracleOpen()) { toast(`Das Neujahrsorakel öffnet am ${oracleWhen()}. Noch ${oracleWait()}.`, 'lock'); return; } const box = $('#oraclePick'); if (!box.hidden) { box.hidden = true; return; } box.innerHTML = `<span>${S.settings.previewOnly ? 'Neujahrsorakel anzeigen für:' : 'Neujahrsorakel drucken für:'}</span>${S.market.stocks.map(s => `<button class="chip" data-action="oracle-print" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}<button class="link-btn" data-action="oracle-open">Schließen</button>`; box.hidden = false; },
     'oracle-print': el => { if (!oracleOpen()) { toast(`Das Neujahrsorakel öffnet am ${oracleWhen()}.`, 'lock'); return; } const s = S.market.stocks.find(x => x.id === el.dataset.id); if (s) secretPrint(PRINT.oracle(s), 'Neujahrsorakel · ' + s.name); },
@@ -1984,5 +1981,11 @@
   setInterval(tickMarket, 1000);
   setInterval(tickCountdown, 200);
   show(location.hash.slice(1) || 'menu');
-  new MutationObserver(() => fillIcons()).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(list => {
+    for (const m of list) for (const n of m.addedNodes) {
+      if (n.nodeType !== 1 || n.namespaceURI === 'http://www.w3.org/2000/svg') continue;
+      if (n.dataset.icon && !n.firstChild) n.innerHTML = icon(n.dataset.icon);
+      else if (n.firstElementChild) fillIcons(n);
+    }
+  }).observe(document.body, { childList: true, subtree: true });
 })();

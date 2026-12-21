@@ -100,7 +100,7 @@
     <div class="year">${esc(year)}</div>
     <div class="for">Die Sterne für</div>
     <div class="name${name.length > 24 ? ' xlong' : name.length > 14 ? ' long' : ''}">${esc(name)}</div>
-    <div class="facts"><div><small>${st.depot ? 'Gesamtwert' : 'Schlusskurs'}</small><b>${euro(st.price + (st.depot || 0))}</b>${st.depot ? `<small>Depot ${euro(st.depot)}</small>` : ''}</div><div><small>Platz</small><b>${st.rank || '–'}${st.of ? ' von ' + st.of : ''}</b></div><div><small>Höchster Kurs</small><b>${euro(Math.max(st.best || 0, st.price))}</b></div></div>
+    <div class="facts"><div><small>Schlusskurs</small><b>${euro(st.price)}</b></div><div><small>Platz</small><b>${st.rank || '–'}${st.of ? ' von ' + st.of : ''}</b></div><div><small>Höchster Kurs</small><b>${euro(Math.max(st.best || 0, st.price))}</b></div></div>
     <div class="prophecy">${lines.map(l => `<p>${esc(l)}</p>`).join('')}</div>
     <div class="lucky"><div><small>Glückszahl</small><b>${lucky}</b></div><div><small>Glücksmonat</small><b>${month}</b></div></div>
     <div class="motto"><small>Dein Motto</small>${esc(motto)}</div>

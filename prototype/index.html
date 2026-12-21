@@ -283,9 +283,8 @@
         </fieldset>
         <div class="field">
           <label for="agentName">Name für die Teilnehmerliste</label>
-          <input class="input" id="agentName" maxlength="32" autocomplete="off" placeholder="Namen eingeben">
+          <div class="input-row"><input class="input" id="agentName" maxlength="32" autocomplete="off" placeholder="Namen eingeben"><button class="btn btn-ghost" data-action="add-vag-agent"><span data-icon="user"></span>Hinzufügen</button></div>
           <div class="name-picks" id="agentPicks" hidden></div>
-          <button class="btn btn-ghost btn-block" data-action="add-vag-agent">Teilnehmer hinzufügen</button>
         </div>
         <div class="agent-list" id="agentList"></div>
         <button class="btn btn-violet btn-lg btn-block" data-action="prepare-vag-start"><span data-icon="play"></span>Alle Agenten gemeinsam starten</button>
@@ -394,24 +393,24 @@
         <span class="eyebrow eyebrow-ice" id="marketClock">PartyPrint Börse</span>
         <h2 class="h1">Silvester-Börse</h2>
       </div>
-      <div class="head-actions">
-      <div class="market-form" id="marketForm">
-        <label for="marketCode">Code von der Karte eintippen. Wer jemanden enttarnt hat: „Enttarnt“.</label>
-        <div><input class="input input-mono" id="marketCode" maxlength="6" autocomplete="off" spellcheck="false" placeholder="CODE"><button class="btn btn-ice" data-action="market-code"><span data-icon="check"></span>Einlösen</button><button class="btn btn-ghost" id="caughtBtn" data-action="market-caught" hidden><span data-icon="eye"></span>Enttarnt</button></div>
-      </div>
-      <div class="market-buttons"><button class="btn btn-ghost" data-action="go" data-to="custom-game">Eigenes Spiel</button><button class="btn btn-ghost" data-action="market-tv"><span data-icon="tv"></span>Fernseher-Fenster</button><button class="btn btn-ghost" data-action="oracle-open" hidden><span data-icon="sparkle"></span><span id="oracleLabel">Neujahrsorakel</span></button><button class="btn btn-gold" data-action="market-ceremony" hidden><span data-icon="trophy"></span>Siegerehrung</button></div>
+      <div class="head-actions market-buttons">
+        <div class="btn-group" role="group" aria-label="Börse"><button class="btn btn-ghost" data-action="go" data-to="custom-game"><span data-icon="trophy"></span>Eigenes Spiel</button><button class="btn btn-ghost" data-action="market-tv"><span data-icon="tv"></span>Fernseher-Fenster</button><button class="btn btn-ghost" data-action="oracle-open" hidden><span data-icon="sparkle"></span><span id="oracleLabel">Neujahrsorakel</span></button></div>
+        <button class="btn btn-gold" data-action="market-ceremony" hidden><span data-icon="trophy"></span>Siegerehrung</button>
       </div>
     </header>
     <div class="market-news" id="marketLive"><b id="marketKind">Börse</b><span id="marketNews" aria-live="polite"></span><button class="link-btn market-undo" data-action="market-undo" hidden><span data-icon="reset"></span>Letzte Buchung zurücknehmen</button></div>
     <div class="market-ticker" id="marketTicker" hidden></div>
-    <div class="market-live-start" id="liveStart"><span>Live-Aktion auf dem Fernseher:</span><button class="btn btn-ghost btn-sm" data-action="live-duel"><span data-icon="users"></span>Blitz-Duell starten</button><button class="btn btn-ghost btn-sm" data-action="live-auction"><span data-icon="envelope"></span>Auktion starten</button><button class="btn btn-ghost btn-sm" data-action="live-shares"><span data-icon="envelope"></span>Aktienpaket versteigern</button><small id="liveNext"></small></div>
+    <div class="market-bar">
+      <div="market-form" id="marketForm">
+        <label for="marketCode">Code von der Karte · Wer enttarnt hat: „Enttarnt“</label>
+        <div><input class="input input-mono" id="marketCode" maxlength="6" autocomplete="off" spellcheck="false" placeholder="CODE"><button class="btn btn-ice" data-action="market-code"><span data-icon="check"></span>Einlösen</button><button class="btn btn-ghost" id="caughtBtn" data-action="market-caught" hidden><span data-icon="eye"></span>Enttarnt</button></div>
+      </div>
+      <div class="market-live-start" id="liveStart"><span>Live auf dem Fernseher</span><div class="btn-group" role="group" aria-label="Live-Aktion starten"><button class="btn btn-ghost btn-sm" data-action="live-duel"><span data-icon="users"></span>Blitz-Duell</button><button class="btn btn-ghost btn-sm" data-action="live-auction"><span data-icon="envelope"></span>Auktion</button></div><small id="liveNext"></small></div>
+    </div>
     <div class="oracle-pick" id="oraclePick" hidden></div>
     <div class="oracle-pick caught-pick" id="caughtPick" hidden></div>
     <section class="market-arena" id="marketArena" hidden aria-live="polite"></section>
     <p class="tv-hint" id="tvHint">Fenster auf den Fernseher ziehen, dann doppelklicken für Vollbild.</p>
-    <details class="panel market-portfolios" id="marketPortfolios" hidden>
-      <summary>Depots und aktueller Paketwert</summary><div id="marketLots"></div>
-    </details>
     <div class="market-grid" id="marketGrid"></div>
     <details class="panel market-history" id="marketHistory" hidden>
       <summary>Verlauf: eingelöste Codes <small id="historySum"></small></summary>
@@ -602,11 +601,6 @@
       <span class="label-sm">Darstellung</span>
       <label class="switch-row"><span><b>Animationen</b><small>Übergänge, Partikel, Feuerwerk</small></span><input type="checkbox" class="switch" data-set="motion"></label>
       <label class="switch-row"><span><b>Feuerwerk bei Siegerehrung</b><small>Raketen und Konfetti</small></span><input type="checkbox" class="switch" data-set="fireworks"></label>
-      <div class="switch-row"><span><b>Partikeldichte</b><small>Weniger = schneller auf älteren Laptops</small></span>
-        <div class="segmented segmented-sm" id="densitySeg">
-          <button data-action="density" data-v="low">Niedrig</button><button data-action="density" data-v="mid">Mittel</button><button data-action="density" data-v="high">Hoch</button>
-        </div>
-      </div>
     </div>
     <div class="set-group">
       <span class="label-sm">Ton und Show</span>
@@ -637,36 +631,16 @@
           <tr><th>Bingo (1. / 2. / jedes weitere)</th><td>+4 / 3 / 2 €</td></tr>
           <tr><th>Risikokarte</th><td>doppelt, oder Crash für alle −2 bis −5 €, eigener Absturz −3 bis −6 €, Rallye +2 €</td></tr>
           <tr><th>Blitz-Duell</th><td>3 Minuten zum Annehmen. Nach Annahme friert die Uhr ein. Sieger erhält bis zu 3 €. Bei Ablehnung oder Ablauf verlieren beide bis zu 1 €.</td></tr>
-          <tr><th>Multiplikator</th><td>Bis 20 €. Der Umschlag gibt das Gebot ×0 (20 %), ×1 (30 %), ×2 (30 %) oder ×3 (20 %) zurück.</td></tr>
-          <tr><th>Prämienumschlag</th><td>Bis 8 €. Der Umschlag enthält einen ausgelosten Betrag zwischen 2 und 14 €.</td></tr>
-          <tr><th>Aktienpaket</th><td>Der Gewinner erhält 20–70 Stück aus dem Börsendepot. Stückzahl ÷ Gesamtstückzahl ergibt seinen Prozentanteil. Das Gebot geht an den Aktieninhaber. Die Paketgrenze passt sich kleinen Kursen an, höchstens 6 €. Ab 10 € bei allen wächst die Grenze mit dem niedrigsten Kurs der Runde. Die Obergrenze von 50 € gilt erst ab 50 € bei allen.</td></tr>
+          <tr><th>Auktion</th><td>Bis 20 €. Der Umschlag gibt das Gebot ×0 (20 %), ×1 (30 %), ×2 (30 %) oder ×3 (20 %) zurück.</td></tr>
           <tr><th>Eilmeldung für eine Person</th><td>±2, 3 oder 5 €, gleicht sich je Person wieder aus</td></tr>
           <tr><th>Eilmeldung für alle</th><td>zufällig, z. B. Crash −5 bis −15 €</td></tr>
         </table>
       </details>
-      <label class="switch-row"><span><b>Automatische Kursbewegungen</b><small>Aktiviert Händler, Eilmeldungen und leichte Kursschwankungen. Aus blendet das Händler-Laufband aus und stoppt auch den automatischen Start von Duellen und Auktionen. Bereits gebuchte Beträge bleiben im Kurs.</small></span><input type="checkbox" class="switch" data-set="marketAuto"></label>
-      <label class="switch-row"><span><b>Aufholbonus für Vaganten</b><small>Ab der sechsten erfolgreichen Missionseinlösung besteht pro Buchung eine Chance von 30 % auf 2 € für eine zufällig gewählte Person. Sie muss mindestens eine, aber weniger Missionen eingelöst haben und mindestens 12 € zurückliegen. Pro auslösender Person gibt es den Bonus höchstens einmal. Er funktioniert auch bei ausgeschaltetem Handel.</small></span><input type="checkbox" class="switch" data-set="balanceBonus"></label>
+      <label class="switch-row"><span><b>Automatische Kursbewegungen</b><small>Händler, Eilmeldungen und leichtes Wackeln der Kurse. Aus: Die Börse bewegt sich nur durch Codes und Spiele.</small></span><input type="checkbox" class="switch" data-set="marketAuto"></label>
       <label class="switch-row"><span><b>Duell und Auktion automatisch</b><small>Etwa alle 20–35 Minuten erscheint auf dem Fernseher ein Blitz-Duell oder eine Auktion. Den Sieger tippst du am Laptop in der Börse an. Aus: nur auf Knopfdruck.</small></span><input type="checkbox" class="switch" data-set="liveAuto"></label>
       <div class="switch-row"><span><b>Auktion</b><small>Laut: Alle rufen ihr Gebot, du tippst am Ende den Höchstbietenden und sein Gebot ein (90 Sek). Verdeckt: Jede Person tippt am Laptop geheim ihr Gebot ein, der Fernseher zeigt nur Häkchen; nach 3 Minuten oder mit „Aufdecken“ wertet die App selbst aus.</small></span>
         <div class="segmented segmented-sm" id="auctionSeg">
           <button data-action="auctionMode" data-v="loud">Laut</button><button data-action="auctionMode" data-v="sealed">Verdeckt</button>
-        </div>
-      </div>
-      <div class="switch-row"><span><b>Gewinnart der Auktion</b><small>Nur das Höchstgebot wird bezahlt. Es gilt das Limit der jeweiligen Auktion und höchstens der eigene Kurs.</small></span>
-        <div class="segmented segmented-sm" id="auctionPrizeSeg" aria-label="Gewinnart der Auktion">
-          <button data-action="auctionPrize" data-v="mixed">Gemischt</button><button data-action="auctionPrize" data-v="factor">Multiplikator</button><button data-action="auctionPrize" data-v="cash">Prämie</button><button data-action="auctionPrize" data-v="shares">Aktienpaket</button>
-        </div>
-      </div>
-      <div class="trade-tuning" id="tradeTuning" hidden>
-        <div class="switch-row"><span><b>Handelstempo</b><small>Wie oft ein Händler zugreift: Ruhig alle 2–6 Min, Normal alle 1–3 Min, Wild alle 30–90 Sek.</small></span>
-          <div class="segmented segmented-sm" id="paceSeg">
-            <button data-action="pace" data-v="calm">Ruhig</button><button data-action="pace" data-v="normal">Normal</button><button data-action="pace" data-v="wild">Wild</button>
-          </div>
-        </div>
-        <div class="switch-row"><span><b>Zufallsspanne</b><small>So weit können die Händler einen Kurs höchstens hoch- oder runterschieben. Wer oben ist, rutscht eher ab, wer unten ist, steigt eher.</small></span>
-          <div class="segmented segmented-sm" id="rangeSeg">
-            <button data-action="range" data-v="soft">±1,50 €</button><button data-action="range" data-v="normal">±3 €</button><button data-action="range" data-v="strong">±5 €</button>
-          </div>
         </div>
       </div>
     </div>
