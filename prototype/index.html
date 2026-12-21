@@ -7,6 +7,7 @@
 <link rel="icon" href="partyprint.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/theme.css">
 </head>
 <body data-view="menu" data-world="none">
 
@@ -436,12 +437,15 @@
       <p class="muted" id="customMarketClosed" hidden>Die Börse ist geschlossen. Gewinne können bis zum Börsenschluss gebucht werden.</p>
       <form class="custom-form" id="customSetup">
         <label class="field"><b>Spielname</b><input class="input" id="customName" placeholder="z. B. Durak oder Kniffel" maxlength="60" required></label>
-        <label class="field"><b>Börsenpunkte für den Sieg</b><input class="input" id="customReward" type="number" min="1" step="1" required><small>Pro Börsenpunkt steigt der Kurs um 1 €.</small></label>
+        <div class="field"><b>Plätze und Börsenpunkte</b>
+          <div class="place-list" id="customPlaces"></div>
+          <div class="custom-actions"><button class="btn btn-ghost btn-sm" type="button" data-action="custom-add-place"><span data-icon="trophy"></span>Platz dazu</button><button class="btn btn-ghost btn-sm" type="button" data-action="custom-add-loser"><span data-icon="x"></span>Verlierer dazu</button></div>
+          <small>Pro Börsenpunkt steigt der Kurs um 1 €. Der Verlierer darf Minuspunkte bekommen, der Kurs fällt aber nie unter 0 €.</small></div>
         <button class="btn btn-ice" type="submit"><span data-icon="check"></span>Spiel erstellen</button>
       </form>
       <form class="custom-form" id="customResult" hidden>
         <p class="muted" id="customPrize"></p>
-        <label class="field"><b>Wer hat gewonnen?</b><input class="input" id="customWinner" autocomplete="off" placeholder="Namen eingeben oder auswählen" maxlength="60" required></label>
+        <div class="place-list" id="customNames"></div>
         <div class="name-picks" id="customPicks" hidden></div>
         <div class="custom-actions">
           <button class="btn btn-ice" type="submit"><span data-icon="trophy"></span>Gewinn buchen</button>

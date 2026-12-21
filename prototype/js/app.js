@@ -303,6 +303,7 @@
     const name = el.dataset.name, c = S.classic, known = new Set(knownNames().map(nameKey));
     /* Ein Platz ist frei, wenn dort noch ein Beispielname steht, der zu keinem Gast gehört. */
     const free = n => isPlaceholder(n) && !known.has(nameKey(n));
+    if (el.dataset.for === 'custom') { const f = $$('#customNames input').find(x => !x.value.trim()) || $('#customWinner'); f.value = name; f.focus(); renderCustomGame(); return; }
     if (el.dataset.for !== 'classic') { const input = $('#' + el.dataset.for); input.value = name; input.focus(); return; }
     if (c.mode === 'single') {
       const slot = c.players.find(p => free(p.name));
@@ -888,26 +889,50 @@
     $('#customSetup button[type="submit"]').disabled = closed;
     $('#customResult button[type="submit"]').disabled = closed;
   }
+  /* Eigenes Spiel: frei einstellbare Plätze (1., 2., 3. …) und optional ein Verlierer, jeder mit eigenen Börsenpunkten. */
+  let customDraft = [{ kind: 'place', reward: '' }];
+  const placeLabel = (pz, i) => pz.kind === 'loser' ? 'Verlierer' : (i + 1) + '. Platz';
+  const customPrizes = round => round.prizes || [{ kind: 'place', reward: round.reward }];
+  function readDraft() { $$('#customPlaces input').forEach((f, i) => { if (customDraft[i]) customDraft[i].reward = f.value; }); }
+  function renderCustomDraft() {
+    const places = customDraft.filter(p => p.kind === 'place').length;
+    $('#customPlaces').innerHTML = customDraft.map((pz, i) => `<div class="place-row${pz.kind === 'loser' ? ' is-loser' : ''}"><span class="place-tag">${placeLabel(pz, i)}</span><input class="input" ${i === 0 ? 'id="customReward" required min="1"' : ''} type="number" step="1" inputmode="numeric" placeholder="${pz.kind === 'loser' ? 'z. B. -2' : 'Punkte'}" value="${esc(String(pz.reward))}" aria-label="Börsenpunkte ${placeLabel(pz, i)}">${i ? `<button class="icon-btn" type="button" data-action="custom-del-place" data-i="${i}" aria-label="${placeLabel(pz, i)} entfernen">${icon('x')}</button>` : '<span></span>'}</div>`).join('');
+    $('[data-action="custom-add-place"]').disabled = places >= 8;
+    $('[data-action="custom-add-loser"]').disabled = customDraft.some(p => p.kind === 'loser');
+  }
   function renderCustomGame() {
     const round = S.customGame;
     $('#customTitle').textContent = round?.title || 'Eigenes Spiel';
     $('#customSetup').hidden = !!round;
     $('#customResult').hidden = !round || !!round.winner;
     $('#customDone').hidden = !round?.winner;
-    if (round?.winner) {
-      $('#customOutcome').textContent = round.winner + ' gewinnt. ' + signed(round.reward) + ' wurden an der Börse gebucht.';
-    } else if (round) {
-      $('#customPrize').textContent = signed(round.reward) + ' für den Sieg.';
-      namePicks($('#customPicks'), [], 'customWinner');
+    if (!round) renderCustomDraft();
+    else if (round.winner) {
+      const rest = (round.results || []).slice(1).map(r => `${r.label}: ${r.name} (${signed(r.reward)})`).join(', ');
+      $('#customOutcome').textContent = round.winner + ' gewinnt. ' + signed(round.reward) + (rest ? '. ' + rest : '') + '. Alles an der Börse gebucht.';
+    } else {
+      const prizes = customPrizes(round);
+      $('#customPrize').textContent = prizes.map((pz, i) => placeLabel(pz, i) + ' ' + signed(pz.reward)).join(' · ');
+      const box = $('#customNames');
+      if (box.dataset.k !== round.id) {
+        box.dataset.k = round.id;
+        box.innerHTML = prizes.map((pz, i) => `<label class="place-row${pz.kind === 'loser' ? ' is-loser' : ''}"><span class="place-tag">${placeLabel(pz, i)}</span><input class="input" ${i === 0 ? 'id="customWinner" required' : ''} data-place="${i}" autocomplete="off" maxlength="60" placeholder="${i === 0 ? 'Gewinner eingeben oder antippen' : 'optional'}"><span class="place-pts">${signed(pz.reward)}</span></label>`).join('');
+      }
+      const taken = $$('#customNames input').map(f => f.value.trim()).filter(Boolean);
+      namePicks($('#customPicks'), taken, 'custom');
     }
     updateCustomMarketStatus();
   }
   function createCustomGame() {
     if (S.customGame || Date.now() >= marketEnd()) return;
-    const field = $('#customName'), title = field.value.trim(), reward = $('#customReward').valueAsNumber;
+    readDraft();
+    const field = $('#customName'), title = field.value.trim();
     if (!title) { toast('Bitte einen Spielnamen eingeben', 'x'); field.focus(); return; }
-    if (!Number.isSafeInteger(reward) || reward < 1) { toast('Bitte eine positive ganze Punktzahl eingeben', 'x'); return; }
-    S.customGame = { id: 'custom-' + newRequestId(), title, reward, winner: null };
+    const prizes = customDraft.map(pz => ({ kind: pz.kind, reward: Number(pz.reward) }));
+    if (!Number.isSafeInteger(prizes[0].reward) || prizes[0].reward < 1) { toast('Bitte für den 1. Platz eine positive ganze Punktzahl eingeben', 'x'); $('#customReward').focus(); return; }
+    const bad = prizes.findIndex(pz => !Number.isSafeInteger(pz.reward));
+    if (bad > 0) { toast(`Bitte für ${placeLabel(prizes[bad], bad)} eine ganze Zahl eintragen`, 'x'); $$('#customPlaces input')[bad].focus(); return; }
+    S.customGame = { id: 'custom-' + newRequestId(), title, reward: prizes[0].reward, prizes, winner: null };
     persist();
     renderCustomGame();
     $('#customWinner').focus();
@@ -915,15 +940,23 @@
   function finishCustomGame() {
     const round = S.customGame, now = Date.now();
     if (!round || round.winner || now >= marketEnd()) return;
-    const field = $('#customWinner'), name = field.value.trim();
-    if (!name) { toast('Bitte den Gewinner eingeben', 'x'); field.focus(); return; }
-    const agent = E.stockId(name);
-    const winner = knownNames().find(n => E.stockId(n) === agent) || name;
-    S.market = E.joinMarket(S.market, [winner], 'custom', now);
-    S.market.events.push({ at: now, type: 'custom', agent, pct: round.reward, grp: round.id, lead: true,
-      text: winner + ' gewinnt „' + round.title + '“.' });
-    round.winner = winner;
-    field.value = '';
+    const prizes = customPrizes(round), fields = $$('#customNames input');
+    if (!fields[0].value.trim()) { toast('Bitte den Gewinner eingeben', 'x'); fields[0].focus(); return; }
+    const results = [], seen = new Set();
+    for (const [i, f] of fields.entries()) {
+      const typed = f.value.trim(); if (!typed) continue;
+      const agent = E.stockId(typed);
+      if (seen.has(agent)) { toast(`${typed} steht doppelt in der Liste`, 'x'); f.focus(); return; }
+      seen.add(agent);
+      results.push({ agent, name: knownNames().find(n => E.stockId(n) === agent) || typed, reward: prizes[i].reward, label: placeLabel(prizes[i], i), kind: prizes[i].kind, place: i + 1 });
+    }
+    S.market = E.joinMarket(S.market, results.map(r => r.name), 'custom', now);
+    results.forEach((r, k) => {
+      if (k && !r.reward) return;
+      const text = k === 0 ? r.name + ' gewinnt „' + round.title + '“.' : r.kind === 'loser' ? r.name + ' verliert „' + round.title + '“.' : r.name + ' wird ' + r.place + '. bei „' + round.title + '“.';
+      S.market.events.push({ at: now, type: 'custom', agent: r.agent, pct: r.reward, grp: round.id, lead: k === 0, text });
+    });
+    round.winner = results[0].name; round.results = results;
     persist();
     renderCustomGame();
     PP_SOUND.play('cash');
@@ -932,7 +965,7 @@
     if (S.customGame && !S.customGame.winner && !confirm('Eigenes Spiel abbrechen?')) return;
     S.customGame = null;
     $('#customSetup').reset();
-    $('#customResult').reset();
+    $('#customResult').reset(); $('#customNames').dataset.k = '';
     renderCustomGame();
     $('#customName').focus();
   }
@@ -1349,7 +1382,7 @@
       const label = { duel: 'Duell', auction: 'Auktion', custom: 'Eigenes Spiel' }[e.type];
       if (!confirm(`${label} von ${clock(e.at)} Uhr zurücknehmen? „${e.text}“`)) return;
       S.market.events = events.filter(x => x.grp !== e.grp);
-      if (e.type === 'custom' && S.customGame?.id === e.grp) S.customGame.winner = null;
+      if (e.type === 'custom' && S.customGame?.id === e.grp) { S.customGame.winner = null; S.customGame.results = null; $('#customNames').dataset.k = ''; }
       persist(); renderMarket(); toast(`${label} zurückgenommen`, 'check'); return;
     }
     if (!confirm(`Code ${e.code} von ${stock?.name || 'Unbekannt'} (${e.type === 'risk' ? 'Risiko' : e.type === 'caught' ? 'Enttarnt ' + signed(e.pct) : signed(e.pct)}, ${clock(e.at)} Uhr) zurücknehmen? Danach ist der Code wieder frei.`)) return;
@@ -1865,6 +1898,9 @@
       const cell = $(`#bingoGrid [data-i="${i}"]`); cell.focus(); if (k < 0) cell.classList.add('stamped');
     },
     'custom-clear': clearCustomGame,
+    'custom-add-place': () => { readDraft(); const k = customDraft.findIndex(p => p.kind === 'loser'); customDraft.splice(k < 0 ? customDraft.length : k, 0, { kind: 'place', reward: '' }); renderCustomDraft(); const f = $$('#customPlaces input')[k < 0 ? customDraft.length - 1 : k]; f?.focus(); },
+    'custom-add-loser': () => { readDraft(); customDraft.push({ kind: 'loser', reward: '' }); renderCustomDraft(); $$('#customPlaces input').pop()?.focus(); },
+    'custom-del-place': el => { readDraft(); customDraft.splice(+el.dataset.i, 1); renderCustomDraft(); },
     'print-certificate': () => openPrint(PRINT.cert(), 'Siegerurkunde', S.ceremony.source === 'vag'),
     'replay-ceremony': () => { renderCeremony(); playCeremony(); },
     'open-tpl': el => openPrint(el.dataset.u, el.dataset.t),
@@ -1885,6 +1921,7 @@
   document.addEventListener('click', e => { const el = e.target.closest('[data-action]'); if (el && A[el.dataset.action]) { e.preventDefault(); if(!el.disabled){clickEffect(el,e);A[el.dataset.action](el,e);persist();} } });
   $('#customSetup').addEventListener('submit', e => { e.preventDefault(); createCustomGame(); });
   $('#customResult').addEventListener('submit', e => { e.preventDefault(); finishCustomGame(); });
+  $('#customNames').addEventListener('input', () => { const r = S.customGame; if (r && !r.winner) namePicks($('#customPicks'), $$('#customNames input').map(f => f.value.trim()).filter(Boolean), 'custom'); });
   document.addEventListener('input', e => {
     const el = e.target, k = el.dataset.edit;
     if (k === 'player') S.classic.players[+el.dataset.i].name = el.value;
@@ -1988,4 +2025,18 @@
       else if (n.firstElementChild) fillIcons(n);
     }
   }).observe(document.body, { childList: true, subtree: true });
+})();
+
+// Eintrittskarten im Menü: Folienglanz und leichte Neigung folgen der Maus
+(() => {
+  let card = null, frame = 0, x = .5, y = .3;
+  const apply = () => { frame = 0; if (card) { card.style.setProperty('--mx', x.toFixed(3)); card.style.setProperty('--my', y.toFixed(3)); } };
+  document.addEventListener('pointermove', e => {
+    const c = e.target.closest && e.target.closest('.world');
+    if (c !== card && card) { card.style.removeProperty('--mx'); card.style.removeProperty('--my'); }
+    card = c; if (!c) return;
+    const r = c.getBoundingClientRect();
+    x = (e.clientX - r.left) / r.width; y = (e.clientY - r.top) / r.height;
+    if (!frame) frame = requestAnimationFrame(apply);
+  }, { passive: true });
 })();

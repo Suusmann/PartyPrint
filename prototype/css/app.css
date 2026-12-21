@@ -1100,3 +1100,11 @@ body.tv .market-bar { display: none !important; }
   .setup-grid > .panel { overflow: visible; min-height: auto; max-height: none; }
   .setup-grid .envelopes { overflow: visible; }
 }
+/* Eigenes Spiel: Plätze */
+.place-list { display: grid; gap: 8px; }
+.place-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 52px; align-items: center; gap: 10px; }
+.place-tag { font: 700 13px/1 var(--font-mono, monospace); letter-spacing: .06em; text-transform: uppercase; color: var(--gold); }
+.place-row:nth-child(2) .place-tag { color: #d9dde8; }
+.place-row:nth-child(3) .place-tag { color: #e0a46a; }
+.place-row.is-loser .place-tag { color: var(--bad); }
+.place-pts { font-weight: 700; text-align: right; color: var(--text-2); }
