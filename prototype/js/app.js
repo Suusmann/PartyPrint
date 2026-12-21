@@ -171,7 +171,210 @@
   const participants = () => (S.classic.mode === 'single' ? S.classic.players : S.classic.teams);
   function classicTurn(g = activeGame()) {
     const roster = participants(), index = S.classic.turnIdx % roster.length;
-    if (g.id === 'merkduell') return { solver: r…3773 tokens truncated…RandomGame: null, finished: false, started:true, mole:null });
+    if (g.id === 'merkduell') return { solver: roster[index], reader: roster[(index + 1) % roster.length] };
+    if (g.id !== 'rueckwaerts') return { solver: roster[index], reader: null };
+    if (S.classic.gameId === 'rueckwaerts') {
+      return { solver: roster[(index + 1) % roster.length], reader: roster[index] };
+    }
+    return { solver: roster[index], reader: roster[(index + roster.length - 1) % roster.length] };
+  }
+  function participantVoice(participant) {
+    const members = participant.members;
+    return S.classic.mode === 'teams' && members?.length
+      ? members[(S.classic.round - 1) % members.length]
+      : participant.name;
+  }
+  const score = id => S.classic.scores[id] || 0;
+  const rankingClassic = () => E.ranked(participants().map(p => ({ id: p.id, name: p.name, tone: p.tone, points: score(p.id) })));
+
+  function renderGameGrid() {
+    $('#gameGrid').innerHTML = D.games.map((g, i) => {
+      const options = classicOptions(g.id);
+      return `<div class="game-choice">
+      <button class="tile tone-${g.tone}${g.id === S.classic.gameId ? ' is-selected' : ''}" style="--i:${i}" data-action="pick-game" data-id="${g.id}">
+        <span class="tile-icon">${icon(g.icon)}</span>
+        <span class="tile-kind">${esc(g.kind)}</span>
+        <h3>${esc(g.name)}</h3><p>${esc(g.desc)}</p>
+        <span class="tile-meta"><span>${icon('users')}${esc(g.players)}</span><span>${icon('clock')}${g.untimed || options.untimed ? 'Ohne Limit' : (options.time ?? defaultClassicTime(g.id)) + ' s'}</span></span>
+        ${g.id === S.classic.gameId ? '<span class="tile-sel">Zuletzt</span>' : ''}
+      </button>
+      <button class="icon-btn game-info" data-action="open-guide" data-game="${g.id}" aria-label="Anleitung für ${esc(g.name)}" title="Anleitung lesen">${icon('info')}</button>
+      <button class="icon-btn game-options" data-action="configure-game" data-game="${g.id}" aria-label="Einstellungen für ${esc(g.name)}" title="Einstellungen für ${esc(g.name)}">${icon('gear')}</button>
+      </div>`;
+    }).join('');
+  }
+  function pickClassic(id, configure = false) {
+    const c = S.classic;
+    if (S.champ.finished) { go('classic-champ'); return; }
+    if (c.started && !c.finished) {
+      if (id === c.gameId) { go('classic-play'); return; }
+      if (!confirm('Laufendes Classic-Spiel beenden und Spiel wechseln?')) return;
+      c.started = false;
+    }
+    if (id === 'maulwurf') {
+      if (S.champ.roster.length && S.champ.mode === 'teams') { toast('Der Maulwurf geht nur mit Einzelspielern. Eure Meisterschaft läuft in Teams.', 'users'); return; }
+      c.mode = 'single';
+    }
+    const options = classicOptions(id);
+    c.gameId = id;
+    c.turnTime = options.time ?? defaultClassicTime(id);
+    c.rounds = options.rounds ?? c.rounds;
+    c.untimed = game().untimed || (options.untimed ?? false);
+    c.houseRules = options.rules ?? '';
+    focusClassicOptions = configure;
+    go('classic-setup');
+  }
+  function saveClassicOptions() {
+    const c = S.classic;
+    S.settings.classicOptions ||= {};
+    S.settings.classicOptions[c.gameId] = {time:c.turnTime, rounds:c.rounds, untimed:c.untimed, rules:c.houseRules};
+    store.save(S.settings);
+  }
+
+  function lockRoster(){
+    if(!S.champ.roster.length)return;
+    const c=S.classic;c.mode=S.champ.mode;
+    const roster=S.champ.roster.map(p=>({...p,members:p.members?[...p.members]:undefined}));
+    if(c.mode==='single')c.players=roster;else c.teams=roster;
+  }
+  function ensureChamp(){
+    if(!S.champ.roster.length){
+      S.champ.roster=participants().map(p=>({...p,members:p.members?[...p.members]:undefined}));S.champ.mode=S.classic.mode;
+    }
+  }
+  function renderChamp(){
+    const rk=E.championshipRanking(S.champ.roster,S.champ.history);
+    $('#champInfo').textContent=S.champ.history.length+' gewertete Runden · '+(S.champ.finished?'Meisterschaft abgeschlossen':'3 Punkte für jeden Rundensieger; bei Gleichstand gemeinsam. Keine Punkte bei null richtigen Antworten.');
+    $('#champRanking').replaceChildren(...rk.map(v=>{
+      const li=document.createElement('li');li.className='rank-row tone-'+v.tone;const pos=document.createElement('span');pos.className='rank-pos';pos.textContent=v.rank;
+      const av=document.createElement('span');av.className='avatar tone-'+v.tone;av.textContent=v.name.slice(0,1).toUpperCase();
+      const name=document.createElement('span');name.className='rank-name';name.textContent=v.name;
+      const bar=document.createElement('span');bar.className='rank-bar';const fill=document.createElement('i');fill.style.setProperty('--w',Math.max(3,100*v.points/Math.max(1,...rk.map(x=>x.points)))+'%');bar.append(fill);
+      const pts=document.createElement('span');pts.className='rank-pts';pts.textContent=v.points;
+      li.append(pos,av,name,bar,pts);return li;
+    }));
+    $('#champHistory').replaceChildren(...S.champ.history.slice().reverse().map(v=>{
+      const row=document.createElement('p');const names=v.winners.map(id=>S.champ.roster.find(p=>p.id===id)?.name||id).join(', ');
+      row.textContent=(v.label||v.gameId)+' · Runde '+v.round+' · '+(names?names+' (je +'+v.award+')':'Keine Punkte');return row;
+    }));
+    $('[data-action="finish-champ"]').textContent=S.champ.finished?'Siegerehrung öffnen':'Meister küren';
+    $('[data-action="finish-champ"]').disabled=!S.champ.history.length||(!S.champ.finished&&S.classic.started&&!S.classic.finished);
+  }
+  function finishChamp(){
+    if(!S.champ.history.length||S.classic.started&&!S.classic.finished)return;
+    if(S.champ.finished){S.ceremony={source:'classic-champ',ranking:E.championshipRanking(S.champ.roster,S.champ.history)};persist();go('ceremony');return;}
+    if(!confirm('Classic-Meisterschaft jetzt abschließen? Die Agentenwertung bleibt getrennt.'))return;
+    S.champ.finished=true;S.ceremony={source:'classic-champ',ranking:E.championshipRanking(S.champ.roster,S.champ.history)};persist();go('ceremony');
+  }
+  function resetChamp(){
+    if(!confirm('Classic-Meisterschaft samt bisherigen Punkten und laufendem Classic-Spiel zurücksetzen? Agenten bleiben unverändert.'))return;
+    S.champ={roster:[],mode:null,history:[],gameSerial:0,finished:false};S.classic.started=false;S.classic.finished=false;
+    if(S.ceremony.source!=='vag')S.ceremony={source:'classic',ranking:null};persist();go('classic');
+  }
+  function seatControls(person, index, length) {
+    const name = esc(person.name);
+    return `<span class="seat-buttons"><button class="icon-btn" data-action="move-seat" data-i="${index}" data-dir="-1" aria-label="${name} früher setzen" ${index === 0 ? 'disabled' : ''}>↑</button><button class="icon-btn" data-action="move-seat" data-i="${index}" data-dir="1" aria-label="${name} später setzen" ${index === length-1 ? 'disabled' : ''}>↓</button></span>`;
+  }
+  function moveClassicSeat(button) {
+    if (S.champ.roster.length) return;
+    const roster = participants(), from = Number(button.dataset.i), dir = Number(button.dataset.dir), to = from + dir;
+    if (!roster[from] || !roster[to]) return;
+    [roster[from],roster[to]] = [roster[to],roster[from]];
+    renderSetup();
+    const selector = `[data-action="move-seat"][data-i="${to}"]`;
+    ($(`${selector}[data-dir="${dir}"]:enabled`) || $(`${selector}:enabled`))?.focus();
+  }
+  /* ---------- Namensvorschläge: wer schon in einem Spiel steht, ist überall mit einem Klick dabei ---------- */
+  const nameKey = n => String(n || '').trim().toLocaleLowerCase('de');
+  const isPlaceholder = n => !n.trim() || n === 'Neu' || /^Spieler \d+$/.test(n) || D.classicPlayers.includes(n) || D.classicTeams.some(t => t.members.includes(n));
+  function knownNames() {
+    const c = S.classic, all = [...S.market.stocks.map(s => s.name), ...(S.vag.missions || []).map(p => p.name), ...S.bingo.players.map(p => p.name)];
+    if (c.started) all.push(...(c.mode === 'teams' ? c.teams.flatMap(t => t.members) : c.players.map(p => p.name)));
+    const seen = new Set();
+    return all.map(n => String(n).trim()).filter(n => n && !seen.has(nameKey(n)) && seen.add(nameKey(n)));
+  }
+  /* Knöpfe mit Namen, die in diesem Spiel noch fehlen. */
+  function namePicks(box, taken, target) {
+    const used = new Set(taken.map(nameKey)), names = knownNames().filter(n => !used.has(nameKey(n)));
+    box.hidden = !names.length;
+    box.innerHTML = names.length ? `<span>Schon dabei – antippen:</span>${names.map(n => `<button class="name-pick" data-action="pick-name" data-for="${target}" data-name="${esc(n)}">${esc(n)}</button>`).join('')}` : '';
+  }
+  function pickName(el) {
+    const name = el.dataset.name, c = S.classic, known = new Set(knownNames().map(nameKey));
+    /* Ein Platz ist frei, wenn dort noch ein Beispielname steht, der zu keinem Gast gehört. */
+    const free = n => isPlaceholder(n) && !known.has(nameKey(n));
+    if (el.dataset.for !== 'classic') { const input = $('#' + el.dataset.for); input.value = name; input.focus(); return; }
+    if (c.mode === 'single') {
+      const slot = c.players.find(p => free(p.name));
+      if (slot) slot.name = name; else c.players.push({ id: 'p' + Date.now(), name, tone: TONES[c.players.length % 6] });
+    } else {
+      const team = [...c.teams].sort((a, b) => a.members.filter(m => !free(m)).length - b.members.filter(m => !free(m)).length)[0];
+      const slot = team.members.findIndex(free);
+      if (slot >= 0) team.members[slot] = name; else team.members.push(name);
+    }
+    renderSetup();
+  }
+  function renderSetup() { lockRoster();
+    const c = S.classic;
+    $('#setupGameName').textContent = 'Classic · ' + game().name;
+    $$('[data-action="mode"]').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === c.mode));
+    let html;
+    const seatHelp = S.champ.roster.length
+      ? 'Die Sitzreihenfolge ist für diese Meisterschaft gespeichert.'
+      : 'Ordnet die Plätze mit den Pfeilen im Uhrzeigersinn. Mit Platz 1 beginnt die Runde.';
+    if (c.mode === 'single') {
+      html = `<label class="label-sm" style="margin-top:0">Sitzreihenfolge · ${c.players.length} Spieler</label><p class="muted small seat-help">${seatHelp}</p><div class="player-list">` +
+        c.players.map((p, i) => `<div class="player-row" style="--i:${i}"><span class="seat-number" aria-hidden="true">${i+1}.</span><span class="avatar tone-${p.tone}">${initial(p.name)}</span>
+          <input class="input" value="${esc(p.name)}" data-edit="player" data-i="${i}" aria-label="Name auf Platz ${i + 1}">
+          ${seatControls(p,i,c.players.length)}
+          <button class="icon-btn" data-action="del-player" data-i="${i}" aria-label="Entfernen">${icon('x')}</button></div>`).join('') +
+        `</div><button class="btn btn-ghost add-row" data-action="add-player">${icon('plus')}Spieler hinzufügen</button>`;
+    } else {
+      html = `<label class="label-sm" style="margin-top:0">Reihenfolge · ${c.teams.length} Teams</label><p class="muted small seat-help">${seatHelp}</p><div class="team-cols">` +
+        c.teams.map((t, ti) => `<div class="team-col tone-${t.tone}">
+          <div class="seat-heading"><span class="seat-number">Platz ${ti+1}</span>${seatControls(t,ti,c.teams.length)}</div>
+          <input class="input input-team" value="${esc(t.name)}" data-edit="team" data-t="${ti}" aria-label="Teamname">
+          ${t.members.map((m, mi) => `<div class="member"><span class="avatar tone-${t.tone}" style="width:36px;height:36px;font-size:15px">${initial(m)}</span>
+            <input class="input" value="${esc(m)}" data-edit="member" data-t="${ti}" data-m="${mi}" aria-label="Mitglied">
+            <button class="icon-btn" data-action="del-member" data-t="${ti}" data-m="${mi}" aria-label="Entfernen">${icon('x')}</button></div>`).join('')}
+          <button class="link-btn" data-action="add-member" data-t="${ti}">${icon('plus')}Mitglied</button></div>`).join('') +
+        `</div><button class="btn btn-ghost add-row" data-action="add-team" ${c.teams.length >= 4 ? 'disabled' : ''}>${icon('plus')}Team hinzufügen</button>`;
+    }
+    $('#setupMain').innerHTML = `<div class="name-picks" id="classicPicks"></div>` + html;
+    if (S.champ.roster.length) $('#classicPicks').hidden = true;
+    else namePicks($('#classicPicks'), c.mode === 'teams' ? c.teams.flatMap(t => t.members) : c.players.map(p => p.name), 'classic');
+    if(S.champ.roster.length){$$('#setupMain input,#setupMain button,[data-action="mode"]').forEach(el=>el.disabled=true);}
+    else $$('[data-action="mode"]').forEach(el=>el.disabled=isMole());
+    $('#classicSeconds').closest('.field').hidden = $('.classic-untimed').hidden = isMole();
+    renderSteppers($('.setup-side'));
+    $('#classicDefaultRules').textContent = classicRules[c.gameId];
+    $('#classicSeconds').value = c.turnTime;
+    $('#classicSeconds').disabled = !!c.untimed;
+    $('#classicUntimed').checked = c.untimed ?? false;
+    $('#classicHouseRules').value = c.houseRules ?? '';
+    renderSummary();
+  }
+  function renderSummary() {
+    const c = S.classic, n = participants().length;
+    const duration = c.untimed ? 'Ohne Zeitlimit' : 'Geschätzte Dauer: ~'+Math.ceil(n*c.rounds*c.turnTime/60*1.3)+' min';
+    $('#setupSummary').innerHTML = `<span>Spiel: <b>${esc(game().name)}</b></span><span>${c.mode === 'single' ? 'Spieler' : 'Teams'}: <b>${n}</b> · Runden: <b>${c.rounds}</b></span><span>${duration}</span>`;
+  }
+
+  function startClassic() {
+    const c = S.classic;
+    if(S.champ.finished){toast('Meisterschaft abgeschlossen. Starte eine neue in der Gesamtwertung.','trophy');return;}
+    if (!c.untimed && !$('#classicSeconds').checkValidity()) { $('#classicSeconds').reportValidity(); return; }
+    if (!c.untimed && !$('#classicSeconds').value) { $('#classicSeconds').focus(); toast('Bitte 10–600 Sekunden eingeben.','clock'); return; }
+    lockRoster();
+    if(participants().some(p=>!p.name.trim())||new Set(participants().map(p=>p.name.trim().toLowerCase())).size!==participants().length){toast('Bitte eindeutige Namen eintragen','x');return;}
+    if(isMole()&&participants().length<3){toast('Der Maulwurf braucht mindestens 3 Spieler.','users');return;}
+    const deck=isMole()?[]:E.freshFirst(E.cardDeck(D,c.gameId),c.seen);
+    if(!isMole()&&participants().length*c.rounds>deck.length){toast('Nicht genug einmalige Karten – bitte weniger Runden wählen.','x');return;}
+    if(c.started&&!c.finished&&!confirm('Ein laufendes Classic-Spiel wird ersetzt. Fortfahren?'))return;
+    ensureChamp();
+    c.gameSerial='G'+(++S.champ.gameSerial);c.roundScores={};
+    saveClassicOptions();
+    Object.assign(c, { round: 1, turnIdx: 0, scores: {}, turnPoints: 0, card: null, cardNo: 0, lastRandomGame: null, finished: false, started:true, mole:null });
     c.deck = deck;
     joinMarket(marketNames(participants()), 'classic');
     resetTimer();
