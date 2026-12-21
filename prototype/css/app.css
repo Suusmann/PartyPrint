@@ -660,6 +660,13 @@ body.quake .app, body.quake .view-boerse { animation: quake .8s cubic-bezier(.36
 .dash-boerse { position: absolute; left: 40px; bottom: 32px; }
 
 .market-start { display: flex; flex-wrap: wrap; gap: 12px; }
+.custom-panel { width: min(100%, 680px); margin-inline: auto; padding: clamp(20px, 4vw, 36px); }
+.custom-form { display: grid; gap: 20px; }
+.custom-form .field { margin: 0; }
+.custom-form > button { justify-self: start; }
+.custom-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+#customMarketClosed { margin-bottom: 20px; }
+.stock .chart i.custom { background: var(--gold); }
 .market-empty { padding: 32px; align-self: center; max-width: 620px; margin: auto; display: grid; gap: 18px; justify-items: start; font-size: 19px; color: var(--text-2); }
 
 /* 7 ─ Keyframes ─────────────────────────────────────────────────────────── */

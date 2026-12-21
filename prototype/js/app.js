@@ -36,6 +36,7 @@
     champ: {roster:[],mode:null,history:[],gameSerial:0,finished:false},
     bingo: { players: [], open: null },
     market: { stocks: [], events: [], nextNews: 0 },
+    customGame: null,
     ceremony: { source: 'classic', ranking: null }
   });
   const S = defaultState();
@@ -43,8 +44,8 @@
   const SESSION_KEY='pp.session.v3';
   /* Fernseher-Fenster: zeigt nur die Börse, liest den Spielstand mit und speichert selbst nie etwas. */
   const TV = new URLSearchParams(location.search).has('tv');
-  function persist(){if(TV)return;try{const clone=JSON.parse(JSON.stringify({classic:S.classic,vag:S.vag,champ:S.champ,bingo:S.bingo,market:S.market,ceremony:S.ceremony}));clone.classic.timer.running=false;clone.classic.timer.raf=0;clone.vag.interval=0;clone.vag.tick=0;localStorage.setItem(SESSION_KEY,JSON.stringify(clone));}catch(e){console.warn('Session konnte nicht gespeichert werden',e);}}
-  function loadSession(){try {const saved=JSON.parse(localStorage.getItem(SESSION_KEY));if(saved?.classic?.players?.length&&saved?.vag){Object.assign(S.classic,saved.classic);Object.assign(S.vag,saved.vag);if(saved.vag.missions&&!('expose' in saved.vag))S.vag.expose=false;if(S.classic.mole)S.classic.mole.shown=false;S.ceremony=saved.ceremony||S.ceremony; if(saved.champ)Object.assign(S.champ,saved.champ);if(saved.bingo)Object.assign(S.bingo,saved.bingo);if(saved.market)Object.assign(S.market,saved.market);S.classic.timer.running=false;}}catch{}}
+  function persist(){if(TV)return;try{const clone=JSON.parse(JSON.stringify({classic:S.classic,vag:S.vag,champ:S.champ,bingo:S.bingo,market:S.market,customGame:S.customGame,ceremony:S.ceremony}));clone.classic.timer.running=false;clone.classic.timer.raf=0;clone.vag.interval=0;clone.vag.tick=0;localStorage.setItem(SESSION_KEY,JSON.stringify(clone));}catch(e){console.warn('Session konnte nicht gespeichert werden',e);}}
+  function loadSession(){try {const saved=JSON.parse(localStorage.getItem(SESSION_KEY));if(saved?.classic?.players?.length&&saved?.vag){Object.assign(S.classic,saved.classic);Object.assign(S.vag,saved.vag);if(saved.vag.missions&&!('expose' in saved.vag))S.vag.expose=false;if(S.classic.mole)S.classic.mole.shown=false;S.ceremony=saved.ceremony||S.ceremony; if(saved.champ)Object.assign(S.champ,saved.champ);if(saved.bingo)Object.assign(S.bingo,saved.bingo);if(saved.market)Object.assign(S.market,saved.market);S.customGame=saved.customGame||null;S.classic.timer.running=false;}}catch{}}
   loadSession();
   /* Version 1.9.0 kannte nur Vaganten-Aktien und führte sie unter der Agenten-Nummer. */
   if (S.vag.missions?.length && !S.market.stocks.length) {
@@ -77,6 +78,7 @@
     bingo: { crumb: 'Party-Bingo · Karten', back: 'menu', world: 'bingo' },
     'bingo-check': { crumb: 'Party-Bingo · Karte prüfen', back: 'bingo', world: 'bingo' },
     boerse: { crumb: 'Silvester-Börse · Kurse', back: 'menu', world: 'boerse' },
+    'custom-game': { crumb: 'Eigenes Spiel', back: 'menu', world: 'boerse' },
     ceremony: { crumb: 'Siegerehrung', back: 'menu', world: 'classic' },
     templates: { crumb: 'Druckvorlagen', back: 'menu' }
   };
@@ -807,6 +809,60 @@
   /* Nur die Vaganten haben ein festes Ende. Ohne sie bleibt die Börse offen. */
   const marketEnd = () => S.vag.missions?.length ? new Date(S.vag.end).getTime() : Infinity;
   const joinMarket = (names, mode) => { if (Date.now() < marketEnd()) S.market = E.joinMarket(S.market, names, mode, Date.now()); };
+  function updateCustomMarketStatus() {
+    const closed = Date.now() >= marketEnd();
+    $('#customMarketClosed').hidden = !closed;
+    $('#customSetup button[type="submit"]').disabled = closed;
+    $('#customResult button[type="submit"]').disabled = closed;
+  }
+  function renderCustomGame() {
+    const round = S.customGame;
+    $('#customTitle').textContent = round?.title || 'Eigenes Spiel';
+    $('#customSetup').hidden = !!round;
+    $('#customResult').hidden = !round || !!round.winner;
+    $('#customDone').hidden = !round?.winner;
+    if (round?.winner) {
+      $('#customOutcome').textContent = round.winner + ' gewinnt. ' + signed(round.reward) + ' wurden an der Börse gebucht.';
+    } else if (round) {
+      $('#customPrize').textContent = signed(round.reward) + ' für den Sieg.';
+      namePicks($('#customPicks'), [], 'customWinner');
+    }
+    updateCustomMarketStatus();
+  }
+  function createCustomGame() {
+    if (S.customGame || Date.now() >= marketEnd()) return;
+    const field = $('#customName'), title = field.value.trim(), reward = $('#customReward').valueAsNumber;
+    if (!title) { toast('Bitte einen Spielnamen eingeben', 'x'); field.focus(); return; }
+    if (!Number.isSafeInteger(reward) || reward < 1) { toast('Bitte eine positive ganze Punktzahl eingeben', 'x'); return; }
+    S.customGame = { id: 'custom-' + newRequestId(), title, reward, winner: null };
+    persist();
+    renderCustomGame();
+    $('#customWinner').focus();
+  }
+  function finishCustomGame() {
+    const round = S.customGame, now = Date.now();
+    if (!round || round.winner || now >= marketEnd()) return;
+    const field = $('#customWinner'), name = field.value.trim();
+    if (!name) { toast('Bitte den Gewinner eingeben', 'x'); field.focus(); return; }
+    const agent = E.stockId(name);
+    const winner = knownNames().find(n => E.stockId(n) === agent) || name;
+    S.market = E.joinMarket(S.market, [winner], 'custom', now);
+    S.market.events.push({ at: now, type: 'custom', agent, pct: round.reward, grp: round.id, lead: true,
+      text: winner + ' gewinnt „' + round.title + '“.' });
+    round.winner = winner;
+    field.value = '';
+    persist();
+    renderCustomGame();
+    PP_SOUND.play('cash');
+  }
+  function clearCustomGame() {
+    if (S.customGame && !S.customGame.winner && !confirm('Eigenes Spiel abbrechen?')) return;
+    S.customGame = null;
+    $('#customSetup').reset();
+    $('#customResult').reset();
+    renderCustomGame();
+    $('#customName').focus();
+  }
   const marketNames = list => list.flatMap(p => S.classic.mode === 'teams' ? (p.members || []).filter(m => m.trim()) : [p.name]);
   /* Alle gedruckten Börsencodes. Ein Bingocode gilt sofort: Wer zuerst einlöst, hat das erste Bingo. */
   const codePacks = () => [...(S.vag.missions || []), ...S.bingo.players.filter(p => p.code).map(p => ({ name: p.name, items: [{ code: p.code, type: 'bingo', pct: E.bingoPct(p.place || S.bingo.players.filter(x => x.place).length + 1), text: `${p.name} hat ein Bingo eingelöst.` }] }))];
@@ -849,6 +905,7 @@
       }
     }
     if (current === 'boerse') renderMarket();
+    if (current === 'custom-game') updateCustomMarketStatus();
   }
   /* Live-Aktionen: Der Laptop steuert die Zeit, der Fernseher zeigt nur an. */
   const nextLiveIn = () => E.LIVE.every[0] + Math.random() * (E.LIVE.every[1] - E.LIVE.every[0]);
@@ -966,7 +1023,7 @@
     const line = last ? `${clock(last.at)} Uhr · ${own ? last.text : `${last.type === 'code' ? (lastStock?.name || 'Jemand') + ' hat eine Mission geschafft.' : last.text} ${signed(last.pct)}`}` : 'Die Börse ist eröffnet.';
     if ($('#marketNews').textContent !== line) $('#marketNews').textContent = line;
     marketAlert(events);
-    $('#marketKind').textContent = !last ? 'Börse' : { code: 'Mission', classic: 'Classic', bingo: 'Bingo', risk: 'Risiko', duel: 'Duell', auction: 'Auktion', balance: 'Aufholbonus' }[last.type] || 'Eilmeldung';
+    $('#marketKind').textContent = !last ? 'Börse' : { code: 'Mission', classic: 'Classic', bingo: 'Bingo', risk: 'Risiko', duel: 'Duell', auction: 'Auktion', balance: 'Aufholbonus', custom: 'Eigenes Spiel' }[last.type] || 'Eilmeldung';
     $('#marketNews').parentElement.dataset.dir = !last ? '' : last.type === 'risk' ? (riskDown ? 'down' : 'up') : last.type === 'duel' ? (last.outcome === 'timeout' ? 'down' : 'up') : last.pct > 0 ? 'up' : last.pct < 0 ? 'down' : '';
     /* Gemeinsame Zeit- und Kursachse, damit man die Aktien vergleichen kann. */
     const t0 = Math.min(now - 60000, ...stocks.map(p => p.joined)), W = 300, H = 100;
@@ -991,7 +1048,7 @@
       const marks = events.filter(e => e.agent === p.id && e.at > p.joined && e.at <= now && e.type !== 'news' && e.type !== 'trade').slice(-12)
         .map(e => `<i class="mark ${e.type}${e.type === 'risk' ? ' ' + (e.outcome === 'crash' || e.outcome === 'fall' ? 'down' : 'up') : ''}" style="${pos(e.at, E.marketPrice(p.id, events, e.at, p.joined))}" title="${clock(e.at)} Uhr"></i>`).join('');
       const rankMove = trackRank(p.id, rank);
-      return `<article class="stock ${dir}${rank === 1 ? ' is-first' : ''}${moveClass(p.id)}" data-id="${p.id}">
+      return `<article class="stock ${dir}${rank === 1 ? ' is-first' : ''}${moveClass(p.id)}" data-id="${esc(p.id)}">
         <header><span class="stock-rank${rankMove ? ' moved ' + rankMove.dir : ''}"${rankMove ? ` style="animation-delay:-${rankMove.age}ms"` : ''}>${rank}.</span><b>${esc(p.name)}</b><span class="stock-change">${dir === 'up' ? '▲' : dir === 'down' ? '▼' : '■'} ${signedRound(change)}</span></header>
         <div class="stock-price"${moveStyle(p.id)}>${money(shownPrice(p.id, price))}</div>
         <div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Kursverlauf von ${esc(p.name)}"><defs><linearGradient id="g-${p.id.replace(/[^a-z0-9]/gi, '_')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g0"/><stop offset="1" class="g1"/></linearGradient></defs><path class="area" fill="url(#g-${p.id.replace(/[^a-z0-9]/gi, '_')})" d="${area}"/><line x1="0" x2="${W}" y1="${y(100).toFixed(1)}" y2="${y(100).toFixed(1)}"/><path class="curve" d="${path}"/></svg>${marks}<i class="now" style="${pos(now, price)}"></i></div>
@@ -1120,14 +1177,17 @@
     box.style.setProperty('--ticker-time', Math.max(20, trades.length * 7) + 's');
   }
   const waitText = ms => { const s = Math.ceil(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}:${pad(s % 60)} Min` : `${s} Sek`; };
-  /* Rückgängig: nimmt den zuletzt eingelösten Code zurück, falls sich jemand vertippt hat. */
+  /* Rückgängig: nimmt die letzte Code-, Live- oder Spielbuchung zurück. */
   function undoCode() {
     const events = S.market.events, i = events.map(e => !!(e.code || (e.grp && e.lead))).lastIndexOf(true);
     if (i < 0) return;
     const e = events[i], stock = S.market.stocks.find(s => s.id === e.agent);
     if (e.grp) {
-      if (!confirm(`${e.type === 'duel' ? 'Duell' : 'Auktion'} von ${clock(e.at)} Uhr zurücknehmen? „${e.text}“`)) return;
-      S.market.events = events.filter(x => x.grp !== e.grp); persist(); renderMarket(); toast(`${e.type === 'duel' ? 'Duell' : 'Auktion'} zurückgenommen`, 'check'); return;
+      const label = { duel: 'Duell', auction: 'Auktion', custom: 'Eigenes Spiel' }[e.type];
+      if (!confirm(`${label} von ${clock(e.at)} Uhr zurücknehmen? „${e.text}“`)) return;
+      S.market.events = events.filter(x => x.grp !== e.grp);
+      if (e.type === 'custom' && S.customGame?.id === e.grp) S.customGame.winner = null;
+      persist(); renderMarket(); toast(`${label} zurückgenommen`, 'check'); return;
     }
     if (!confirm(`Code ${e.code} von ${stock?.name || 'Unbekannt'} (${e.type === 'risk' ? 'Risiko' : signed(e.pct)}, ${clock(e.at)} Uhr) zurücknehmen? Danach ist der Code wieder frei.`)) return;
     S.market.events = events.filter(x => x !== e && x.risk !== e.code && x.balanceCode !== e.code);
@@ -1437,6 +1497,7 @@
     history.replaceState(null, '', '#menu');
     Object.assign(S, defaultState());
     $('#agentName').value = ''; $('#bingoName').value = ''; $('#marketCode').value = '';
+    $('#customSetup').reset(); $('#customResult').reset();
     const frame = $('#secretPrintFrame');
     frame.onload = null;
     frame.src = 'about:blank';
@@ -1455,7 +1516,7 @@
     'classic-play': renderPlay, 'classic-mole': renderMole,
     'classic-scores': renderScores, 'classic-champ':renderChamp, 'vag-setup': renderVagSetup,
     'vag-dash': renderDash, 'vag-eval': renderEval,
-    boerse: renderMarket,
+    boerse: renderMarket, 'custom-game': renderCustomGame,
     bingo: renderBingo, 'bingo-check': renderBingoCheck,
     ceremony: renderCeremony, templates: renderTemplates
   };
@@ -1555,6 +1616,7 @@
       k < 0 ? p.marked.push(i) : p.marked.splice(k, 1); renderBingoCheck();
       const cell = $(`#bingoGrid [data-i="${i}"]`); cell.focus(); if (k < 0) cell.classList.add('stamped');
     },
+    'custom-clear': clearCustomGame,
     'print-certificate': () => openPrint(PRINT.cert(), 'Siegerurkunde', S.ceremony.source === 'vag'),
     'replay-ceremony': () => { renderCeremony(); playCeremony(); },
     'open-tpl': el => openPrint(el.dataset.u + '?embed=1', el.dataset.t),
@@ -1573,6 +1635,8 @@
     else if (el.matches('.btn:not(.btn-ghost)')) FX.shatter(el, e, { cols: 4, rows: 1, force: 70, ms: 520 });
   }
   document.addEventListener('click', e => { const el = e.target.closest('[data-action]'); if (el && A[el.dataset.action]) { e.preventDefault(); if(!el.disabled){clickEffect(el,e);A[el.dataset.action](el,e);persist();} } });
+  $('#customSetup').addEventListener('submit', e => { e.preventDefault(); createCustomGame(); });
+  $('#customResult').addEventListener('submit', e => { e.preventDefault(); finishCustomGame(); });
   document.addEventListener('input', e => {
     const el = e.target, k = el.dataset.edit;
     if (k === 'player') S.classic.players[+el.dataset.i].name = el.value;

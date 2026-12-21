@@ -435,9 +435,61 @@ async function checkMarketControls(browser) {
   }
 }
 
+
+async function checkCustomGame(browser) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('dialog', dialog => dialog.accept());
+  const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('pp.session.v3')));
+  const submit = id => page.locator('#' + id + ' button[type="submit"]').click();
+
+  try {
+    await page.goto(app + '?motion=0#menu');
+    await page.getByRole('button', { name: 'Eigenes Spiel', exact: true }).click();
+    await page.locator('#customName').fill('Durak');
+    await page.locator('#customReward').fill('5');
+    await submit('customSetup');
+    await page.reload();
+    assert.equal(await page.locator('#customTitle').textContent(), 'Durak');
+    assert.equal((await state()).customGame.winner, null);
+    await page.locator('#customWinner').fill('Paul');
+    await submit('customResult');
+    assert.match(await page.locator('#customOutcome').textContent(), /^Paul gewinnt/);
+    await page.reload();
+    assert.ok(await page.locator('#customResult').isHidden());
+    assert.deepEqual((await state()).market.events.map(e => [e.type, e.agent, e.pct]), [['custom', 'paul', 5]]);
+    await page.getByRole('button', { name: 'Buchung an der Börse ansehen' }).click();
+    assert.equal(await page.locator('#marketGrid [data-id="paul"] .stock-price').textContent(), '5,00 €');
+    await page.locator('[data-action="market-undo"]').click();
+    assert.equal((await state()).market.events.length, 0);
+    await page.getByRole('button', { name: 'Eigenes Spiel', exact: true }).click();
+    await page.locator('#customPicks').getByRole('button', { name: 'Paul' }).click();
+    assert.equal(await page.locator('#customWinner').inputValue(), 'Paul');
+    await page.locator('#customWinner').fill('Susan');
+    await submit('customResult');
+    assert.deepEqual((await state()).market.events.map(e => [e.agent, e.pct]), [['susan', 5]]);
+
+    await page.getByRole('button', { name: 'Neues Spiel', exact: true }).click();
+    await page.locator('#customName').fill('Kniffel');
+    await page.locator('#customReward').fill('3');
+    await submit('customSetup');
+    await page.locator('#customPicks').getByRole('button', { name: 'Susan' }).click();
+    await submit('customResult');
+    assert.deepEqual((await state()).market.events.map(e => [e.agent, e.pct]), [['susan', 5], ['susan', 3]]);
+    await page.getByRole('button', { name: 'Buchung an der Börse ansehen' }).click();
+    assert.equal(await page.locator('#marketGrid [data-id="susan"] .stock-price').textContent(), '8,00 €');
+    assert.deepEqual(errors, []);
+    console.log('PASS: Eigenes Spiel eröffnen, Gewinner buchen, Reload, Rückgängig und neue Runde.');
+  } finally {
+    await page.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, headless: true });
   try {
+    await checkCustomGame(browser);
     await checkMarketControls(browser);
     if (process.env.PARTYPRINT_MARKET_ONLY !== '1') await checkNight(browser);
   } finally { await browser.close(); }
