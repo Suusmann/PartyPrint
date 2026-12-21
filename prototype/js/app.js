@@ -24,7 +24,7 @@
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const defaultState = () => ({
-    settings: { motion: !reduced, particles: 'mid', fireworks: true, liveAuto: true, trades: true, tradePace: 'normal', tradeRange: 'normal', auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
+    settings: { motion: !reduced, particles: 'mid', fireworks: true, liveAuto: true, marketAuto: false, balanceBonus: false, tradePace: 'normal', tradeRange: 'normal', auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
     classic: {
       gameId: 'erklaer', mode: 'single',
       players: D.classicPlayers.map((n, i) => ({ id: 'p' + i, name: n, tone: TONES[i % 6] })),
@@ -32,7 +32,7 @@
       rounds: 3, turnTime: 60, round: 1, turnIdx: 0, scores: {}, turnPoints: 0, deck: [], card: null, cardNo: 0,
       timer: { left: 60, running: false, raf: 0, last: 0 }, finished: false, seen: []
     },
-    vag: { count: 0, targetCount:5, names: [], perPlayer: 10, levels: [1,2,3,4,5], expose: true, caught: {}, wrong: {}, end: '2027-01-01T00:00', missions: null, results: {}, startedAt: Date.now(), demoEnded: false, interval: 0, tick: 0 },
+    vag: { count: 0, targetCount:5, names: [], perPlayer: 10, levels: [1,2,3,4,5], expose: true, risk: false, caught: {}, wrong: {}, end: '2027-01-01T00:00', missions: null, results: {}, startedAt: Date.now(), demoEnded: false, interval: 0, tick: 0 },
     champ: {roster:[],mode:null,history:[],gameSerial:0,finished:false},
     bingo: { players: [], open: null },
     market: { stocks: [], events: [], nextNews: 0 },
@@ -589,7 +589,7 @@
     }
     $('#vagExpose').checked = S.vag.expose;
     $('#vagExpose').disabled = packs.length > 0;
-    $('#vagRisk').checked = S.vag.risk !== false;
+    $('#vagRisk').checked = S.vag.risk === true;
     $('#vagRisk').disabled = packs.length > 0;
     $('#agentList').innerHTML='';
     $('[data-action="generate"]').disabled=packs.length>=S.vag.targetCount||Date.now()>=new Date(S.vag.end).getTime()&&packs.length>0;
@@ -827,7 +827,7 @@
   function tickMarket() {
     if (TV) { loadSession(); if (current === 'boerse') renderMarket(); return; }
     const stocks = S.market.stocks, now = Date.now();
-    if (stocks.length >= 2 && now < marketEnd() && now >= S.market.nextNews) {
+    if (S.settings.marketAuto && stocks.length >= 2 && now < marketEnd() && now >= S.market.nextNews) {
       if (S.market.nextNews) {
         const news = E.marketNews(stocks, S.market.events, D.marketNews, now);
         S.market.events.push(news);
@@ -837,13 +837,14 @@
       persist();
     }
     tickLive(now);
-    if (S.settings.trades && stocks.length >= 2 && now < marketEnd()) {
-      if (!S.market.nextTrade) S.market.nextTrade = now + E.TRADE.every[0];
+    if (S.settings.marketAuto && stocks.length >= 2 && now < marketEnd()) {
+      const pace = { calm: 2, normal: 1, wild: .5 }[S.settings.tradePace] || 1;
+      const nextTradeIn = () => (E.TRADE.every[0] + Math.random() * (E.TRADE.every[1] - E.TRADE.every[0])) * pace;
+      if (!S.market.nextTrade) { S.market.nextTrade = now + nextTradeIn(); persist(); }
       else if (now >= S.market.nextTrade) {
         const t = E.marketTrade(stocks, S.market.events, now, Math.random, S.market.live, E.TRADE.caps[S.settings.tradeRange] || E.TRADE.cap);
         if (t) S.market.events.push(t);
-        const pace = { calm: 2, normal: 1, wild: .5 }[S.settings.tradePace] || 1; /* Ruhig 2-6 Min, Normal 1-3 Min, Wild 30-90 Sek */
-        S.market.nextTrade = now + (E.TRADE.every[0] + Math.random() * (E.TRADE.every[1] - E.TRADE.every[0])) * pace;
+        S.market.nextTrade = now + nextTradeIn();
         persist();
       }
     }
@@ -869,7 +870,7 @@
       else if (L.kind === 'auction' && now >= L.end + E.LIVE.auctionClaim) { S.market.live = null; persist(); toast('Auktion ohne Zuschlag beendet', 'clock'); }
       return;
     }
-    if (stocks.length < 2 || !open || !S.settings.liveAuto) return;
+    if (stocks.length < 2 || !open || !S.settings.marketAuto || !S.settings.liveAuto) return;
     if (!S.market.nextLive) { S.market.nextLive = now + nextLiveIn(); persist(); return; }
     if (now >= S.market.nextLive) startLive((S.market.liveCount || 0) % 3 === 2 ? 'auction' : 'duel');
   }
@@ -912,7 +913,8 @@
   function renderArena(now, open) {
     const L = S.market.live, box = $('#marketArena'), stocks = S.market.stocks;
     $('#liveStart').hidden = TV || !open || stocks.length < 2 || !!L;
-    $('#liveNext').textContent = S.settings.liveAuto && S.market.nextLive > now ? `Nächste automatisch in ca. ${Math.max(1, Math.round((S.market.nextLive - now) / 60000))} Min` : S.settings.liveAuto ? '' : 'Automatik aus (Einstellungen)';
+    const auto = S.settings.marketAuto && S.settings.liveAuto;
+    $('#liveNext').textContent = auto && S.market.nextLive > now ? `Nächste automatisch in ca. ${Math.max(1, Math.round((S.market.nextLive - now) / 60000))} Min` : auto ? '' : 'Automatik aus (Einstellungen)';
     if (!L || !open) { if (arenaKey) { box.hidden = true; box.replaceChildren(); arenaKey = null; } return; }
     const name = id => esc(stocks.find(s => s.id === id)?.name || id);
     if (arenaKey !== L.id) {
@@ -927,7 +929,7 @@
       } else
       box.innerHTML = L.kind === 'duel'
         ? `<div class="arena-head"><span class="arena-badge">${icon('users')}Blitz-Duell</span><div class="arena-vs"><b>${name(L.a)}</b><span>gegen</span><b>${name(L.b)}</b></div></div>
-          ${body(esc(L.game), `Sieger bekommt ${E.euro(E.LIVE.duelStake)} vom Verlierer. Wird nicht gespielt, verlieren beide ${E.euro(E.LIVE.duelPenalty)}.`)}
+          ${body(esc(L.game), `Sieger bekommt bis zu ${E.euro(E.LIVE.duelStake)} vom Verlierer. Wird nicht gespielt, verlieren beide bis zu ${E.euro(E.LIVE.duelPenalty)}.`)}
           <div class="arena-controls"><button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.a)}">${name(L.a)} gewinnt</button><button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.b)}">${name(L.b)} gewinnt</button><button class="link-btn" data-action="live-cancel">Abbrechen</button></div>`
         : `<div class="arena-head"><span class="arena-badge">${icon('envelope')}Auktion</span><div class="arena-vs"><b>Geheimer Umschlag</b></div></div>
           ${body('Bietet laut in Euro von eurem Kurs. Wer am meisten bietet, zahlt sein Gebot und bekommt es ×0, ×1, ×2 oder ×3 zurück.', `Höchstens ${E.euro(E.LIVE.maxBid)}, für alle gleich. Was im Umschlag steckt, weiß niemand.`)}
@@ -958,13 +960,13 @@
     $('#marketClock').textContent = !vag ? 'Börse geöffnet' : open ? `Börsenschluss in ${Math.floor(left / 3600)}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}` : 'Börse geschlossen';
     $('#marketCode').disabled = $('[data-action="market-code"]').disabled = !open;
     const shown = events.filter(e => e.type !== 'trade'), last = shown[shown.length - 1], lastStock = last && stocks.find(p => p.id === last.agent);
-    renderTicker(events.filter(e => e.type === 'trade' && e.at <= Date.now()).slice(-10));
+    renderTicker(S.settings.marketAuto ? events.filter(e => e.type === 'trade' && e.at <= now).slice(-10) : []);
     const riskDown = last?.type === 'risk' && (last.outcome === 'crash' || last.outcome === 'fall');
     const own = last && ['risk', 'duel', 'auction'].includes(last.type);
-    const line = last ? `${clock(last.at)} Uhr · ${own ? last.text : `${last.type === 'code' ? (lastStock?.name || 'Jemand') + ' hat eine Mission geschafft.' : last.text} ${signed(last.pct)}`}` : 'Die Börse ist eröffnet. Die erste Eilmeldung kommt bald.';
+    const line = last ? `${clock(last.at)} Uhr · ${own ? last.text : `${last.type === 'code' ? (lastStock?.name || 'Jemand') + ' hat eine Mission geschafft.' : last.text} ${signed(last.pct)}`}` : 'Die Börse ist eröffnet.';
     if ($('#marketNews').textContent !== line) $('#marketNews').textContent = line;
     marketAlert(events);
-    $('#marketKind').textContent = !last ? 'Börse' : { code: 'Mission', classic: 'Classic', bingo: 'Bingo', risk: 'Risiko', duel: 'Duell', auction: 'Auktion' }[last.type] || 'Eilmeldung';
+    $('#marketKind').textContent = !last ? 'Börse' : { code: 'Mission', classic: 'Classic', bingo: 'Bingo', risk: 'Risiko', duel: 'Duell', auction: 'Auktion', balance: 'Aufholbonus' }[last.type] || 'Eilmeldung';
     $('#marketNews').parentElement.dataset.dir = !last ? '' : last.type === 'risk' ? (riskDown ? 'down' : 'up') : last.type === 'duel' ? (last.outcome === 'timeout' ? 'down' : 'up') : last.pct > 0 ? 'up' : last.pct < 0 ? 'down' : '';
     /* Gemeinsame Zeit- und Kursachse, damit man die Aktien vergleichen kann. */
     const t0 = Math.min(now - 60000, ...stocks.map(p => p.joined)), W = 300, H = 100;
@@ -1071,7 +1073,7 @@
       if (Date.now() - L.start < 20000) {
         const name = id => S.market.stocks.find(s => s.id === id)?.name || '';
         L.kind === 'duel' ? showAlert('gold', '⚔', 'BLITZ-DUELL', `${name(L.a)} gegen ${name(L.b)}`, `Jetzt spielen, sonst verlieren beide ${E.euro(E.LIVE.duelPenalty)}`)
-          : showAlert('gold', '✉', 'AUKTION', 'Der geheime Umschlag', 'Bietet laut in Euro');
+          : showAlert('gold', '✉', L.sealed ? 'VERDECKTE AUKTION' : 'AUKTION', 'Der geheime Umschlag', L.sealed ? 'Gebt euer Gebot geheim am Laptop ab' : 'Bietet laut in Euro');
       }
     }
     if (!last || alertSeen.has(key(last))) return;
@@ -1128,7 +1130,7 @@
       S.market.events = events.filter(x => x.grp !== e.grp); persist(); renderMarket(); toast(`${e.type === 'duel' ? 'Duell' : 'Auktion'} zurückgenommen`, 'check'); return;
     }
     if (!confirm(`Code ${e.code} von ${stock?.name || 'Unbekannt'} (${e.type === 'risk' ? 'Risiko' : signed(e.pct)}, ${clock(e.at)} Uhr) zurücknehmen? Danach ist der Code wieder frei.`)) return;
-    S.market.events = events.filter(x => x !== e && x.risk !== e.code);
+    S.market.events = events.filter(x => x !== e && x.risk !== e.code && x.balanceCode !== e.code);
     const player = e.type === 'bingo' && S.bingo.players.find(p => p.code === e.code);
     if (player) {
       player.place = 0; player.time = '';
@@ -1146,7 +1148,12 @@
       toast(r.error === 'unknown' ? 'Diesen Code gibt es nicht' : r.error === 'used' ? 'Dieser Code ist schon eingelöst' : r.error === 'locked' ? `Erst das Bingo von ${r.pack.name} prüfen lassen` : `${r.pack.name} kann erst ab ${clock(Math.ceil(r.next / 60000) * 60000)} Uhr wieder einlösen`, 'x');
       input.select(); return;
     }
-    S.market.events.push(...(r.extra || []), r.event); input.value = '';
+    S.market.events.push(...(r.extra || []), r.event);
+    if (S.settings.balanceBonus) {
+      const bonus = E.catchUpBonus(S.market.stocks, S.market.events, r.event);
+      if (bonus) S.market.events.push(bonus);
+    }
+    input.value = '';
     if (r.risk) toast('⚡ ' + r.event.text, r.risk === 'win' || r.risk === 'rally' ? 'check' : 'x');
     else PP_SOUND.play('cash');
     const winner = r.event.type === 'bingo' && S.bingo.players.find(p => p.code === r.event.code);
@@ -1415,11 +1422,12 @@
     $$('#paceSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.tradePace));
     $$('#rangeSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.tradeRange));
     $$('#auctionSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.auctionMode));
-    $('#tradeTuning').classList.toggle('is-off', !st.trades);
-    E.NOISE.on = !!st.trades;
+    $('#tradeTuning').hidden = !st.marketAuto;
+    $('[data-set="liveAuto"]').disabled = !st.marketAuto;
+    E.NOISE.on = !!st.marketAuto;
     $('#volumeSeg').classList.toggle('is-off', !st.sound);
     PP_SOUND.setEnabled(st.sound); PP_SOUND.setVolume(st.volume);
-    store.save(st);
+    if (!TV) store.save(st);
   }
   const openDrawer = on => { $('#settings').classList.toggle('open', on); $('#settings').setAttribute('aria-hidden', !on); };
   function resetApp() {
@@ -1594,7 +1602,17 @@
     else if (el.id === 'vagExpose' && !S.vag.missions) S.vag.expose = el.checked;
     else if (el.id === 'vagRisk' && !S.vag.missions) S.vag.risk = el.checked;
     else if (el.dataset.bind === 'vag.end'&&!S.vag.missions) S.vag.end = el.value;
-    else if (el.dataset.set) { S.settings[el.dataset.set] = el.type === 'checkbox' ? el.checked : el.value; applySettings(); }
+    else if (el.dataset.set) {
+      const key = el.dataset.set;
+      S.settings[key] = el.type === 'checkbox' ? el.checked : el.value;
+      if (key === 'marketAuto') {
+        S.market.nextTrade = 0;
+        S.market.nextNews = 0;
+        S.market.nextLive = 0;
+      }
+      applySettings();
+      if (key === 'marketAuto' && current === 'boerse') renderMarket();
+    }
     if (k === 'player' || k === 'team') {
       for (const button of $$('[data-action="move-seat"]', el.closest('.player-row,.team-col'))) {
         button.setAttribute('aria-label', el.value + (button.dataset.dir === '-1' ? ' früher setzen' : ' später setzen'));
@@ -1638,7 +1656,7 @@
     document.addEventListener('keydown', e => { if (e.key === 'F11' || e.key === 'f') { e.preventDefault(); full(); } else if (e.key === 'Escape') full(false); });
     document.addEventListener('fullscreenchange', () => document.body.classList.toggle('tv-full', !!document.fullscreenElement));
     window.addEventListener('storage', e => {
-      if (e.key === 'pp.settings') { Object.assign(S.settings, store.load()); E.NOISE.on = !!S.settings.trades; if (current === 'boerse') renderMarket(); }
+      if (e.key === 'pp.settings') { Object.assign(S.settings, store.load()); E.NOISE.on = !!S.settings.marketAuto; if (current === 'boerse') renderMarket(); }
       if (e.key === SESSION_KEY) { loadSession(); if (current === 'boerse') renderMarket(); }
     });
     setTimeout(() => $('#tvHint').classList.add('gone'), 12000);

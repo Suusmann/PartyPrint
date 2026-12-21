@@ -275,7 +275,7 @@
             <label class="hardcore"><input type="checkbox" name="vagLevel" value="6"> Hardcore-Modus · 10 Punkte</label>
           </div>
           <label class="vag-expose"><input type="checkbox" id="vagExpose" checked> <span><b>Enttarnen</b> · Wer andere erwischt, bekommt ihre Punkte</span></label>
-          <label class="vag-expose"><input type="checkbox" id="vagRisk" checked> <span><b>Börsenrisiko</b> · 2 Missionen pro Akte sind eine Wette: Kurs hoch oder Crash für alle</span></label>
+          <label class="vag-expose"><input type="checkbox" id="vagRisk"> <span><b>Börsenrisiko</b> · 2 Missionen pro Akte sind eine Wette: Kurs hoch oder Crash für alle</span></label>
           <p id="vagMix" class="muted small" aria-live="polite"></p>
         </fieldset>
         <div class="field">
@@ -585,20 +585,21 @@
           <tr><th>Classic, pro Punkt</th><td>+1 €</td></tr>
           <tr><th>Bingo (1. / 2. / jedes weitere)</th><td>+4 / 3 / 2 €</td></tr>
           <tr><th>Risikokarte</th><td>doppelt, oder Crash für alle −2 bis −5 €, eigener Absturz −3 bis −6 €, Rallye +2 €</td></tr>
-          <tr><th>Blitz-Duell</th><td>Sieger bekommt 3 € vom Verlierer · nicht gespielt: beide −1 €</td></tr>
+          <tr><th>Blitz-Duell</th><td>Sieger bekommt bis zu 3 € vom Verlierer · nicht gespielt: beide bis zu −1 €</td></tr>
           <tr><th>Auktion</th><td>Gebot bis 20 €, nur der Gewinner zahlt, zurück ×0, ×1, ×2 oder ×3</td></tr>
           <tr><th>Eilmeldung für eine Person</th><td>±2, 3 oder 5 €, gleicht sich je Person wieder aus</td></tr>
           <tr><th>Eilmeldung für alle</th><td>zufällig, z. B. Crash −5 bis −15 €</td></tr>
         </table>
       </details>
+      <label class="switch-row"><span><b>Automatische Kursbewegungen</b><small>Aktiviert Händler, Eilmeldungen und leichte Kursschwankungen. Aus blendet das Händler-Laufband aus und stoppt auch den automatischen Start von Duellen und Auktionen. Bereits gebuchte Beträge bleiben im Kurs.</small></span><input type="checkbox" class="switch" data-set="marketAuto"></label>
+      <label class="switch-row"><span><b>Aufholbonus für Vaganten</b><small>Ab der sechsten erfolgreichen Missionseinlösung besteht pro Buchung eine Chance von 30 % auf 2 € für eine zufällig gewählte Person. Sie muss mindestens eine, aber weniger Missionen eingelöst haben und mindestens 12 € zurückliegen. Pro auslösender Person gibt es den Bonus höchstens einmal. Er funktioniert auch bei ausgeschaltetem Handel.</small></span><input type="checkbox" class="switch" data-set="balanceBonus"></label>
       <label class="switch-row"><span><b>Duell und Auktion automatisch</b><small>Etwa alle 20–35 Minuten erscheint auf dem Fernseher ein Blitz-Duell oder eine Auktion. Den Sieger tippst du am Laptop in der Börse an. Aus: nur auf Knopfdruck.</small></span><input type="checkbox" class="switch" data-set="liveAuto"></label>
       <div class="switch-row"><span><b>Auktion</b><small>Laut: Alle rufen ihr Gebot, du tippst am Ende den Höchstbietenden und sein Gebot ein (90 Sek). Verdeckt: Jede Person tippt am Laptop geheim ihr Gebot ein, der Fernseher zeigt nur Häkchen; nach 3 Minuten oder mit „Aufdecken“ wertet die App selbst aus.</small></span>
         <div class="segmented segmented-sm" id="auctionSeg">
           <button data-action="auctionMode" data-v="loud">Laut</button><button data-action="auctionMode" data-v="sealed">Verdeckt</button>
         </div>
       </div>
-      <label class="switch-row"><span><b>Zufall an der Börse</b><small>Unbekannte Händler kaufen und verkaufen kleine Anteile (0,20–1 €), und die Kurve wackelt leicht. Im Schnitt gleicht sich das für alle aus. Aus: Kurse bewegen sich nur durch Spiele, Eilmeldungen, Duell und Auktion.</small></span><input type="checkbox" class="switch" data-set="trades"></label>
-      <div class="trade-tuning" id="tradeTuning">
+      <div class="trade-tuning" id="tradeTuning" hidden>
         <div class="switch-row"><span><b>Handelstempo</b><small>Wie oft ein Händler zugreift: Ruhig alle 2–6 Min, Normal alle 1–3 Min, Wild alle 30–90 Sek.</small></span>
           <div class="segmented segmented-sm" id="paceSeg">
             <button data-action="pace" data-v="calm">Ruhig</button><button data-action="pace" data-v="normal">Normal</button><button data-action="pace" data-v="wild">Wild</button>

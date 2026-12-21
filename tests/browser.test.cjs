@@ -79,6 +79,7 @@ async function checkNight(browser) {
   await route('menu');
   await page.locator('.world-vag').click();
   await route('vag-setup');
+  assert.equal(await page.locator('#vagRisk').isChecked(), false);
   if (hard) {
     // Vorrat künstlich verkleinern: Die echten 200 je Stufe reichen auch für 5 × 25.
     await page.evaluate(() => { const D = window.PP_DATA; D.allMissions = D.missions; D.missions = D.missions.filter(m => m.d !== 5 || m.id < 'V5-101'); });
@@ -119,6 +120,7 @@ async function checkNight(browser) {
   assert.ok(await page.locator('#vagMissionCount').isDisabled());
   assert.ok(await page.locator('[name=vagLevel]').first().isDisabled());
   assert.equal(new Set(packs.map(p => p.codename)).size, 5);
+  assert.ok(packs.every(pack => pack.items.every(mission => !mission.risk)));
   assert.equal(new Set(packs.flatMap(p => p.items.map(m => m.id))).size, 5 * missionCount);
   console.log('Vaganten: fünf gespeicherte Pakete mit jeweils ' + (missionCount + 1) + ' korrekten Etiketten.');
   await page.locator('#btnDash').click();
@@ -325,10 +327,10 @@ async function checkNight(browser) {
   const market = (await state()).market;
   assert.ok(market.stocks.every(x => x.modes.includes('classic') && x.modes.includes('vag')));
   assert.ok(market.events.some(e => e.type === 'classic' && e.pct === 1));
-  const leader = await page.locator('.stock.is-first header b').first().textContent();
+  const leaders = await page.locator('.stock.is-first header b').allTextContents();
   await click('market-ceremony');
   await route('ceremony');
-  assert.equal(await page.locator('#cerName').textContent(), leader);
+  assert.equal(await page.locator('#cerName').textContent(), leaders.join(' & '));
   await page.evaluate(() => { location.hash = 'templates'; });
   await route('templates');
   assert.equal(await page.locator('.tpl').count(), 7);
@@ -357,7 +359,86 @@ async function checkNight(browser) {
   console.log('PASS: 1366×768, 15 Classic-Spiele × 5 Personen, Gleichstand, Nullrunden, Weltenwechsel, Reload, ' + (5 * missionCount) + ' unterschiedliche Missionen, Druckpakete, getrennte Siegerehrungen, personalisierte Urkunde und Komplett-Reset.');
 }
 
+
+async function checkMarketControls(browser) {
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage(), tv = await context.newPage();
+    const now = new Date('2026-12-31T21:00:00Z');
+    await page.clock.install({ time: now });
+    await tv.clock.install({ time: now });
+    page.on('dialog', dialog => dialog.accept());
+    const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('pp.session.v3')));
+    await page.addInitScript(() => {
+      if (location.hash !== '#boerse' || localStorage.getItem('pp.session.v3')) return;
+      const session = { classic: { players: [{ id: 'p0', name: 'Lea', tone: 'gold' }] }, vag: {}, market: {} };
+      const now = Date.now(), joined = now - 60 * 60000;
+      session.vag.end = new Date(now + 2 * 3600000).toISOString();
+      session.vag.missions = [
+        { id: '1', name: 'Lea', items: [{ code: 'T5TX', d: 5 }] },
+        { id: '2', name: 'Mara', items: [] }
+      ];
+      session.market.stocks = ['Lea', 'Mara'].map(name => ({
+        id: name.toLowerCase(), name, joined, modes: ['vag']
+      }));
+      session.market.events = [
+        { at: joined, type: 'code', agent: 'mara', code: 'MARA', pct: 1 },
+        ...Array.from({ length: 5 }, (_, i) => ({
+          at: joined + (i + 1) * 8 * 60000, type: 'code', agent: 'lea', code: 'LEA' + i, pct: 5
+        })),
+        { at: now - 1000, type: 'trade', agent: 'lea', trader: 'ABC-123', pct: 0.5,
+          text: 'ABC-123 kauft Anteile von Lea' }
+      ];
+      session.market.nextNews = session.market.nextTrade = session.market.nextLive = now + 60000;
+      localStorage.setItem('pp.settings', JSON.stringify({ marketAuto: true, liveAuto: true, balanceBonus: true }));
+      localStorage.setItem('pp.session.v3', JSON.stringify(session));
+    });
+    await page.goto(app + '?motion=0#boerse');
+    await tv.goto(app + '?motion=0&tv=1#boerse');
+    const ticker = view => view.locator('#marketTicker');
+    await ticker(page).waitFor({ state: 'visible' });
+    await ticker(tv).waitFor({ state: 'visible' });
+    assert.match(await ticker(page).textContent(), /ABC-123 kauft Anteile von Lea/);
+
+    await page.locator('#btnSettings').click();
+    await page.locator('[data-set="marketAuto"]').uncheck();
+    await ticker(page).waitFor({ state: 'hidden' });
+    await ticker(tv).waitFor({ state: 'hidden' });
+    assert.equal(await ticker(tv).textContent(), '');
+    await page.locator('#settings button[data-action="close-settings"]').click();
+    const price = (view, id) => view.locator('#marketGrid [data-id="' + id + '"] .stock-price');
+    const original = (await state()).market.events;
+    assert.equal(await price(page, 'lea').textContent(), '25,50 €');
+    await page.clock.fastForward(40 * 60000);
+    await tv.clock.fastForward(40 * 60000);
+    assert.deepEqual((await state()).market.events, original);
+    assert.ok(!(await state()).market.live);
+    assert.equal(await price(page, 'lea').textContent(), '25,50 €');
+    assert.equal(await price(tv, 'lea').textContent(), '25,50 €');
+
+    await page.reload();
+    assert.ok(await ticker(page).isHidden());
+    await page.evaluate(() => { Math.random = () => 0.1; });
+    await page.locator('#marketCode').fill('T5TX');
+    await page.locator('#marketCode').press('Enter');
+    const redeemed = (await state()).market.events.slice(-2);
+    assert.deepEqual(redeemed.map(e => [e.type, e.agent, e.pct]), [['code', 'lea', 8], ['balance', 'mara', 2]]);
+    assert.equal(await price(page, 'mara').textContent(), '3,00 €');
+    await page.locator('[data-action="market-undo"]').click();
+    assert.deepEqual((await state()).market.events, original);
+    assert.equal(await price(page, 'mara').textContent(), '1,00 €');
+    await page.locator('[data-action="live-duel"]').click();
+    assert.equal((await state()).market.live.kind, 'duel');
+    console.log('PASS: Börsenautomatik, Händler-Laufband auf beiden Fenstern, stabile Kurse, Aufholbonus und Rückgängig.');
+  } finally {
+    await context.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, headless: true });
-  try { await checkNight(browser); } finally { await browser.close(); }
+  try {
+    await checkMarketControls(browser);
+    if (process.env.PARTYPRINT_MARKET_ONLY !== '1') await checkNight(browser);
+  } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

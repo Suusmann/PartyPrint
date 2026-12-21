@@ -131,8 +131,11 @@ function marketNoise(id,t){
  return .4*Math.sin(t/41000+h)+.35*Math.sin(t/173000+h*1.7)+.35*Math.sin(t/611000+h*2.3);
 }
 /* joined: Meldungen von vor dem Eintragen zählen für eine neue Aktie nicht. */
+function bookedPrice(id,events,t,joined){
+ return events.reduce((v,e)=>e.at<=t&&e.at>=joined&&(e.agent===null||e.agent===id)?Math.max(MARKET.floor,v+e.pct):v,MARKET.start);
+}
 function marketPrice(id,events,t,joined=0){
- const base=events.reduce((v,e)=>e.at<=t&&e.at>=joined&&(e.agent===null||e.agent===id)?Math.max(MARKET.floor,v+e.pct):v,MARKET.start);
+ const base=bookedPrice(id,events,t,joined);
  return Math.max(MARKET.floor,base+marketNoise(id,t)*Math.min(1,Math.max(0,base-MARKET.floor)/5));
 }
 /* Prüft einen Missions- oder Bingocode. Ein Code gilt einmal, pro Person höchstens alle 5 Minuten. */
@@ -153,6 +156,27 @@ function redeemCode(packs,events,input,now,rng=Math.random){
   return {pack,risk:r.kind,extra,event:{at:now,type:'risk',agent,code,pct:r.own,outcome:r.kind,text:`${text} (${detail})`}};
  }
  return {pack,event:{at:now,type:mission.type||'code',agent:stockId(pack.name),code,pct:mission.pct??missionPct(mission),...(mission.text&&{text:mission.text})}};
+}
+/* Der Aufholbonus hängt an einer Missionsbuchung und kann mit ihr zurückgenommen werden. */
+function catchUpBonus(stocks,events,mission,rng=Math.random){
+ if(!['code','risk'].includes(mission.type)||mission.pct<=0)return null;
+ const leader=stocks.find(s=>s.id===mission.agent);
+ if(!leader)return null;
+ const missions=events.filter(e=>(e.type==='code'||e.type==='risk')&&e.code&&e.at<=mission.at);
+ const count=s=>missions.filter(e=>e.agent===s.id&&e.at>=s.joined).length;
+ const completed=count(leader);
+ if(completed<6||events.some(e=>e.balanceFrom===leader.id&&e.at>=leader.joined))return null;
+ const price=s=>bookedPrice(s.id,events,mission.at,s.joined);
+ const lead=price(leader);
+ const eligible=stocks.filter(s=>{
+  if(s.id===leader.id||!s.modes.includes('vag')||Math.round((lead-price(s))*100)<1200)return false;
+  const done=count(s);
+  return done>0&&done<completed;
+ });
+ if(!eligible.length||rng()>=.3)return null;
+ const target=eligible[Math.floor(rng()*eligible.length)];
+ return {at:mission.at,type:'balance',agent:target.id,pct:2,balanceCode:mission.code,balanceFrom:leader.id,
+  text:`${target.name} bekommt einen Aufholbonus nach einer Mission von ${leader.name}.`};
 }
 function nextRedeem(id,events){return Math.max(0,...events.filter(e=>e.code&&e.agent===id).map(e=>e.at+MARKET.cooldown));}
 /* Live-Aktionen auf dem Fernseher: Blitz-Duell und Auktion, alles in festen Euro-Beträgen. */
@@ -292,5 +316,5 @@ function marketNews(packs,events,news,now,rng=Math.random){
  const size=open?Math.abs(open.pct):pick([2,3,5]);
  return {at:now,type:'news',agent:pack.id,key,text:key.replace('{n}',pack.name),pct:up?size:-size};
 }
-return {NOISE,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,auctionResult,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
+return {NOISE,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,auctionResult,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,catchUpBonus,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
 });
