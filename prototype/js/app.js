@@ -24,7 +24,7 @@
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const defaultState = () => ({
-    settings: { motion: !reduced, particles: 'mid', fireworks: true, liveAuto: true, trades: true, tradePace: 'normal', tradeRange: 'normal', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
+    settings: { motion: !reduced, particles: 'mid', fireworks: true, liveAuto: true, trades: true, tradePace: 'normal', tradeRange: 'normal', auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
     classic: {
       gameId: 'erklaer', mode: 'single',
       players: D.classicPlayers.map((n, i) => ({ id: 'p' + i, name: n, tone: TONES[i % 6] })),
@@ -854,7 +854,7 @@
   function startLive(kind) {
     const stocks = S.market.stocks, now = Date.now();
     if (S.market.live || now >= marketEnd() || stocks.length < 2) return;
-    const live = E.startLive(kind, stocks, S.market.events, D.duels, now);
+    const live = E.startLive(kind, stocks, S.market.events, D.duels, now, Math.random, kind === 'auction' && S.settings.auctionMode === 'sealed');
     if (!live) return;
     S.market.live = live; S.market.liveCount = (S.market.liveCount || 0) + 1; S.market.nextLive = now + nextLiveIn();
     persist(); renderMarket();
@@ -865,6 +865,7 @@
       const gone = L.kind === 'duel' && !(stocks.some(s => s.id === L.a) && stocks.some(s => s.id === L.b));
       if (!open || gone) { S.market.live = null; persist(); }
       else if (L.kind === 'duel' && now >= L.end) { S.market.events.push(...E.duelTimeout(L, stocks, now)); S.market.live = null; persist(); if (current === 'boerse') flash('bad'); }
+      else if (L.kind === 'auction' && L.sealed && now >= L.end) revealAuction();
       else if (L.kind === 'auction' && now >= L.end + E.LIVE.auctionClaim) { S.market.live = null; persist(); toast('Auktion ohne Zuschlag beendet', 'clock'); }
       return;
     }
@@ -889,6 +890,24 @@
     }
     S.market.events.push(r.event); S.market.live = null; persist(); renderMarket(); flash(r.net < 0 ? 'bad' : 'ok');
   }
+  /* Verdeckte Auktion: Gebot geheim abgeben, am Ende wertet die App selbst aus. */
+  function sealedSubmit() {
+    const L = S.market.live; if (L?.kind !== 'auction' || !L.sealed) return;
+    const who = $('#sealedWho')?.value, field = $('#sealedBid'), bid = field?.value || '';
+    const r = E.sealedBid(L, who, bid, S.market.stocks, S.market.events, Date.now());
+    const name = S.market.stocks.find(s => s.id === who)?.name || '';
+    if (r.error) { toast(r.error === 'max' ? `${name} kann höchstens ${E.euro(r.max)} bieten` : r.error === 'bid' ? 'Bitte ein Gebot in Euro eintippen' : 'Bitte zuerst den Namen wählen', 'x'); field?.focus(); return; }
+    S.market.live = r.live; persist(); field.value = ''; toast(`Gebot von ${name} ist verdeckt abgegeben`, 'check'); PP_SOUND.play('pop');
+    const sel = $('#sealedWho'), next = [...sel.options].find(o => !r.live.bids[o.value]); if (next) sel.value = next.value;
+    renderMarket();
+  }
+  function revealAuction() {
+    const L = S.market.live; if (L?.kind !== 'auction' || !L.sealed) return;
+    const r = E.sealedResult(L, S.market.stocks, S.market.events, Date.now());
+    S.market.live = null;
+    if (!r) { persist(); renderMarket(); toast('Auktion ohne Gebote beendet', 'clock'); return; }
+    S.market.events.push(r.event); persist(); renderMarket(); flash(r.net < 0 ? 'bad' : 'ok');
+  }
   let arenaKey = null;
   function renderArena(now, open) {
     const L = S.market.live, box = $('#marketArena'), stocks = S.market.stocks;
@@ -899,6 +918,13 @@
     if (arenaKey !== L.id) {
       arenaKey = L.id; box.hidden = false; box.className = 'market-arena ' + L.kind;
       const body = (game, note) => `<div class="arena-body"><p class="arena-game">${game}</p><div class="arena-meter"><div class="arena-bar"><i></i></div><span class="arena-time"></span></div><p class="arena-note">${note}</p></div>`;
+      if (L.kind === 'auction' && L.sealed) {
+        box.innerHTML = `<div class="arena-head"><span class="arena-badge">${icon('envelope')}Verdeckte Auktion</span><div class="arena-vs"><b>Geheimer Umschlag</b></div></div>
+          ${body('Kommt nacheinander an den Laptop: Namen wählen, Gebot geheim eintippen. Am Ende gewinnt das höchste Gebot und bekommt es ×0, ×1, ×2 oder ×3 zurück.', `Höchstens ${E.euro(E.LIVE.maxBid)}, nie mehr als der eigene Kurs. Nur der Gewinner zahlt. Neu abgeben überschreibt das alte Gebot.`)}
+          <div class="arena-bids" id="arenaBids"></div>
+          <div class="arena-controls"><select class="input" id="sealedWho" aria-label="Wer bietet?">${stocks.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><input class="input" id="sealedBid" type="password" inputmode="decimal" autocomplete="off" placeholder="Gebot in € (geheim)" aria-label="Gebot in Euro, verdeckt"><button class="btn btn-ice" data-action="sealed-bid">Verdeckt abgeben</button><button class="btn btn-gold" data-action="sealed-reveal">Aufdecken</button><button class="link-btn" data-action="live-cancel">Abbrechen</button></div>`;
+        fillIcons(box);
+      } else
       box.innerHTML = L.kind === 'duel'
         ? `<div class="arena-head"><span class="arena-badge">${icon('users')}Blitz-Duell</span><div class="arena-vs"><b>${name(L.a)}</b><span>gegen</span><b>${name(L.b)}</b></div></div>
           ${body(esc(L.game), `Sieger bekommt ${E.euro(E.LIVE.duelStake)} vom Verlierer. Wird nicht gespielt, verlieren beide ${E.euro(E.LIVE.duelPenalty)}.`)}
@@ -908,10 +934,14 @@
           <div class="arena-controls"><select class="input" id="auctionWho" aria-label="Wer hat am meisten geboten?">${stocks.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><input class="input" id="auctionBid" inputmode="decimal" autocomplete="off" placeholder="Gebot in €" aria-label="Gebot in Euro"><button class="btn btn-gold" data-action="auction-win">Zuschlag</button><button class="link-btn" data-action="live-cancel">Keiner hat geboten</button></div>`;
       fillIcons(box);
     }
-    const total = L.end - L.start, left = L.end - now, bidding = L.kind === 'auction' && left <= 0;
+    if (L.sealed) {
+      const done = L.bids || {}, html = stocks.map(s => `<span class="${done[s.id] ? 'done' : ''}">${done[s.id] ? '✓' : '…'} ${esc(s.name)}</span>`).join('');
+      const bidBox = $('#arenaBids'); if (bidBox && bidBox.dataset.k !== html) { bidBox.innerHTML = html; bidBox.dataset.k = html; }
+    }
+    const total = L.end - L.start, left = L.end - now, bidding = L.kind === 'auction' && !L.sealed && left <= 0;
     box.classList.toggle('closing', bidding);
     box.querySelector('.arena-bar i').style.width = (Math.max(0, Math.min(1, left / total)) * 100).toFixed(1) + '%';
-    box.querySelector('.arena-time').textContent = L.kind === 'duel' ? `Noch ${waitText(Math.max(0, left))}` : left > 0 ? `Bietet jetzt! Noch ${waitText(left)}` : 'Zuschlag: Wer hat am meisten geboten?';
+    box.querySelector('.arena-time').textContent = L.kind === 'duel' ? `Noch ${waitText(Math.max(0, left))}` : L.sealed ? `Gebote abgeben! Noch ${waitText(Math.max(0, left))} · ${Object.keys(L.bids || {}).length} von ${stocks.length} haben geboten` : left > 0 ? `Bietet jetzt! Noch ${waitText(left)}` : 'Zuschlag: Wer hat am meisten geboten?';
   }
   function renderMarket() {
     const stocks = S.market.stocks, vag = S.vag.missions?.length > 0, now = Math.min(Date.now(), marketEnd()), open = Date.now() < marketEnd(), events = S.market.events;
@@ -1383,6 +1413,7 @@
     $$('#volumeSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.volume));
     $$('#paceSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.tradePace));
     $$('#rangeSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.tradeRange));
+    $$('#auctionSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.auctionMode));
     $('#tradeTuning').classList.toggle('is-off', !st.trades);
     E.NOISE.on = !!st.trades;
     $('#volumeSeg').classList.toggle('is-off', !st.sound);
@@ -1495,6 +1526,9 @@
     'live-auction': () => startLive('auction'),
     'duel-win': el => finishDuel(el.dataset.id),
     'auction-win': finishAuction,
+    'sealed-bid': sealedSubmit,
+    'sealed-reveal': () => { const n = Object.keys(S.market.live?.bids || {}).length; if (!n) { toast('Noch hat niemand geboten', 'x'); return; } if (confirm(`Jetzt aufdecken? ${n} von ${S.market.stocks.length} haben geboten.`)) revealAuction(); },
+    auctionMode: el => { S.settings.auctionMode = el.dataset.v; applySettings(); },
     'live-cancel': () => { if (!S.market.live) return; if (!confirm(S.market.live.kind === 'duel' ? 'Duell abbrechen? Niemand gewinnt oder verliert.' : 'Auktion ohne Zuschlag beenden?')) return; S.market.live = null; persist(); renderMarket(); },
     'oracle-open': () => { if (!oracleOpen()) { toast(`Das Neujahrsorakel öffnet am ${oracleWhen()}. Noch ${oracleWait()}.`, 'lock'); return; } const box = $('#oraclePick'); if (!box.hidden) { box.hidden = true; return; } box.innerHTML = `<span>Neujahrsorakel drucken für:</span>${S.market.stocks.map(s => `<button class="chip" data-action="oracle-print" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}<button class="link-btn" data-action="oracle-open">Schließen</button>`; box.hidden = false; },
     'oracle-print': el => { if (!oracleOpen()) { toast(`Das Neujahrsorakel öffnet am ${oracleWhen()}.`, 'lock'); return; } const s = S.market.stocks.find(x => x.id === el.dataset.id); if (s) secretPrint(PRINT.oracle(s), 'Neujahrsorakel · ' + s.name); },
@@ -1575,6 +1609,7 @@
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.id === 'bingoName') { addBingo(); persist(); }
     if (e.key === 'Enter' && e.target.id === 'marketCode') redeemMarket();
+    if (e.key === 'Enter' && e.target.id === 'sealedBid') { e.preventDefault(); sealedSubmit(); return; }
     if (e.key === 'Escape') { closePrint(); closeBriefing(); closeGuide(); openDrawer(false); openQueue(false); }
     if (current === 'classic-play' && !$('#printModal').classList.contains('open') && !['INPUT','BUTTON','TEXTAREA'].includes(e.target.tagName)) {
       if (e.key === ' ') { e.preventDefault(); toggleTimer(); }

@@ -979,3 +979,8 @@ button.chip-printer:hover { border-color: var(--gold); }
 .market-rules th { font-weight: 500; color: var(--text-2); padding-right: 12px; width: 48%; }
 .market-rules td { font-family: var(--font-mono); font-size: 12.5px; }
 .trade-tuning.is-off { opacity: .45; pointer-events: none; }
+
+/* Verdeckte Auktion: wer schon geboten hat */
+.arena-bids { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
+.arena-bids span { padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, .25); border: 1px solid rgba(255, 255, 255, .08); color: var(--text-3); font-weight: 600; }
+.arena-bids span.done { color: var(--ok); border-color: rgba(53, 229, 154, .45); }

@@ -156,7 +156,7 @@ function redeemCode(packs,events,input,now,rng=Math.random){
 }
 function nextRedeem(id,events){return Math.max(0,...events.filter(e=>e.code&&e.agent===id).map(e=>e.at+MARKET.cooldown));}
 /* Live-Aktionen auf dem Fernseher: Blitz-Duell und Auktion, alles in festen Euro-Beträgen. */
-const LIVE={duelMs:3*60000,duelStake:3,duelPenalty:1,auctionMs:90000,auctionClaim:5*60000,maxBid:20,every:[20*60000,35*60000],
+const LIVE={duelMs:3*60000,duelStake:3,duelPenalty:1,auctionMs:90000,sealedMs:3*60000,auctionClaim:5*60000,maxBid:20,every:[20*60000,35*60000],
  factors:[[0,.2],[1,.3],[2,.3],[3,.2]]};
 const euro=v=>(v<0?'−':'')+Math.abs(v).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 const round2=v=>Math.round(v*100)/100;
@@ -170,10 +170,11 @@ function pickDuel(stocks,events,rng=Math.random){
  return [a.id,b.id];
 }
 function auctionFactor(rng=Math.random){let r=rng();for(const [f,p] of LIVE.factors){if(r<p)return f;r-=p;}return 1;}
-function startLive(kind,stocks,events,games,now,rng=Math.random){
+function startLive(kind,stocks,events,games,now,rng=Math.random,sealed=false){
  const id=kind+'-'+now;
  if(kind==='duel'){const pair=pickDuel(stocks,events,rng);if(!pair)return null;
   return {id,kind,start:now,end:now+LIVE.duelMs,a:pair[0],b:pair[1],game:games[Math.floor(rng()*games.length)]};}
+ if(sealed)return {id,kind,sealed:true,bids:{},start:now,end:now+LIVE.sealedMs,factor:auctionFactor(rng)};
  return {id,kind,start:now,end:now+LIVE.auctionMs,factor:auctionFactor(rng)};
 }
 /* Duell: Der Gewinner bekommt feste 3 € vom Verlierer (höchstens, was der Verlierer hat). */
@@ -200,6 +201,27 @@ function auctionResult(live,winner,bid,stocks,events,now){
  const net=round2(bid*(live.factor-1));
  const text=`${s.name} ersteigert den Umschlag für ${euro(bid)}. Drin: ×${live.factor}, also ${net>0?'+':''}${euro(net)}.`;
  return {net,event:{at:now,type:'auction',outcome:'x'+live.factor,lead:true,grp:live.id,agent:winner,pct:net,euro:net,bid,factor:live.factor,text}};
+}
+/* Verdeckte Auktion: Jede Person gibt am Laptop geheim ein Gebot ab (neu abgeben überschreibt).
+   Am Ende gewinnt das höchste Gebot, bei Gleichstand das frühere. Gebote über dem, was jemand inzwischen hat,
+   werden auf das Mögliche gekürzt. Alle Gebote werden in der Meldung aufgedeckt. */
+const bidMax=(stocks,events,id,now)=>Math.max(0,Math.min(LIVE.maxBid,Math.floor(stockPrice(stocks,events,id,now)-MARKET.floor)));
+function sealedBid(live,id,bid,stocks,events,now){
+ if(!stocks.some(s=>s.id===id))return {error:'player'};
+ bid=round2(Number(String(bid).replace(',','.')));
+ if(!(bid>0))return {error:'bid'};
+ const max=bidMax(stocks,events,id,now);if(bid>max)return {error:'max',max};
+ return {live:{...live,bids:{...live.bids,[id]:{v:bid,at:now}}}};
+}
+function sealedResult(live,stocks,events,now){
+ const name=id=>stocks.find(s=>s.id===id)?.name||id;
+ const bids=Object.entries(live.bids||{}).filter(([id])=>stocks.some(s=>s.id===id))
+  .map(([id,b])=>({id,v:Math.min(b.v,bidMax(stocks,events,id,now)),at:b.at})).filter(b=>b.v>0)
+  .sort((x,y)=>y.v-x.v||x.at-y.at);
+ if(!bids.length)return null;
+ const w=bids[0],r=auctionResult(live,w.id,w.v,stocks,events,now);if(r.error)return null;
+ r.event.text+=' Gebote: '+bids.map(b=>`${name(b.id)} ${euro(b.v)}`).join(', ')+'.';
+ r.event.bids=bids.length;return r;
 }
 /* Händler: Unbekannte kaufen und verkaufen kleine Anteile, damit immer Bewegung ist.
    Regeln, damit es fair bleibt:
@@ -270,5 +292,5 @@ function marketNews(packs,events,news,now,rng=Math.random){
  const size=open?Math.abs(open.pct):pick([2,3,5]);
  return {at:now,type:'news',agent:pack.id,key,text:key.replace('{n}',pack.name),pct:up?size:-size};
 }
-return {NOISE,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,auctionResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
+return {NOISE,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,auctionResult,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
 });
