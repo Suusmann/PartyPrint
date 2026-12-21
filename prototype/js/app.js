@@ -640,7 +640,10 @@
       const state = {pending:'Druck angefordert',submitted:'An Windows übergeben',failed:'Druck nicht gestartet',unknown:'Druckausgang prüfen',preview:'Vorschau geöffnet',browser:'Druckdialog angefordert'}[pk.printState] || 'versiegelt';
       const preview = `<button class="btn btn-ghost btn-sm" data-action="preview-pack" data-i="${i}">${icon('eye')}Vorschau</button>`;
       const print = !S.settings.previewOnly && (!pk.printState || ['failed', 'preview'].includes(pk.printState)) ? `<button class="btn btn-ghost btn-sm" data-action="retry-pack" data-i="${i}">${icon('printer')}Drucken</button>` : '';
-      return `<div class="envelope" style="--i:${i}"><span class="seal">${icon('lock')}</span><b>${esc(pk.name)}</b><small>${pk.items.length} ${pk.items.length === 1 ? 'Mission' : 'Missionen'} · ${state}</small><div class="bingo-actions">${preview}${print}</div></div>`;
+      const fresh = pk.items.length - (pk.printFrom || 0), done = packDone(pk), open = Date.now() < new Date(S.vag.end).getTime();
+      const refill = done && open ? `<button class="btn btn-gold btn-sm" data-action="refill-pack" data-i="${i}">${icon('plus')}Neue Missionen</button>` : '';
+      const info = (pk.round > 1 ? `Runde ${pk.round} · ${fresh} neue` : `${fresh} ${fresh === 1 ? 'Mission' : 'Missionen'}`) + ' · ' + (done ? 'alle erledigt' : state);
+      return `<div class="envelope${done ? ' is-done' : ''}" style="--i:${i}"><span class="seal">${icon(done ? 'check' : 'lock')}</span><b>${esc(pk.name)}</b><small>${info}</small><div class="bingo-actions">${preview}${print}${refill}</div></div>`;
     }).join('');
     $('#packCount').textContent=(m.length+S.vag.roster.length)+'/'+S.vag.targetCount+' Agenten';
     $('#btnDash').disabled=m.length<2;
@@ -653,7 +656,7 @@
       <li><b>Geheim halten.</b> Du bekommst deine Agentenkarte und deine Missionskarten. Jede Mission ist ein geheimer Auftrag. Zeig sie niemandem.</li>
       <li><b>Unauffällig erfüllen.</b> Geschafft? Deck die Karte sofort auf, zeig sie den anderen und kreuz sie an. Erst dann zählt sie.</li>
       ${expose ? `<li><b>Andere enttarnen.</b> Verhält sich jemand verdächtig? Ruf „Enttarnt!“ und sag, was die Person gerade erreichen will.
-        <ul><li><b class="ok">Stimmt es,</b> muss sie die Karte zeigen. Ihre Mission ist verloren und du bekommst die Punkte.</li>
+        <ul><li><b class="ok">Stimmt es,</b> muss sie dir die Karte geben. Ihre Mission ist verloren, du bekommst die Punkte. An der Börse tippst du ihren Code ein und drückst „Enttarnt“: Das Geld der Mission geht an dich.</li>
         <li><b class="bad">Stimmt es nicht,</b> verlierst du 1 Punkt. Mach einen Strich auf deiner Agentenkarte.</li></ul></li>
       <li><b>Ehrlich bleiben.</b> Der genaue Wortlaut ist egal. Trifft jemand den Kern deiner Mission, musst du es zugeben.</li>` : ''}
       ${risk ? `<li><b>Risiko oder nicht?</b> Zwei deiner Karten tragen den Stempel „Risiko“. Ihr Börsencode ist eine Wette: Dein Kurs kann doppelt steigen, aber auch abstürzen oder die ganze Börse crashen. Du entscheidest, ob du ihn einlöst.</li>` : ''}
@@ -751,6 +754,24 @@
       persist();
       renderEnvelopes();
     });
+  }
+  /* Alle Codes einer Akte sind gebucht (eingelöst oder enttarnt): Dann gibt es Nachschub. */
+  const packDone = pk => pk.items.length > 0 && pk.items.every(m => m.code && S.market.events.some(e => e.code === m.code));
+  function refillPack(i) {
+    if (printRequest) { toast('Bitte warte auf den aktuellen Druckauftrag.', 'printer'); return; }
+    const pk = S.vag.missions?.[i];
+    if (!pk || !packDone(pk)) return;
+    if (Date.now() >= new Date(S.vag.end).getTime()) { toast('Das Missionsende ist schon vorbei.', 'clock'); return; }
+    if (!confirm(`${pk.name} hat alle Missionen erledigt. Neue Missionen zuteilen?\nGedruckt werden nur die neuen Missionskarten, keine neue Agentenkarte.`)) return;
+    try {
+      const pool = D.missions.filter(m => E.missionFits(m, S.vag.missions.length));
+      let items = E.refillItems(S.vag.missions, pool, Math.random, { count: S.vag.perPlayer, levels: S.vag.levels });
+      if (S.vag.risk) items = E.markRisk(items);
+      items = E.missionCodes(items, codePacks());
+      pk.printFrom = pk.items.length; pk.round = (pk.round || 1) + 1; pk.items.push(...items); pk.printState = null;
+      persist(); renderEnvelopes();
+      toast(`${pk.name}: ${items.length} neue Missionen bereit. Jetzt drucken.`, 'printer');
+    } catch (error) { toast(error.message, 'x'); }
   }
   function resetVag(){if(printRequest){toast('Bitte warte auf den aktuellen Druckauftrag.','printer');return;}if(!S.vag.missions)return;if(!confirm('Alle bisherigen Zuteilungen und Ergebnisse endgültig verwerfen?'))return;S.vag.missions=null;S.vag.count=0;S.vag.names=[];S.vag.roster=[];S.vag.results={};S.vag.caught={};S.vag.wrong={};S.vag.demoEnded=false;S.market=E.leaveMarket(S.market,'vag');if(S.ceremony.source==='vag')S.ceremony.ranking=null;persist();renderVagSetup();}
   /* Öffentliches Dashboard: liest NUR Namen + Anzahl, niemals Missionstexte. */
@@ -1133,6 +1154,9 @@
     renderOracleLock();
     renderArena(now, open);
     renderPortfolios(stocks, events, now);
+    renderHistory(stocks, events);
+    $('#caughtBtn').hidden = TV || !(S.vag.missions?.length && S.vag.expose);
+    $('#caughtBtn').disabled = !open;
     if (!stocks.length) { $('#marketClock').textContent = 'PartyPrint Börse'; $('#marketGrid').replaceChildren(); renderTicker([]); return; }
     const left = !vag ? 0 : Math.max(0, Math.floor((marketEnd() - Date.now()) / 1000));
     $('#marketClock').textContent = !vag ? 'Börse geöffnet' : open ? `Börsenschluss in ${Math.floor(left / 3600)}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}` : 'Börse geschlossen';
@@ -1144,7 +1168,7 @@
     const line = last ? `${clock(last.at)} Uhr · ${own ? last.text : `${last.type === 'code' ? (lastStock?.name || 'Jemand') + ' hat eine Mission geschafft.' : last.text} ${signed(last.pct)}`}` : 'Die Börse ist eröffnet.';
     if ($('#marketNews').textContent !== line) $('#marketNews').textContent = line;
     marketAlert(events);
-    $('#marketKind').textContent = !last ? 'Börse' : { code: 'Mission', classic: 'Classic', bingo: 'Bingo', risk: 'Risiko', duel: 'Duell', auction: 'Auktion', balance: 'Aufholbonus', custom: 'Eigenes Spiel' }[last.type] || 'Eilmeldung';
+    $('#marketKind').textContent = !last ? 'Börse' : { code: 'Mission', classic: 'Classic', bingo: 'Bingo', risk: 'Risiko', duel: 'Duell', auction: 'Auktion', balance: 'Aufholbonus', custom: 'Eigenes Spiel', caught: 'Enttarnt' }[last.type] || 'Eilmeldung';
     $('#marketNews').parentElement.dataset.dir = !last ? '' : last.type === 'risk' ? (riskDown ? 'down' : 'up') : last.type === 'duel' ? (last.outcome === 'win' ? 'up' : 'down') : last.pct > 0 ? 'up' : last.pct < 0 ? 'down' : '';
     /* Gemeinsame Zeit- und Kursachse, damit man die Aktien vergleichen kann. */
     const t0 = Math.min(now - 60000, ...stocks.map(p => p.joined)), W = 300, H = 100;
@@ -1318,14 +1342,65 @@
       if (e.type === 'custom' && S.customGame?.id === e.grp) S.customGame.winner = null;
       persist(); renderMarket(); toast(`${label} zurückgenommen`, 'check'); return;
     }
-    if (!confirm(`Code ${e.code} von ${stock?.name || 'Unbekannt'} (${e.type === 'risk' ? 'Risiko' : signed(e.pct)}, ${clock(e.at)} Uhr) zurücknehmen? Danach ist der Code wieder frei.`)) return;
+    if (!confirm(`Code ${e.code} von ${stock?.name || 'Unbekannt'} (${e.type === 'risk' ? 'Risiko' : e.type === 'caught' ? 'Enttarnt ' + signed(e.pct) : signed(e.pct)}, ${clock(e.at)} Uhr) zurücknehmen? Danach ist der Code wieder frei.`)) return;
     S.market.events = events.filter(x => x !== e && x.risk !== e.code && x.balanceCode !== e.code);
+    if (e.type === 'caught') { const pk = (S.vag.missions || []).find(p => p.items.some(m => m.code === e.code)); if (pk) setCaught(pk.id, pk.items.findIndex(m => m.code === e.code), ''); }
     const player = e.type === 'bingo' && S.bingo.players.find(p => p.code === e.code);
     if (player) {
       player.place = 0; player.time = '';
       // Rückgängig entfernt die letzte Buchung. Frühere Plätze derselben Runde behalten ihren Rang.
     }
     persist(); renderMarket(); toast(`Code ${e.code} zurückgenommen`, 'check');
+  }
+  /* Enttarnt: Der Code der enttarnten Mission wird für die Person gebucht, die richtig geraten hat. */
+  function caughtStart() {
+    const input = $('#marketCode'), code = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!code) { input.focus(); toast('Erst den Code der enttarnten Karte eintippen', 'x'); return; }
+    if (Date.now() >= marketEnd()) { toast('Die Börse ist geschlossen', 'clock'); return; }
+    const pack = (S.vag.missions || []).find(p => p.items.some(m => m.code === code));
+    if (!pack) { toast('Das ist kein Missionscode', 'x'); input.select(); return; }
+    if (S.market.events.some(e => e.code === code)) { toast('Dieser Code ist schon eingelöst', 'x'); input.select(); return; }
+    const box = $('#caughtPick'), value = E.missionPct(pack.items.find(m => m.code === code));
+    box.innerHTML = `<span>Wer hat <b>${esc(pack.name)}</b> enttarnt? Die Mission bringt ${money(value)}.</span>` + S.vag.missions.filter(p => p.id !== pack.id).map(p => `<button class="btn btn-ghost btn-sm" data-action="caught-by" data-code="${code}" data-by="${esc(p.id)}">${esc(p.name)}</button>`).join('') + '<button class="link-btn" data-action="caught-cancel">Abbrechen</button>';
+    box.hidden = false;
+  }
+  function caughtBook(el) {
+    const by = (S.vag.missions || []).find(p => p.id === el.dataset.by);
+    $('#caughtPick').hidden = true;
+    if (!by) return;
+    const r = E.redeemCode(codePacks(), S.market.events, el.dataset.code, Date.now(), Math.random, by.name);
+    if (r.error) { toast(r.error === 'used' ? 'Dieser Code ist schon eingelöst' : r.error === 'self' ? 'Man kann sich nicht selbst enttarnen' : 'Das ist kein Missionscode', 'x'); return; }
+    S.market.events.push(r.event);
+    setCaught(r.pack.id, r.pack.items.findIndex(m => m.code === r.event.code), by.id);
+    $('#marketCode').value = '';
+    PP_SOUND.play('cash');
+    toast(`${r.event.text} ${signed(r.event.pct)}`, 'check');
+    persist(); renderMarket(); flash('ok');
+  }
+  /* Verlauf: welche Codes wer wann eingelöst hat. Nur am Laptop, nicht auf dem Fernseher. */
+  const RISK_NAMES = { win: 'Volltreffer', rally: 'Rallye', crash: 'Börsencrash', fall: 'Absturz' };
+  function renderHistory(stocks, events) {
+    const box = $('#marketHistory'), list = events.filter(e => e.code);
+    box.hidden = TV || !list.length;
+    if (box.hidden) return;
+    const sel = $('#historyWho'), opts = '<option value="">Alle Spieler</option>' + stocks.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+    if (sel.dataset.k !== opts) { const v = sel.value; sel.innerHTML = opts; sel.dataset.k = opts; sel.value = stocks.some(s => s.id === v) ? v : ''; }
+    const who = sel.value, nameOf = id => stocks.find(s => s.id === id)?.name || 'Unbekannt';
+    const items = new Map(codePacks().flatMap(p => p.items.map(m => [m.code, m])));
+    const shown = list.filter(e => !who || e.agent === who || e.from === who);
+    const rows = shown.slice().reverse().map(e => {
+      const m = items.get(e.code), level = !m || m.type === 'bingo' ? '' : m.d === 6 ? 'Hardcore' : 'Stufe ' + m.d;
+      const all = events.find(x => x.risk === e.code), bonus = events.find(x => x.balanceCode === e.code);
+      const what = e.type === 'caught' ? `hat ${esc(nameOf(e.from))} enttarnt` : e.type === 'bingo' ? 'Bingo' : e.type === 'risk' ? 'Risiko: ' + (RISK_NAMES[e.outcome] || 'Wette') : 'Mission geschafft';
+      const extra = [level, all ? 'alle ' + signed(all.pct) : '', bonus ? `Aufholbonus für ${esc(nameOf(bonus.agent))}` : ''].filter(Boolean).join(' · ');
+      const dir = e.pct > 0 ? 'up' : e.pct < 0 ? 'down' : '';
+      return `<li class="${e.type} ${dir}"><time>${clock(e.at)}</time><b>${esc(nameOf(e.agent))}</b><span>${what}${extra ? `<small>${extra}</small>` : ''}</span><code>${esc(e.code)}</code><em>${signed(e.pct)}</em></li>`;
+    }).join('') || '<li class="empty">Noch keine Codes für diese Person.</li>';
+    const sum = shown.filter(e => !who || e.agent === who).reduce((v, e) => v + e.pct, 0);
+    const head = `${shown.length} ${shown.length === 1 ? 'Code' : 'Codes'} · ${signed(Math.round(sum * 100) / 100)}`;
+    if ($('#historySum').textContent !== head) $('#historySum').textContent = head;
+    const target = $('#historyRows');
+    if (target.dataset.k !== rows) { target.innerHTML = rows; target.dataset.k = rows; }
   }
   function redeemMarket() {
     const input = $('#marketCode');
@@ -1392,7 +1467,7 @@
     },
     pack(i) {
       const p = S.vag.missions[i];
-      return '../print/mission-pack.html?' + new URLSearchParams({ embed: 1, name: p.name, code: p.codename, end: S.vag.end, expose: S.vag.expose ? 1 : 0, m: JSON.stringify(p.items) });
+      return '../print/mission-pack.html?' + new URLSearchParams({ embed: 1, name: p.name, code: p.codename, end: S.vag.end, expose: S.vag.expose ? 1 : 0, m: JSON.stringify(p.items.slice(p.printFrom || 0)), ...(p.printFrom && { nocover: 1 }) });
     },
     oracle: s => '../print/orakel.html?' + new URLSearchParams({ embed: 1, name: s.name, year: new Date(oracleFrom()).getFullYear(), stats: JSON.stringify(E.eveningStats(S.market.stocks, S.market.events, s.id, Math.min(Date.now(), marketEnd()))) }),
     bingo: p => '../print/bingo.html?' + new URLSearchParams({ embed: 1, name: p.name, event: S.settings.eventTitle, cells: JSON.stringify(p.cells), ...(p.code && { code: p.code }) }),
@@ -1760,6 +1835,10 @@
     evaluate,
     'market-code': redeemMarket,
     'market-undo': undoCode,
+    'market-caught': caughtStart,
+    'caught-by': caughtBook,
+    'caught-cancel': () => { $('#caughtPick').hidden = true; },
+    'refill-pack': el => refillPack(+el.dataset.i),
     'live-duel': () => startLive('duel'),
     'live-auction': () => startLive('auction'),
     'live-shares': () => startLive('auction', 'shares'),
@@ -1861,6 +1940,7 @@
   });
   document.addEventListener('change', e => {
     const el = e.target;
+    if (el.id === 'historyWho') { renderMarket(); return; }
     if (!el.dataset.caught || Date.now() < new Date(S.vag.end).getTime()) return;
     setCaught(el.dataset.caught, Number(el.dataset.j), el.value); persist(); renderEval();
   });

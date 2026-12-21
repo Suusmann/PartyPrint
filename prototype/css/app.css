@@ -999,3 +999,27 @@ button.chip-printer:hover { border-color: var(--gold); }
 .arena-bids { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 10px; }
 .arena-bids span { padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, .25); border: 1px solid rgba(255, 255, 255, .08); color: var(--text-3); font-weight: 600; }
 .arena-bids span.done { color: var(--ok); border-color: rgba(53, 229, 154, .45); }
+
+/* 2.9: Enttarnt an der Börse, Code-Verlauf, Nachschub für Agenten */
+.envelope.is-done { border-color: rgba(54, 211, 153, .45); background: linear-gradient(160deg, rgba(54, 211, 153, .14), rgba(10, 6, 20, .5)); }
+.envelope.is-done .seal { color: var(--ok); border-color: rgba(54, 211, 153, .5); }
+.caught-pick > span b { color: var(--text-1); }
+.market-history { padding: 10px 16px; }
+.market-history summary { cursor: pointer; font-weight: 600; display: flex; gap: 10px; align-items: baseline; }
+.market-history summary small { color: var(--text-3); font: 500 12px/1 var(--font-mono); letter-spacing: .04em; }
+.history-filter { display: flex; align-items: center; gap: 10px; margin: 10px 0 8px; color: var(--text-2); }
+.history-filter .input { width: auto; min-width: 180px; padding: 6px 10px; }
+.history-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; display: grid; }
+.history-list li { display: grid; grid-template-columns: 52px minmax(90px, 160px) 1fr auto 78px; gap: 12px; align-items: center; padding: 7px 4px; border-top: 1px solid var(--line); font-size: 14px; }
+.history-list li:first-child { border-top: 0; }
+.history-list time, .history-list code { font: 500 13px/1 var(--font-mono); color: var(--text-3); }
+.history-list code { letter-spacing: .12em; }
+.history-list span small { display: block; color: var(--text-3); font-size: 12px; margin-top: 2px; }
+.history-list em { font-style: normal; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.history-list li.up em { color: var(--ok); } .history-list li.down em { color: var(--bad); }
+.history-list li.caught span { color: var(--gold, #f5c451); }
+.history-list li.empty { display: block; color: var(--text-3); }
+body.tv .market-history, body.tv #caughtBtn { display: none !important; }
+.stock .chart i.caught { background: var(--violet-hi); }
+.view-boerse .market-grid { min-height: min-content; }
+.view-boerse .market-form { max-width: 640px; }

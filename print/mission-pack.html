@@ -129,7 +129,7 @@
       <li><b>1</b><span>Jede Karte ist ein geheimer Auftrag. Zeig sie niemandem.</span></li>
       <li><b>2</b><span>Auftrag geschafft? Sofort Karte aufdecken, Mitspielern zeigen und ankreuzen. Erst dann zählt er.</span></li>
       <li><b>3</b><span><strong>Enttarnen:</strong> Verhält sich jemand verdächtig? Ruf „Enttarnt!“ und sag, was die Person gerade erreichen will.</span></li>
-      <li><b>4</b><span><strong>Stimmt es,</strong> muss sie die Karte zeigen. Ihr Auftrag ist verloren, die Punkte gehören dir. <strong>Stimmt es nicht,</strong> verlierst du 1 Punkt: Mach unten einen Strich.</span></li>
+      <li><b>4</b><span><strong>Stimmt es,</strong> gibt sie dir die Karte. Ihr Auftrag ist verloren, Punkte und Börsencode gehören dir. <strong>Stimmt es nicht,</strong> verlierst du 1 Punkt: Mach unten einen Strich.</span></li>
       <li><b>5</b><span>Nach Missionsende alle Karten der Spielleitung zeigen.</span></li>` : `
       <li><b>1</b><span>Jede Karte = eine geheime Mission. Bis zur Erfüllung geheim halten.</span></li>
       <li><b>2</b><span>Erfülle die Mission so, dass keiner etwas merkt.</span></li>
@@ -156,7 +156,7 @@
     </div>`;
   };
 
-  return only != null ? card(m[+only] || m[0], +only || 0) : cover + m.map(card).join('');
+  return only != null ? card(m[+only] || m[0], +only || 0) : (q.get('nocover') === '1' ? '' : cover) + m.map(card).join('');
   }
   let packs;try{packs=JSON.parse(q.get('packs'));}catch{}
   if(Array.isArray(packs)&&packs.length){

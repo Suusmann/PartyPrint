@@ -396,8 +396,8 @@
       </div>
       <div class="head-actions">
       <div class="market-form" id="marketForm">
-        <label for="marketCode">Mission geschafft oder Bingo? Code von der Karte eintippen.</label>
-        <div><input class="input input-mono" id="marketCode" maxlength="6" autocomplete="off" spellcheck="false" placeholder="CODE"><button class="btn btn-ice" data-action="market-code"><span data-icon="check"></span>Einlösen</button></div>
+        <label for="marketCode">Code von der Karte eintippen. Wer jemanden enttarnt hat: „Enttarnt“.</label>
+        <div><input class="input input-mono" id="marketCode" maxlength="6" autocomplete="off" spellcheck="false" placeholder="CODE"><button class="btn btn-ice" data-action="market-code"><span data-icon="check"></span>Einlösen</button><button class="btn btn-ghost" id="caughtBtn" data-action="market-caught" hidden><span data-icon="eye"></span>Enttarnt</button></div>
       </div>
       <div class="market-buttons"><button class="btn btn-ghost" data-action="go" data-to="custom-game">Eigenes Spiel</button><button class="btn btn-ghost" data-action="market-tv"><span data-icon="tv"></span>Fernseher-Fenster</button><button class="btn btn-ghost" data-action="oracle-open" hidden><span data-icon="sparkle"></span><span id="oracleLabel">Neujahrsorakel</span></button><button class="btn btn-gold" data-action="market-ceremony" hidden><span data-icon="trophy"></span>Siegerehrung</button></div>
       </div>
@@ -406,12 +406,18 @@
     <div class="market-ticker" id="marketTicker" hidden></div>
     <div class="market-live-start" id="liveStart"><span>Live-Aktion auf dem Fernseher:</span><button class="btn btn-ghost btn-sm" data-action="live-duel"><span data-icon="users"></span>Blitz-Duell starten</button><button class="btn btn-ghost btn-sm" data-action="live-auction"><span data-icon="envelope"></span>Auktion starten</button><button class="btn btn-ghost btn-sm" data-action="live-shares"><span data-icon="envelope"></span>Aktienpaket versteigern</button><small id="liveNext"></small></div>
     <div class="oracle-pick" id="oraclePick" hidden></div>
+    <div class="oracle-pick caught-pick" id="caughtPick" hidden></div>
     <section class="market-arena" id="marketArena" hidden aria-live="polite"></section>
     <p class="tv-hint" id="tvHint">Fenster auf den Fernseher ziehen, dann doppelklicken für Vollbild.</p>
     <details class="panel market-portfolios" id="marketPortfolios" hidden>
       <summary>Depots und aktueller Paketwert</summary><div id="marketLots"></div>
     </details>
     <div class="market-grid" id="marketGrid"></div>
+    <details class="panel market-history" id="marketHistory" hidden>
+      <summary>Verlauf: eingelöste Codes <small id="historySum"></small></summary>
+      <div class="history-filter"><label for="historyWho">Spieler</label><select class="input" id="historyWho"><option value="">Alle Spieler</option></select></div>
+      <ol class="history-list" id="historyRows"></ol>
+    </details>
     <div class="panel market-empty" id="marketEmpty">
       <h3 class="h3">Noch keine Aktien</h3>
       <p>Startet einfach ein Spiel. Wer mitspielt, bekommt hier automatisch eine Aktie, bei Classic, Vaganten, Bingo oder einem eigenen Spiel. Ein Modus reicht.</p>

@@ -260,3 +260,21 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
  }
  console.log(`PASS: Euro-Börse (Start 0 €, 1/2/3/5/8/12 € je Stufe, gleich viel für alle, nie unter 0 €, Zufall abschaltbar), Blitz-Duell, Auktion (×0–×3, Gebotsgrenze), ${trades.length} faire Händler-Käufe, Orakel-Zahlen.`);
 }
+{
+ // 2.9: Enttarnt bucht den Code der enttarnten Mission für die Person, die richtig geraten hat. Nachschub ohne doppelte Missionen.
+ const pool=D.missions.filter(m=>E.missionFits(m,3));
+ const packs=E.allocate([{id:'a0',name:'Niels'},{id:'a1',name:'Mara'},{id:'a2',name:'Jonas'}],10,pool,()=>.3,[1,2,3,4,5]).map((p,i,all)=>({...p,items:E.missionCodes(p.items,all.slice(0,i))}));
+ const m=packs[0].items.find(x=>x.d===5),events=[];
+ const r=E.redeemCode(packs,events,m.code,1000,Math.random,'Mara');
+ assert.deepEqual([r.event.type,r.event.agent,r.event.from,r.event.pct],['caught','mara','niels',8]);
+ assert.equal(E.redeemCode(packs,events,m.code,1000,Math.random,'Niels').error,'self');
+ events.push(r.event);
+ assert.equal(E.redeemCode(packs,events,m.code,2000).error,'used');
+ assert.equal(E.nextRedeem('mara',events),0);
+ const own=E.redeemCode(packs,events,packs[1].items[0].code,1500);assert.ok(own.event&&own.event.agent==='mara');
+ const more=E.refillItems(packs,pool,Math.random,{count:10,levels:[1,2,3,4,5]});
+ assert.deepEqual(more.map(x=>x.d).sort(),[1,1,2,2,3,3,4,4,5,5]);
+ const ids=[...packs.flatMap(p=>p.items.map(x=>x.id)),...more.map(x=>x.id)];assert.equal(new Set(ids).size,ids.length);
+ assert.throws(()=>E.refillItems(packs,pool.slice(0,40),Math.random,{count:10,levels:[1,2,3,4,5]}),/keine neuen Missionen/);
+ console.log('PASS: Enttarnt an der Börse (Code geht an den Enttarner, keine Sperre, nicht selbst), Nachschub ohne doppelte Missionen.');
+}

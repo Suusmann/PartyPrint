@@ -32,6 +32,16 @@ function allocateOne(player,pool,existing=[],rng=Math.random,{count=10,levels}={
  }).map(m=>({...m,points:missionPoints(m)}));
  return {...player,name,items:shuffled(items,rng)};
 }
+/* Nachschub: neue Missionen für eine Person, die alle ihre Missionen erledigt hat. Keine Mission doppelt am Abend. */
+function refillItems(packs,pool,rng=Math.random,{count=10,levels}={}){
+ const used=new Set(packs.flatMap(p=>p.items.map(m=>m.id)));
+ return shuffled(mix(count,levels).flatMap((needed,i)=>{
+  if(!needed)return [];
+  const unused=pool.filter(m=>m.d===i+1&&!used.has(m.id));
+  if(unused.length<needed)throw Error((i===5?'Hardcore':'Stufe '+(i+1))+' hat keine neuen Missionen mehr.');
+  return shuffled(unused,rng).slice(0,needed);
+ }).map(m=>({...m,points:missionPoints(m)})),rng);
+}
 function allocate(players,n,pool,rng=Math.random,levels){mix(n,levels);const out=[];for(const p of players)out.push(allocateOne(p,pool,out,rng,{count:n,levels}));return out;}
 /* Stufe 1–5 zählt so viele Punkte wie die Stufe, Hardcore (6) zählt 10. */
 function missionPoints(m){return m.d===6?10:m.d;}
@@ -139,13 +149,20 @@ function marketPrice(id,events,t,joined=0){
  return Math.max(MARKET.floor,base+marketNoise(id,t)*Math.min(1,Math.max(0,base-MARKET.floor)/5));
 }
 /* Prüft einen Missions- oder Bingocode. Ein Code gilt einmal, pro Person höchstens alle 5 Minuten. */
-function redeemCode(packs,events,input,now,rng=Math.random){
+/* by = Name der Person, die enttarnt hat: Der Code der enttarnten Mission wird dann für sie gebucht (fester Betrag, ohne Risiko, ohne Sperre). */
+function redeemCode(packs,events,input,now,rng=Math.random,by=null){
  const code=String(input||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  const pack=packs.find(p=>p.items.some(m=>m.code&&m.code===code));
  if(!pack)return {error:'unknown'};
  if(events.some(e=>e.code===code))return {error:'used',pack};
  const mission=pack.items.find(m=>m.code===code);
  if(mission.locked)return {error:'locked',pack};
+ if(by!=null){
+  if(mission.type==='bingo')return {error:'notMission',pack};
+  const who=String(by).trim();
+  if(!who||stockId(who)===stockId(pack.name))return {error:'self',pack};
+  return {pack,event:{at:now,type:'caught',agent:stockId(who),from:stockId(pack.name),code,pct:missionPct(mission),text:`${who} hat ${String(pack.name).trim()} enttarnt.`}};
+ }
  const next=nextRedeem(stockId(pack.name),events);
  if(now<next)return {error:'wait',pack,next};
  if(mission.risk){
@@ -178,7 +195,7 @@ function catchUpBonus(stocks,events,mission,rng=Math.random){
  return {at:mission.at,type:'balance',agent:target.id,pct:2,balanceCode:mission.code,balanceFrom:leader.id,
   text:`${target.name} bekommt einen Aufholbonus nach einer Mission von ${leader.name}.`};
 }
-function nextRedeem(id,events){return Math.max(0,...events.filter(e=>e.code&&e.agent===id).map(e=>e.at+MARKET.cooldown));}
+function nextRedeem(id,events){return Math.max(0,...events.filter(e=>e.code&&e.type!=='caught'&&e.agent===id).map(e=>e.at+MARKET.cooldown));}
 /* Live-Aktionen auf dem Fernseher: Blitz-Duell und Auktion, alles in festen Euro-Beträgen. */
 const LIVE={duelMs:3*60000,duelStake:3,duelPenalty:1,auctionMs:90000,sealedMs:3*60000,auctionClaim:5*60000,maxBid:20,every:[20*60000,35*60000],
  factors:[[0,.2],[1,.3],[2,.3],[3,.2]], cash:{min:2,max:14,maxBid:8}, shares:{min:20,max:70,minSupply:200,maxSupply:5000,lowCap:6,threshold:10,highCap:50}};
@@ -398,5 +415,5 @@ function marketNews(packs,events,news,now,rng=Math.random){
  const size=open?Math.abs(open.pct):pick([2,3,5]);
  return {at:now,type:'news',agent:pack.id,key,text:key.replace('{n}',pack.name),pct:up?size:-size};
 }
-return {NOISE,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,auctionLimit,auctionResult,shareValue,portfolio,portfolioTotal,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,catchUpBonus,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
+return {NOISE,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,auctionLimit,auctionResult,shareValue,portfolio,portfolioTotal,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,catchUpBonus,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,refillItems,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
 });
