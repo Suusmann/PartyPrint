@@ -953,7 +953,7 @@
     $('[data-action="oracle-open"]').hidden = TV || !stocks.length;
     renderOracleLock();
     renderArena(Math.min(Date.now(), marketEnd()), open);
-    if (!stocks.length) { $('#marketClock').textContent = 'PartyPrint Börse'; $('#marketGrid').replaceChildren(); return; }
+    if (!stocks.length) { $('#marketClock').textContent = 'PartyPrint Börse'; $('#marketGrid').replaceChildren(); renderTicker([]); return; }
     const left = !vag ? 0 : Math.max(0, Math.floor((marketEnd() - Date.now()) / 1000));
     $('#marketClock').textContent = !vag ? 'Börse geöffnet' : open ? `Börsenschluss in ${Math.floor(left / 3600)}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}` : 'Börse geschlossen';
     $('#marketCode').disabled = $('[data-action="market-code"]').disabled = !open;
@@ -1110,6 +1110,7 @@
   function renderTicker(trades) {
     const box = $('#marketTicker'), key = trades.map(t => t.trader).join();
     box.hidden = !trades.length;
+    if (!trades.length) { box.replaceChildren(); tickerKey = ''; return; }
     if (key === tickerKey) return;
     tickerKey = key;
     const items = trades.slice().reverse().map(t => `<span class="${t.pct > 0 ? 'up' : 'down'}"><i>${t.pct > 0 ? '▲' : '▼'}</i>${esc(t.text)} <b>${signed(t.pct)}</b></span>`).join('');
