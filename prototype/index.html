@@ -18,6 +18,7 @@
   <button class="brand-mini" data-action="home" aria-label="Zum Hauptmenü">PARTY<b>PRINT</b></button>
   <div class="crumb" id="crumb"></div>
   <div class="topbar-right">
+    <button class="btn btn-ghost btn-sm market-shortcut" id="marketShortcut" data-action="market-shortcut" hidden>Zur Börse</button>
     <span class="chip chip-ice" id="previewBadge" hidden>Nur-Vorschau aktiv</span>
     <button class="chip chip-printer" id="printerChip" data-action="open-queue" title="Druckaufträge anzeigen"><i class="dot"></i><span id="printerName">PR40_W</span> · <span id="printerStatus">Nicht geprüft</span><b class="queue-badge" id="queueBadge" hidden>0</b></button>
     <button class="icon-btn" id="btnMotion" data-action="toggle-motion" aria-pressed="true" title="Animationen an/aus"></button>
@@ -281,12 +282,13 @@
           <p id="vagMix" class="muted small" aria-live="polite"></p>
         </fieldset>
         <div class="field">
-          <label for="agentName">Dein Name</label>
+          <label for="agentName">Name für die Teilnehmerliste</label>
           <input class="input" id="agentName" maxlength="32" autocomplete="off" placeholder="Namen eingeben">
           <div class="name-picks" id="agentPicks" hidden></div>
-          <button class="btn btn-violet btn-lg btn-block" data-action="generate"><span data-icon="printer"></span><span data-preview-label="Agentenakte erstellen">Agentenakte drucken</span></button>
+          <button class="btn btn-ghost btn-block" data-action="add-vag-agent">Teilnehmer hinzufügen</button>
         </div>
         <div class="agent-list" id="agentList"></div>
+        <button class="btn btn-violet btn-lg btn-block" data-action="prepare-vag-start"><span data-icon="play"></span>Alle Agenten gemeinsam starten</button>
       </div>
       <aside class="panel vag-side">
         <div class="vag-side-head">
@@ -361,7 +363,7 @@
         <ol class="steps">
           <li><b>Beobachten.</b> Passiert etwas von deiner Karte, kreuzt du das Feld an. Ein Satz in „Anführungszeichen“ muss fallen, bei „Thema“ muss jemand darüber reden. Der Joker in der Mitte zählt sofort als Kreuz.</li>
           <li><b>Nur andere zählen.</b> Was du selbst tust oder sagst, gilt nicht. Du darfst aber unauffällig nachhelfen.</li>
-          <li><b>„Bingo!“ rufen.</b> Fünf Kreuze in einer Reihe: waagerecht, senkrecht oder schräg. Zeigt die Reihe der Spielleitung. Nach der Prüfung kannst du den Code in der Börse einlösen.</li>
+          <li><b>„Bingo!“ rufen.</b> Fünf Kreuze in einer Reihe: waagerecht, senkrecht oder schräg. <span id="bingoCodeRule">Löse den Code auf deiner Karte in der Börse ein.</span></li>
           <li><b>Kurs.</b> Das erste eingelöste Bingo bringt +4 € auf deine Aktie, das zweite +3 €, jedes weitere +2 €. Bingo ist Glück, Missionen bringen mehr.</li>
         </ol>
       </div>
@@ -402,10 +404,13 @@
     </header>
     <div class="market-news" id="marketLive"><b id="marketKind">Börse</b><span id="marketNews" aria-live="polite"></span><button class="link-btn market-undo" data-action="market-undo" hidden><span data-icon="reset"></span>Letzte Buchung zurücknehmen</button></div>
     <div class="market-ticker" id="marketTicker" hidden></div>
-    <div class="market-live-start" id="liveStart"><span>Live-Aktion auf dem Fernseher:</span><button class="btn btn-ghost btn-sm" data-action="live-duel"><span data-icon="users"></span>Blitz-Duell starten</button><button class="btn btn-ghost btn-sm" data-action="live-auction"><span data-icon="envelope"></span>Auktion starten</button><small id="liveNext"></small></div>
+    <div class="market-live-start" id="liveStart"><span>Live-Aktion auf dem Fernseher:</span><button class="btn btn-ghost btn-sm" data-action="live-duel"><span data-icon="users"></span>Blitz-Duell starten</button><button class="btn btn-ghost btn-sm" data-action="live-auction"><span data-icon="envelope"></span>Auktion starten</button><button class="btn btn-ghost btn-sm" data-action="live-shares"><span data-icon="envelope"></span>Aktienpaket versteigern</button><small id="liveNext"></small></div>
     <div class="oracle-pick" id="oraclePick" hidden></div>
     <section class="market-arena" id="marketArena" hidden aria-live="polite"></section>
     <p class="tv-hint" id="tvHint">Fenster auf den Fernseher ziehen, dann doppelklicken für Vollbild.</p>
+    <details class="panel market-portfolios" id="marketPortfolios" hidden>
+      <summary>Depots und aktueller Paketwert</summary><div id="marketLots"></div>
+    </details>
     <div class="market-grid" id="marketGrid"></div>
     <div class="panel market-empty" id="marketEmpty">
       <h3 class="h3">Noch keine Aktien</h3>
@@ -555,7 +560,7 @@
     <div class="modal-foot">
       <span class="muted small" id="briefingNote"></span>
       <button class="btn btn-ghost" data-action="close-briefing" id="briefingClose">Zurück</button>
-      <button class="btn btn-violet" data-action="confirm-agent" id="briefingConfirm"><span data-icon="printer"></span><span data-preview-label="Verstanden, Vorschau öffnen">Verstanden, drucken</span></button>
+      <button class="btn btn-violet" data-action="confirm-agent" id="briefingConfirm"><span data-icon="check"></span>Verstanden, alle starten</button>
     </div>
   </div>
 </div>
@@ -611,6 +616,10 @@
         <input class="input input-mono" type="datetime-local" data-set="oracleFrom" id="oracleFrom"></label>
     </div>
     <div class="set-group">
+      <span class="label-sm">Bingo</span>
+      <label class="switch-row"><span><b>Bingo-Reihe in der App prüfen</b><small>Aus gilt die Vertrauensregel. Ein gültiger Code zählt direkt. An bestätigt die Spielleitung zuerst eine vollständige Reihe im Bingo-Reiter.</small></span><input type="checkbox" class="switch" data-set="bingoVerify"></label>
+    </div>
+    <div class="set-group">
       <span class="label-sm">Börse</span>
       <details class="market-rules">
         <summary><span data-icon="info"></span>So rechnet die Börse</summary>
@@ -621,8 +630,10 @@
           <tr><th>Classic, pro Punkt</th><td>+1 €</td></tr>
           <tr><th>Bingo (1. / 2. / jedes weitere)</th><td>+4 / 3 / 2 €</td></tr>
           <tr><th>Risikokarte</th><td>doppelt, oder Crash für alle −2 bis −5 €, eigener Absturz −3 bis −6 €, Rallye +2 €</td></tr>
-          <tr><th>Blitz-Duell</th><td>Sieger bekommt bis zu 3 € vom Verlierer · nicht gespielt: beide bis zu −1 €</td></tr>
-          <tr><th>Auktion</th><td>Gebot bis 20 €, nur der Gewinner zahlt, zurück ×0, ×1, ×2 oder ×3</td></tr>
+          <tr><th>Blitz-Duell</th><td>3 Minuten zum Annehmen. Nach Annahme friert die Uhr ein. Sieger erhält bis zu 3 €. Bei Ablehnung oder Ablauf verlieren beide bis zu 1 €.</td></tr>
+          <tr><th>Multiplikator</th><td>Bis 20 €. Der Umschlag gibt das Gebot ×0 (20 %), ×1 (30 %), ×2 (30 %) oder ×3 (20 %) zurück.</td></tr>
+          <tr><th>Prämienumschlag</th><td>Bis 8 €. Der Umschlag enthält einen ausgelosten Betrag zwischen 2 und 14 €.</td></tr>
+          <tr><th>Aktienpaket</th><td>Der Gewinner erhält 20–70 Stück aus dem Börsendepot. Stückzahl ÷ Gesamtstückzahl ergibt seinen Prozentanteil. Das Gebot geht an den Aktieninhaber. Die Paketgrenze passt sich kleinen Kursen an, höchstens 6 €. Ab 10 € bei allen wächst die Grenze mit dem niedrigsten Kurs der Runde. Die Obergrenze von 50 € gilt erst ab 50 € bei allen.</td></tr>
           <tr><th>Eilmeldung für eine Person</th><td>±2, 3 oder 5 €, gleicht sich je Person wieder aus</td></tr>
           <tr><th>Eilmeldung für alle</th><td>zufällig, z. B. Crash −5 bis −15 €</td></tr>
         </table>
@@ -633,6 +644,11 @@
       <div class="switch-row"><span><b>Auktion</b><small>Laut: Alle rufen ihr Gebot, du tippst am Ende den Höchstbietenden und sein Gebot ein (90 Sek). Verdeckt: Jede Person tippt am Laptop geheim ihr Gebot ein, der Fernseher zeigt nur Häkchen; nach 3 Minuten oder mit „Aufdecken“ wertet die App selbst aus.</small></span>
         <div class="segmented segmented-sm" id="auctionSeg">
           <button data-action="auctionMode" data-v="loud">Laut</button><button data-action="auctionMode" data-v="sealed">Verdeckt</button>
+        </div>
+      </div>
+      <div class="switch-row"><span><b>Gewinnart der Auktion</b><small>Nur das Höchstgebot wird bezahlt. Es gilt das Limit der jeweiligen Auktion und höchstens der eigene Kurs.</small></span>
+        <div class="segmented segmented-sm" id="auctionPrizeSeg" aria-label="Gewinnart der Auktion">
+          <button data-action="auctionPrize" data-v="mixed">Gemischt</button><button data-action="auctionPrize" data-v="factor">Multiplikator</button><button data-action="auctionPrize" data-v="cash">Prämie</button><button data-action="auctionPrize" data-v="shares">Aktienpaket</button>
         </div>
       </div>
       <div class="trade-tuning" id="tradeTuning" hidden>

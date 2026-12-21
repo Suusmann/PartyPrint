@@ -81,33 +81,39 @@ async function checkNight(browser) {
   await route('vag-setup');
   assert.equal(await page.locator('#vagRisk').isChecked(), false);
   if (hard) {
-    // Vorrat künstlich verkleinern: Die echten 200 je Stufe reichen auch für 5 × 25.
     await page.evaluate(() => { const D = window.PP_DATA; D.allMissions = D.missions; D.missions = D.missions.filter(m => m.d !== 5 || m.id < 'V5-101'); });
     await page.locator('#vagMissionCount').fill('25');
-    for (const level of [1,2,3,4]) await page.locator(`[name=vagLevel][value="${level}"]`).uncheck();
+    for (const level of [1,2,3,4]) await page.locator('[name=vagLevel][value="' + level + '"]').uncheck();
     assert.match(await page.locator('#vagMix').textContent(), /reicht/);
-    await page.locator('#agentName').fill('Nicht zuteilbar');
-    await click('generate');
+  }
+  for (const name of names) {
+    await page.locator('#agentName').fill(name);
+    await click('add-vag-agent');
+  }
+  assert.deepEqual((await state()).vag.roster, names);
+  assert.equal((await state()).vag.missions, null);
+  if (hard) {
+    await click('prepare-vag-start');
+    assert.ok(await page.locator('#briefing').isHidden());
     assert.equal((await state()).vag.missions, null);
     await page.evaluate(() => { window.PP_DATA.missions = window.PP_DATA.allMissions; });
     await page.locator('#vagMissionCount').fill(String(missionCount));
   }
+  await click('prepare-vag-start');
+  await page.locator('#briefing.open').waitFor();
+  assert.match(await page.locator('#briefingBody').textContent(), /Andere enttarnen/);
+  await page.locator('#briefingClose').click();
+  assert.equal((await state()).vag.missions, null);
+  await click('prepare-vag-start');
+  await click('confirm-agent');
+  const preparedPacks = (await state()).vag.missions;
+  assert.equal(preparedPacks.length, names.length);
+  assert.equal(await page.locator('#envelopes [data-action="retry-pack"]').count(), names.length);
   for (const [i, name] of names.entries()) {
-    await page.locator('#agentName').fill(name);
-    await click('generate');
-    await page.locator('#briefing.open').waitFor();
-    assert.match(await page.locator('#briefingBody').textContent(), /Andere enttarnen/);
-    assert.ok((await page.locator('#briefingTitle').textContent()).startsWith(name));
-    assert.equal(((await state()).vag.missions || []).length, i);
-    if (i === 0) {
-      await page.locator('#briefingClose').click();
-      assert.equal((await state()).vag.missions, null);
-      await click('generate');
-    }
-    await click('confirm-agent');
-    const pack = (await state()).vag.missions[i];
+    const pack = preparedPacks[i];
     assert.equal(pack.name, name);
     assert.deepEqual(pack.items.map(m => m.d).sort(), hard ? Array(15).fill(5) : [1,1,2,2,3,3,4,4,5,5]);
+    await page.locator('#envelopes [data-action="retry-pack"][data-i="' + i + '"]').click();
     const frame = await printFrame('mission-pack.html');
     await frame.locator('.nm').filter({ hasText: name }).waitFor();
     assert.equal(await frame.locator('.label').count(), missionCount + 1);
@@ -115,7 +121,6 @@ async function checkNight(browser) {
     assert.equal(await frame.locator('.rules li').count(), 5);
     assert.deepEqual(await frame.locator('.order p').allTextContents(), pack.items.map(m => m.t));
   }
-  assert.equal(await page.locator('#envelopes [data-action="retry-pack"]').count(), 0);
   const packs = (await state()).vag.missions;
   assert.ok(await page.locator('#vagMissionCount').isDisabled());
   assert.ok(await page.locator('[name=vagLevel]').first().isDisabled());
@@ -310,7 +315,7 @@ async function checkNight(browser) {
   assert.notDeepEqual(bingo[0].cells, bingo[1].cells);
   const printed = packs.flatMap(p => p.items.map(m => m.code)).concat(bingo.map(p => p.code));
   assert.ok(bingo.every(p => /^[A-Z2-9]{4}$/.test(p.code)) && new Set(printed).size === printed.length);
-  assert.equal(await page.locator('[data-action="bingo-open"]').count(), 2);
+  assert.equal(await page.locator('[data-action="bingo-open"]').count(), 0);
   assert.equal(await page.locator('[data-action="bingo-ceremony"]').count(), 0);
   const stocksBefore = (await state()).market.stocks.length;
   await click('bingo-reset');
@@ -429,6 +434,34 @@ async function checkMarketControls(browser) {
     assert.equal(await price(page, 'mara').textContent(), '1,00 €');
     await page.locator('[data-action="live-duel"]').click();
     assert.equal((await state()).market.live.kind, 'duel');
+    await page.evaluate(() => { location.hash = 'bingo'; });
+    await page.locator('.view[data-view="bingo"].active').waitFor();
+    assert.equal(await page.locator('#marketShortcut').textContent(), 'Duell · Zur Börse');
+    await page.locator('#marketShortcut').click();
+    await page.locator('.view[data-view="boerse"].active').waitFor();
+    await page.locator('#marketArena .arena-badge').filter({ hasText: 'Blitz-Duell' }).waitFor();
+    assert.equal(await page.locator('#marketShortcut').textContent(), 'Zurück zum Spiel');
+    await page.locator('#marketShortcut').click();
+    await page.locator('.view[data-view="bingo"].active').waitFor();
+    assert.equal((await state()).market.live.kind, 'duel');
+    await page.locator('#marketShortcut').click();
+    await page.locator('.view[data-view="boerse"].active').waitFor();
+    assert.equal(await page.locator('[data-action="duel-win"]').count(), 0);
+    await page.locator('[data-action="duel-accept"]').click();
+    const paused = await page.locator('#marketArena .arena-time').textContent();
+    await page.clock.fastForward(4 * 60000);
+    assert.equal(await page.locator('#marketArena .arena-time').textContent(), paused);
+    assert.ok((await state()).market.live.acceptedAt);
+    await page.locator('[data-action="duel-win"]').first().click();
+    assert.equal((await state()).market.events.filter(e => e.type === 'duel' && e.outcome === 'win').length, 1);
+    await page.locator('[data-action="market-undo"]').click();
+    await page.locator('[data-action="live-duel"]').click();
+    await page.locator('[data-action="duel-decline"]').click();
+    assert.equal((await state()).market.events.filter(e => e.outcome === 'declined' && e.pct === -1).length, 2);
+    await page.locator('[data-action="market-undo"]').click();
+    await page.locator('[data-action="live-duel"]').click();
+    await page.clock.fastForward(4 * 60000);
+    assert.equal((await state()).market.events.filter(e => e.outcome === 'timeout' && e.pct === -1).length, 2);
     console.log('PASS: Börsenautomatik, Händler-Laufband auf beiden Fenstern, stabile Kurse, Aufholbonus und Rückgängig.');
   } finally {
     await context.close();
@@ -505,7 +538,9 @@ async function checkPreviewBingo(browser) {
     await page.goto(app + '?motion=0#bingo');
     await page.locator('#btnSettings').click();
     const mode = page.locator('[data-set="previewOnly"]');
+    const verifyBingo = page.locator('[data-set="bingoVerify"]');
     assert.equal(await mode.isChecked(), false);
+    assert.equal(await verifyBingo.isChecked(), false);
     await mode.check();
     await page.locator('#settings button[data-action="close-settings"]').click();
     for (const name of ['Paul', 'Susan']) {
@@ -533,11 +568,18 @@ async function checkPreviewBingo(browser) {
     const first = (await state()).bingo.players;
     await go('boerse');
     await redeem(first[0].code);
-    assert.equal((await state()).market.events.length, 0);
-    await approve('Paul');
+    assert.equal((await state()).market.events.at(-1).pct, 4);
+    assert.equal((await state()).bingo.players[0].marked.length, 0);
     await redeem(first[0].code);
+    assert.equal((await state()).market.events.length, 1);
+    await page.locator('#btnSettings').click();
+    await verifyBingo.check();
+    await page.locator('#settings button[data-action="close-settings"]').click();
+    await redeem(first[1].code);
+    assert.equal((await state()).market.events.length, 1);
     await approve('Susan');
     await redeem(first[1].code);
+    assert.equal((await state()).market.events.at(-1).pct, 3);
     await go('bingo');
     await button('bingo-reset').click();
     await page.clock.fastForward(6 * 60000);
@@ -561,7 +603,7 @@ async function checkPreviewBingo(browser) {
     await button('bingo-add').click();
     await page.frameLocator('#secretPrintFrame').locator('html[data-print-requested=yes]').waitFor();
     assert.ok(await page.locator('#printModal').isHidden());
-    console.log('PASS: Nur-Vorschau ohne Druckdialog, normaler Druckpfad, Bingo-Prüfung, aktuelle Ränge und Urkundenvorlage.');
+    console.log('PASS: Nur-Vorschau ohne Druckdialog, normaler Druckpfad, Vertrauensregel und optionale Bingo-Prüfung, aktuelle Ränge und Urkundenvorlage.');
   } finally {
     await page.close();
   }

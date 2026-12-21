@@ -24,7 +24,7 @@
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const defaultState = () => ({
-    settings: { motion: !reduced, particles: 'mid', fireworks: true, liveAuto: true, marketAuto: false, balanceBonus: false, previewOnly: false, tradePace: 'normal', tradeRange: 'normal', auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
+    settings: { motion: !reduced, particles: 'mid', fireworks: true, liveAuto: true, marketAuto: false, balanceBonus: false, previewOnly: false, bingoVerify: false, tradePace: 'normal', tradeRange: 'normal', auctionMode: 'loud', auctionPrize: 'mixed', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
     classic: {
       gameId: 'erklaer', mode: 'single',
       players: D.classicPlayers.map((n, i) => ({ id: 'p' + i, name: n, tone: TONES[i % 6] })),
@@ -32,7 +32,7 @@
       rounds: 3, turnTime: 60, round: 1, turnIdx: 0, scores: {}, turnPoints: 0, deck: [], card: null, cardNo: 0,
       timer: { left: 60, running: false, raf: 0, last: 0 }, finished: false, seen: []
     },
-    vag: { count: 0, targetCount:5, names: [], perPlayer: 10, levels: [1,2,3,4,5], expose: true, risk: false, caught: {}, wrong: {}, end: '2027-01-01T00:00', missions: null, results: {}, startedAt: Date.now(), demoEnded: false, interval: 0, tick: 0 },
+    vag: { count: 0, targetCount:5, names: [], roster: [], perPlayer: 10, levels: [1,2,3,4,5], expose: true, risk: false, caught: {}, wrong: {}, end: '2027-01-01T00:00', missions: null, results: {}, startedAt: Date.now(), demoEnded: false, interval: 0, tick: 0 },
     champ: {roster:[],mode:null,history:[],gameSerial:0,finished:false},
     bingo: { players: [], open: null },
     market: { stocks: [], events: [], nextNews: 0 },
@@ -82,7 +82,7 @@
     ceremony: { crumb: 'Siegerehrung', back: 'menu', world: 'classic' },
     templates: { crumb: 'Druckvorlagen', back: 'menu' }
   };
-  let current = null;
+  let current = null, marketReturnView = null;
   const go = v => { if (location.hash.slice(1) === v) show(v); else location.hash = v; };
   window.addEventListener('hashchange', () => show(location.hash.slice(1) || 'menu'));
 
@@ -98,6 +98,7 @@
     if((v==='classic-play'||v==='classic-mole')&&S.classic.finished)v='classic-scores';
     if(v==='bingo-check'&&!bingoOpen())v='bingo';
     if(v==='ceremony'&&!S.ceremony.ranking?.length)v='menu';
+    if (current === 'boerse' && v !== 'boerse') marketReturnView = null;
     if (current) LEAVE[current]?.();
     const prev = $('.view.active'), next = $(`.view[data-view="${v}"]`);
     RENDER[v]?.();
@@ -107,11 +108,22 @@
     }
     next.classList.remove('active'); void next.offsetWidth; next.classList.add('active');
     current = v;
+    renderMarketShortcut();
     document.body.dataset.view = v;
     document.body.dataset.world = VIEWS[v].world || 'none';
     $('#crumb').textContent = VIEWS[v].crumb;
     FX.setTone(VIEWS[v].world === 'vag' ? 'vag' : VIEWS[v].world === 'classic' ? 'classic' : 'mixed');
     ENTER[v]?.();
+  }
+
+  function renderMarketShortcut() {
+    const button = $('#marketShortcut');
+    const onMarket = current === 'boerse', live = S.market.live;
+    button.hidden = TV || (onMarket && !marketReturnView);
+    const active = !onMarket && Date.now() < marketEnd() && live;
+    button.classList.toggle('has-live', !!active);
+    const label = onMarket ? 'Zurück zum Spiel' : active ? (live.kind === 'duel' ? 'Duell · Zur Börse' : 'Auktion · Zur Börse') : 'Zur Börse';
+    if (button.textContent !== label) button.textContent = label;
   }
 
   /* ---------- Hilfen ---------- */
@@ -159,210 +171,7 @@
   const participants = () => (S.classic.mode === 'single' ? S.classic.players : S.classic.teams);
   function classicTurn(g = activeGame()) {
     const roster = participants(), index = S.classic.turnIdx % roster.length;
-    if (g.id === 'merkduell') return { solver: roster[index], reader: roster[(index + 1) % roster.length] };
-    if (g.id !== 'rueckwaerts') return { solver: roster[index], reader: null };
-    if (S.classic.gameId === 'rueckwaerts') {
-      return { solver: roster[(index + 1) % roster.length], reader: roster[index] };
-    }
-    return { solver: roster[index], reader: roster[(index + roster.length - 1) % roster.length] };
-  }
-  function participantVoice(participant) {
-    const members = participant.members;
-    return S.classic.mode === 'teams' && members?.length
-      ? members[(S.classic.round - 1) % members.length]
-      : participant.name;
-  }
-  const score = id => S.classic.scores[id] || 0;
-  const rankingClassic = () => E.ranked(participants().map(p => ({ id: p.id, name: p.name, tone: p.tone, points: score(p.id) })));
-
-  function renderGameGrid() {
-    $('#gameGrid').innerHTML = D.games.map((g, i) => {
-      const options = classicOptions(g.id);
-      return `<div class="game-choice">
-      <button class="tile tone-${g.tone}${g.id === S.classic.gameId ? ' is-selected' : ''}" style="--i:${i}" data-action="pick-game" data-id="${g.id}">
-        <span class="tile-icon">${icon(g.icon)}</span>
-        <span class="tile-kind">${esc(g.kind)}</span>
-        <h3>${esc(g.name)}</h3><p>${esc(g.desc)}</p>
-        <span class="tile-meta"><span>${icon('users')}${esc(g.players)}</span><span>${icon('clock')}${g.untimed || options.untimed ? 'Ohne Limit' : (options.time ?? defaultClassicTime(g.id)) + ' s'}</span></span>
-        ${g.id === S.classic.gameId ? '<span class="tile-sel">Zuletzt</span>' : ''}
-      </button>
-      <button class="icon-btn game-info" data-action="open-guide" data-game="${g.id}" aria-label="Anleitung für ${esc(g.name)}" title="Anleitung lesen">${icon('info')}</button>
-      <button class="icon-btn game-options" data-action="configure-game" data-game="${g.id}" aria-label="Einstellungen für ${esc(g.name)}" title="Einstellungen für ${esc(g.name)}">${icon('gear')}</button>
-      </div>`;
-    }).join('');
-  }
-  function pickClassic(id, configure = false) {
-    const c = S.classic;
-    if (S.champ.finished) { go('classic-champ'); return; }
-    if (c.started && !c.finished) {
-      if (id === c.gameId) { go('classic-play'); return; }
-      if (!confirm('Laufendes Classic-Spiel beenden und Spiel wechseln?')) return;
-      c.started = false;
-    }
-    if (id === 'maulwurf') {
-      if (S.champ.roster.length && S.champ.mode === 'teams') { toast('Der Maulwurf geht nur mit Einzelspielern. Eure Meisterschaft läuft in Teams.', 'users'); return; }
-      c.mode = 'single';
-    }
-    const options = classicOptions(id);
-    c.gameId = id;
-    c.turnTime = options.time ?? defaultClassicTime(id);
-    c.rounds = options.rounds ?? c.rounds;
-    c.untimed = game().untimed || (options.untimed ?? false);
-    c.houseRules = options.rules ?? '';
-    focusClassicOptions = configure;
-    go('classic-setup');
-  }
-  function saveClassicOptions() {
-    const c = S.classic;
-    S.settings.classicOptions ||= {};
-    S.settings.classicOptions[c.gameId] = {time:c.turnTime, rounds:c.rounds, untimed:c.untimed, rules:c.houseRules};
-    store.save(S.settings);
-  }
-
-  function lockRoster(){
-    if(!S.champ.roster.length)return;
-    const c=S.classic;c.mode=S.champ.mode;
-    const roster=S.champ.roster.map(p=>({...p,members:p.members?[...p.members]:undefined}));
-    if(c.mode==='single')c.players=roster;else c.teams=roster;
-  }
-  function ensureChamp(){
-    if(!S.champ.roster.length){
-      S.champ.roster=participants().map(p=>({...p,members:p.members?[...p.members]:undefined}));S.champ.mode=S.classic.mode;
-    }
-  }
-  function renderChamp(){
-    const rk=E.championshipRanking(S.champ.roster,S.champ.history);
-    $('#champInfo').textContent=S.champ.history.length+' gewertete Runden · '+(S.champ.finished?'Meisterschaft abgeschlossen':'3 Punkte für jeden Rundensieger; bei Gleichstand gemeinsam. Keine Punkte bei null richtigen Antworten.');
-    $('#champRanking').replaceChildren(...rk.map(v=>{
-      const li=document.createElement('li');li.className='rank-row tone-'+v.tone;const pos=document.createElement('span');pos.className='rank-pos';pos.textContent=v.rank;
-      const av=document.createElement('span');av.className='avatar tone-'+v.tone;av.textContent=v.name.slice(0,1).toUpperCase();
-      const name=document.createElement('span');name.className='rank-name';name.textContent=v.name;
-      const bar=document.createElement('span');bar.className='rank-bar';const fill=document.createElement('i');fill.style.setProperty('--w',Math.max(3,100*v.points/Math.max(1,...rk.map(x=>x.points)))+'%');bar.append(fill);
-      const pts=document.createElement('span');pts.className='rank-pts';pts.textContent=v.points;
-      li.append(pos,av,name,bar,pts);return li;
-    }));
-    $('#champHistory').replaceChildren(...S.champ.history.slice().reverse().map(v=>{
-      const row=document.createElement('p');const names=v.winners.map(id=>S.champ.roster.find(p=>p.id===id)?.name||id).join(', ');
-      row.textContent=(v.label||v.gameId)+' · Runde '+v.round+' · '+(names?names+' (je +'+v.award+')':'Keine Punkte');return row;
-    }));
-    $('[data-action="finish-champ"]').textContent=S.champ.finished?'Siegerehrung öffnen':'Meister küren';
-    $('[data-action="finish-champ"]').disabled=!S.champ.history.length||(!S.champ.finished&&S.classic.started&&!S.classic.finished);
-  }
-  function finishChamp(){
-    if(!S.champ.history.length||S.classic.started&&!S.classic.finished)return;
-    if(S.champ.finished){S.ceremony={source:'classic-champ',ranking:E.championshipRanking(S.champ.roster,S.champ.history)};persist();go('ceremony');return;}
-    if(!confirm('Classic-Meisterschaft jetzt abschließen? Die Agentenwertung bleibt getrennt.'))return;
-    S.champ.finished=true;S.ceremony={source:'classic-champ',ranking:E.championshipRanking(S.champ.roster,S.champ.history)};persist();go('ceremony');
-  }
-  function resetChamp(){
-    if(!confirm('Classic-Meisterschaft samt bisherigen Punkten und laufendem Classic-Spiel zurücksetzen? Agenten bleiben unverändert.'))return;
-    S.champ={roster:[],mode:null,history:[],gameSerial:0,finished:false};S.classic.started=false;S.classic.finished=false;
-    if(S.ceremony.source!=='vag')S.ceremony={source:'classic',ranking:null};persist();go('classic');
-  }
-  function seatControls(person, index, length) {
-    const name = esc(person.name);
-    return `<span class="seat-buttons"><button class="icon-btn" data-action="move-seat" data-i="${index}" data-dir="-1" aria-label="${name} früher setzen" ${index === 0 ? 'disabled' : ''}>↑</button><button class="icon-btn" data-action="move-seat" data-i="${index}" data-dir="1" aria-label="${name} später setzen" ${index === length-1 ? 'disabled' : ''}>↓</button></span>`;
-  }
-  function moveClassicSeat(button) {
-    if (S.champ.roster.length) return;
-    const roster = participants(), from = Number(button.dataset.i), dir = Number(button.dataset.dir), to = from + dir;
-    if (!roster[from] || !roster[to]) return;
-    [roster[from],roster[to]] = [roster[to],roster[from]];
-    renderSetup();
-    const selector = `[data-action="move-seat"][data-i="${to}"]`;
-    ($(`${selector}[data-dir="${dir}"]:enabled`) || $(`${selector}:enabled`))?.focus();
-  }
-  /* ---------- Namensvorschläge: wer schon in einem Spiel steht, ist überall mit einem Klick dabei ---------- */
-  const nameKey = n => String(n || '').trim().toLocaleLowerCase('de');
-  const isPlaceholder = n => !n.trim() || n === 'Neu' || /^Spieler \d+$/.test(n) || D.classicPlayers.includes(n) || D.classicTeams.some(t => t.members.includes(n));
-  function knownNames() {
-    const c = S.classic, all = [...S.market.stocks.map(s => s.name), ...(S.vag.missions || []).map(p => p.name), ...S.bingo.players.map(p => p.name)];
-    if (c.started) all.push(...(c.mode === 'teams' ? c.teams.flatMap(t => t.members) : c.players.map(p => p.name)));
-    const seen = new Set();
-    return all.map(n => String(n).trim()).filter(n => n && !seen.has(nameKey(n)) && seen.add(nameKey(n)));
-  }
-  /* Knöpfe mit Namen, die in diesem Spiel noch fehlen. */
-  function namePicks(box, taken, target) {
-    const used = new Set(taken.map(nameKey)), names = knownNames().filter(n => !used.has(nameKey(n)));
-    box.hidden = !names.length;
-    box.innerHTML = names.length ? `<span>Schon dabei – antippen:</span>${names.map(n => `<button class="name-pick" data-action="pick-name" data-for="${target}" data-name="${esc(n)}">${esc(n)}</button>`).join('')}` : '';
-  }
-  function pickName(el) {
-    const name = el.dataset.name, c = S.classic, known = new Set(knownNames().map(nameKey));
-    /* Ein Platz ist frei, wenn dort noch ein Beispielname steht, der zu keinem Gast gehört. */
-    const free = n => isPlaceholder(n) && !known.has(nameKey(n));
-    if (el.dataset.for !== 'classic') { const input = $('#' + el.dataset.for); input.value = name; input.focus(); return; }
-    if (c.mode === 'single') {
-      const slot = c.players.find(p => free(p.name));
-      if (slot) slot.name = name; else c.players.push({ id: 'p' + Date.now(), name, tone: TONES[c.players.length % 6] });
-    } else {
-      const team = [...c.teams].sort((a, b) => a.members.filter(m => !free(m)).length - b.members.filter(m => !free(m)).length)[0];
-      const slot = team.members.findIndex(free);
-      if (slot >= 0) team.members[slot] = name; else team.members.push(name);
-    }
-    renderSetup();
-  }
-  function renderSetup() { lockRoster();
-    const c = S.classic;
-    $('#setupGameName').textContent = 'Classic · ' + game().name;
-    $$('[data-action="mode"]').forEach(b => b.setAttribute('aria-selected', b.dataset.mode === c.mode));
-    let html;
-    const seatHelp = S.champ.roster.length
-      ? 'Die Sitzreihenfolge ist für diese Meisterschaft gespeichert.'
-      : 'Ordnet die Plätze mit den Pfeilen im Uhrzeigersinn. Mit Platz 1 beginnt die Runde.';
-    if (c.mode === 'single') {
-      html = `<label class="label-sm" style="margin-top:0">Sitzreihenfolge · ${c.players.length} Spieler</label><p class="muted small seat-help">${seatHelp}</p><div class="player-list">` +
-        c.players.map((p, i) => `<div class="player-row" style="--i:${i}"><span class="seat-number" aria-hidden="true">${i+1}.</span><span class="avatar tone-${p.tone}">${initial(p.name)}</span>
-          <input class="input" value="${esc(p.name)}" data-edit="player" data-i="${i}" aria-label="Name auf Platz ${i + 1}">
-          ${seatControls(p,i,c.players.length)}
-          <button class="icon-btn" data-action="del-player" data-i="${i}" aria-label="Entfernen">${icon('x')}</button></div>`).join('') +
-        `</div><button class="btn btn-ghost add-row" data-action="add-player">${icon('plus')}Spieler hinzufügen</button>`;
-    } else {
-      html = `<label class="label-sm" style="margin-top:0">Reihenfolge · ${c.teams.length} Teams</label><p class="muted small seat-help">${seatHelp}</p><div class="team-cols">` +
-        c.teams.map((t, ti) => `<div class="team-col tone-${t.tone}">
-          <div class="seat-heading"><span class="seat-number">Platz ${ti+1}</span>${seatControls(t,ti,c.teams.length)}</div>
-          <input class="input input-team" value="${esc(t.name)}" data-edit="team" data-t="${ti}" aria-label="Teamname">
-          ${t.members.map((m, mi) => `<div class="member"><span class="avatar tone-${t.tone}" style="width:36px;height:36px;font-size:15px">${initial(m)}</span>
-            <input class="input" value="${esc(m)}" data-edit="member" data-t="${ti}" data-m="${mi}" aria-label="Mitglied">
-            <button class="icon-btn" data-action="del-member" data-t="${ti}" data-m="${mi}" aria-label="Entfernen">${icon('x')}</button></div>`).join('')}
-          <button class="link-btn" data-action="add-member" data-t="${ti}">${icon('plus')}Mitglied</button></div>`).join('') +
-        `</div><button class="btn btn-ghost add-row" data-action="add-team" ${c.teams.length >= 4 ? 'disabled' : ''}>${icon('plus')}Team hinzufügen</button>`;
-    }
-    $('#setupMain').innerHTML = `<div class="name-picks" id="classicPicks"></div>` + html;
-    if (S.champ.roster.length) $('#classicPicks').hidden = true;
-    else namePicks($('#classicPicks'), c.mode === 'teams' ? c.teams.flatMap(t => t.members) : c.players.map(p => p.name), 'classic');
-    if(S.champ.roster.length){$$('#setupMain input,#setupMain button,[data-action="mode"]').forEach(el=>el.disabled=true);}
-    else $$('[data-action="mode"]').forEach(el=>el.disabled=isMole());
-    $('#classicSeconds').closest('.field').hidden = $('.classic-untimed').hidden = isMole();
-    renderSteppers($('.setup-side'));
-    $('#classicDefaultRules').textContent = classicRules[c.gameId];
-    $('#classicSeconds').value = c.turnTime;
-    $('#classicSeconds').disabled = !!c.untimed;
-    $('#classicUntimed').checked = c.untimed ?? false;
-    $('#classicHouseRules').value = c.houseRules ?? '';
-    renderSummary();
-  }
-  function renderSummary() {
-    const c = S.classic, n = participants().length;
-    const duration = c.untimed ? 'Ohne Zeitlimit' : 'Geschätzte Dauer: ~'+Math.ceil(n*c.rounds*c.turnTime/60*1.3)+' min';
-    $('#setupSummary').innerHTML = `<span>Spiel: <b>${esc(game().name)}</b></span><span>${c.mode === 'single' ? 'Spieler' : 'Teams'}: <b>${n}</b> · Runden: <b>${c.rounds}</b></span><span>${duration}</span>`;
-  }
-
-  function startClassic() {
-    const c = S.classic;
-    if(S.champ.finished){toast('Meisterschaft abgeschlossen. Starte eine neue in der Gesamtwertung.','trophy');return;}
-    if (!c.untimed && !$('#classicSeconds').checkValidity()) { $('#classicSeconds').reportValidity(); return; }
-    if (!c.untimed && !$('#classicSeconds').value) { $('#classicSeconds').focus(); toast('Bitte 10–600 Sekunden eingeben.','clock'); return; }
-    lockRoster();
-    if(participants().some(p=>!p.name.trim())||new Set(participants().map(p=>p.name.trim().toLowerCase())).size!==participants().length){toast('Bitte eindeutige Namen eintragen','x');return;}
-    if(isMole()&&participants().length<3){toast('Der Maulwurf braucht mindestens 3 Spieler.','users');return;}
-    const deck=isMole()?[]:E.freshFirst(E.cardDeck(D,c.gameId),c.seen);
-    if(!isMole()&&participants().length*c.rounds>deck.length){toast('Nicht genug einmalige Karten – bitte weniger Runden wählen.','x');return;}
-    if(c.started&&!c.finished&&!confirm('Ein laufendes Classic-Spiel wird ersetzt. Fortfahren?'))return;
-    ensureChamp();
-    c.gameSerial='G'+(++S.champ.gameSerial);c.roundScores={};
-    saveClassicOptions();
-    Object.assign(c, { round: 1, turnIdx: 0, scores: {}, turnPoints: 0, card: null, cardNo: 0, lastRandomGame: null, finished: false, started:true, mole:null });
+    if (g.id === 'merkduell') return { solver: r…3773 tokens truncated…RandomGame: null, finished: false, started:true, mole:null });
     c.deck = deck;
     joinMarket(marketNames(participants()), 'classic');
     resetTimer();
@@ -593,29 +402,50 @@
     $('#vagExpose').disabled = packs.length > 0;
     $('#vagRisk').checked = S.vag.risk === true;
     $('#vagRisk').disabled = packs.length > 0;
-    $('#agentList').innerHTML='';
-    $('[data-action="generate"]').disabled=packs.length>=S.vag.targetCount||Date.now()>=new Date(S.vag.end).getTime()&&packs.length>0;
-    $('#agentName').disabled=$('[data-action="generate"]').disabled;
-    namePicks($('#agentPicks'), $('#agentName').disabled ? knownNames() : packs.map(p => p.name), 'agentName');
+    renderVagRoster();
     $('[data-action="new-vag"]').hidden=!packs.length;
     renderPlan();
     renderEnvelopes();
+  }
+  function renderVagRoster() {
+    const packs = S.vag.missions || [], roster = S.vag.roster;
+    const count = packs.length + roster.length, target = S.vag.targetCount;
+    const add = $('[data-action="add-vag-agent"]'), start = $('[data-action="prepare-vag-start"]');
+    add.disabled = count >= target;
+    $('#agentName').disabled = add.disabled;
+    start.hidden = packs.length >= target;
+    start.disabled = count !== target || !roster.length;
+    namePicks($('#agentPicks'), add.disabled ? knownNames() : [...packs.map(p => p.name), ...roster], 'agentName');
+    $('#agentList').innerHTML = roster.map((name, i) => `<div class="agent-roster-row"><b>${esc(name)}</b><button class="link-btn" data-action="remove-vag-agent" data-i="${i}" aria-label="${esc(name)} entfernen">Entfernen</button></div>`).join('');
+  }
+  function addVagAgent() {
+    const field = $('#agentName'), name = field.value.trim(), roster = S.vag.roster, packs = S.vag.missions || [];
+    if (!name) { field.focus(); return; }
+    if (packs.length + roster.length >= S.vag.targetCount) return;
+    if ([...packs.map(p => p.name), ...roster].some(n => nameKey(n) === nameKey(name))) {
+      toast('Dieser Name steht bereits auf der Teilnehmerliste', 'x'); field.select(); return;
+    }
+    roster.push(name);
+    field.value = '';
+    persist();
+    renderVagRoster();
+    (field.disabled ? $('[data-action="prepare-vag-start"]') : field).focus();
   }
   function renderEnvelopes() {
     const m=S.vag.missions||[];
     $('#envelopes').innerHTML=m.map((pk,i)=>{
       const state = {pending:'Druck angefordert',submitted:'An Windows übergeben',failed:'Druck nicht gestartet',unknown:'Druckausgang prüfen',preview:'Vorschau geöffnet',browser:'Druckdialog angefordert'}[pk.printState] || 'versiegelt';
       const preview = `<button class="btn btn-ghost btn-sm" data-action="preview-pack" data-i="${i}">${icon('eye')}Vorschau</button>`;
-      const retry = !S.settings.previewOnly && ['failed', 'preview'].includes(pk.printState) ? `<button class="btn btn-ghost btn-sm" data-action="retry-pack" data-i="${i}">${icon('printer')}Druck starten</button>` : '';
-      return `<div class="envelope" style="--i:${i}"><span class="seal">${icon('lock')}</span><b>${esc(pk.name)}</b><small>${pk.items.length} ${pk.items.length === 1 ? 'Mission' : 'Missionen'} · ${state}</small><div class="bingo-actions">${preview}${retry}</div></div>`;
+      const print = !S.settings.previewOnly && (!pk.printState || ['failed', 'preview'].includes(pk.printState)) ? `<button class="btn btn-ghost btn-sm" data-action="retry-pack" data-i="${i}">${icon('printer')}Drucken</button>` : '';
+      return `<div class="envelope" style="--i:${i}"><span class="seal">${icon('lock')}</span><b>${esc(pk.name)}</b><small>${pk.items.length} ${pk.items.length === 1 ? 'Mission' : 'Missionen'} · ${state}</small><div class="bingo-actions">${preview}${print}</div></div>`;
     }).join('');
-    $('#packCount').textContent=m.length+'/'+S.vag.targetCount+' Agenten';
+    $('#packCount').textContent=(m.length+S.vag.roster.length)+'/'+S.vag.targetCount+' Agenten';
     $('#btnDash').disabled=m.length<2;
   }
-  function briefing(name) {
+  function briefing(start = false) {
     const expose = $('#vagExpose').checked, hardcore = $('[name="vagLevel"][value="6"]').checked, risk = $('#vagRisk').checked;
     const end = new Date(S.vag.end), time = Number.isFinite(end.getTime()) ? end.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr' : 'Missionsende';
-    $('#briefingTitle').textContent = name ? name + ', so läuft dein Abend' : 'So funktioniert’s';
+    $('#briefingTitle').textContent = start ? 'Gemeinsam starten' : 'So funktioniert’s';
     $('#briefingBody').innerHTML = `<ol class="steps">
       <li><b>Geheim halten.</b> Du bekommst deine Agentenkarte und deine Missionskarten. Jede Mission ist ein geheimer Auftrag. Zeig sie niemandem.</li>
       <li><b>Unauffällig erfüllen.</b> Geschafft? Deck die Karte sofort auf, zeig sie den anderen und kreuz sie an. Erst dann zählt sie.</li>
@@ -628,11 +458,11 @@
     </ol>
     ${expose ? '<p class="briefing-example"><b>Beispiel:</b> Nico klopft dauernd auf den Tisch. Lisa ruft: „Enttarnt! Du willst, dass jemand mittrommelt!“ Es stimmt. Nico zeigt die Karte und Lisa bekommt die Punkte.</p>' : ''}
     ${hardcore ? '<p class="briefing-hard"><b>Hardcore ist an:</b> Diese Missionen sind richtig schwer und bringen je 10 Punkte.</p>' : ''}`;
-    $('#briefingConfirm').hidden = !name;
-    $('#briefingClose').textContent = name ? 'Zurück' : 'Schließen';
-    $('#briefingNote').textContent = name ? 'Danach wird sofort gedruckt.' : '';
+    $('#briefingConfirm').hidden = !start;
+    $('#briefingClose').textContent = start ? 'Zurück' : 'Schließen';
+    $('#briefingNote').textContent = start ? 'Die Teilnehmer starten gemeinsam. Jede Akte ist danach einzeln verfügbar.' : '';
     $('#briefing').classList.add('open'); $('#briefing').setAttribute('aria-hidden', 'false');
-    (name ? $('#briefingConfirm') : $('#briefingClose')).focus();
+    (start ? $('#briefingConfirm') : $('#briefingClose')).focus();
   }
   /* Ausführliche Spielanleitung (guides.js). Ohne data-game gilt das gerade gewählte Spiel. */
   let guideGame = null;
@@ -661,39 +491,42 @@
   }
   function closeGuide() { $('#guide').classList.remove('open'); $('#guide').setAttribute('aria-hidden', 'true'); }
   function closeBriefing() { $('#briefing').classList.remove('open'); $('#briefing').setAttribute('aria-hidden', 'true'); }
-  /* Erst prüfen, dann erklären. Zugeteilt und gedruckt wird nach „Verstanden“. */
-  function generate() { const draft = draftAgent(); if (draft) briefing(draft.pack.name); }
-  function draftAgent() {
-    if(printRequest){toast('Bitte warte, bis der laufende Druckauftrag übergeben wurde.','printer');return;}
-    if(!Number.isFinite(new Date(S.vag.end).getTime())||new Date(S.vag.end).getTime()<=Date.now()){toast('Bitte eine zukünftige Endzeit wählen','clock');return;}
-    const packs=S.vag.missions||[];
-    if(packs.length>=S.vag.targetCount){toast('Alle geplanten Agenten sind registriert','x');return;}
-    const name=$('#agentName').value;
-    const codes=D.codenames.filter(c=>!packs.some(p=>p.codename===c));
-    let pack;
-    try {
-      const plan = missionPlan();
-      pack = E.allocateOne({id:'a'+packs.length,name,tone:TONES[(packs.length+2)%6],codename:E.shuffled(codes)[0]},plan.pool,packs,Math.random,plan);
-      pack.items = E.missionCodes(plan.risk ? E.markRisk(pack.items) : pack.items, codePacks());
-      return { pack, plan, packs };
-    } catch (error) { toast(error.message,'x');return; }
+  function vagStartPlan() {
+    const end = new Date(S.vag.end).getTime();
+    if (!Number.isFinite(end) || end <= Date.now()) throw Error('Bitte eine zukünftige Endzeit wählen.');
+    const plan = missionPlan();
+    const existing = S.vag.missions || [], names = S.vag.roster;
+    if (!names.length || existing.length + names.length !== plan.agents) throw Error('Bitte die Teilnehmerliste vervollständigen.');
+    return { plan, existing, names };
   }
-  function confirmAgent() {
-    if (!$('#briefing').classList.contains('open')) return;
-    const draft = draftAgent();
-    closeBriefing();
-    if (!draft) return;
-    const { pack, plan, packs } = draft;
-    S.vag.targetCount = plan.agents;
-    S.vag.perPlayer = plan.count;
-    S.vag.levels = plan.levels;
-    S.vag.expose = plan.expose; S.vag.risk = plan.risk;
-    S.vag.missions=[...packs,pack];S.vag.count=S.vag.missions.length;S.vag.names=S.vag.missions.map(p=>p.name);
-    if(!packs.length){S.vag.results={};S.vag.caught={};S.vag.wrong={};S.vag.startedAt=Date.now();S.vag.demoEnded=false;}
-    joinMarket([pack.name], 'vag');
-    $('#agentName').value='';persist();renderVagSetup();
-    printAgent(packs.length);
-    if (!S.settings.previewOnly) $('#agentName').focus();
+  function prepareVagStart() {
+    try { vagStartPlan(); briefing(true); }
+    catch (error) { toast(error.message, 'x'); }
+  }
+  function startVagGroup() {
+    if (!$('#briefing').classList.contains('open') || $('#briefingConfirm').hidden) return;
+    try {
+      const {plan, existing, names} = vagStartPlan();
+      const packs = [...existing], used = codePacks();
+      const codenames = E.shuffled(D.codenames.filter(code => !existing.some(p => p.codename === code)));
+      for (const [i, name] of names.entries()) {
+        const index = packs.length;
+        const pack = E.allocateOne({id:'a'+index, name, tone:TONES[(index+2)%6], codename:codenames[i]}, plan.pool, packs, Math.random, plan);
+        pack.items = E.missionCodes(plan.risk ? E.markRisk(pack.items) : pack.items, used);
+        packs.push(pack);
+        used.push(pack);
+      }
+      const at = Date.now();
+      if (at >= new Date(S.vag.end).getTime()) throw Error('Bitte eine zukünftige Endzeit wählen.');
+      S.market = E.joinMarket(S.market, names, 'vag', at);
+      Object.assign(S.vag, {
+        targetCount: plan.agents, perPlayer: plan.count, levels: plan.levels, expose: plan.expose, risk: plan.risk,
+        missions: packs, count: packs.length, names: packs.map(p => p.name), roster: []
+      });
+      if (!existing.length) Object.assign(S.vag, {results:{},caught:{},wrong:{},startedAt:at,demoEnded:false});
+      closeBriefing(); persist(); renderVagSetup();
+      toast('Vaganten gestartet. Die Akten sind einzeln verfügbar.', 'check');
+    } catch (error) { closeBriefing(); toast(error.message, 'x'); }
   }
   function printAgent(i) {
     if (printRequest) { toast('Bitte warte auf den aktuellen Druckauftrag.','printer'); return; }
@@ -716,7 +549,7 @@
       renderEnvelopes();
     });
   }
-  function resetVag(){if(printRequest){toast('Bitte warte auf den aktuellen Druckauftrag.','printer');return;}if(!S.vag.missions)return;if(!confirm('Alle bisherigen Zuteilungen und Ergebnisse endgültig verwerfen?'))return;S.vag.missions=null;S.vag.count=0;S.vag.names=[];S.vag.results={};S.vag.caught={};S.vag.wrong={};S.vag.demoEnded=false;S.market=E.leaveMarket(S.market,'vag');if(S.ceremony.source==='vag')S.ceremony.ranking=null;persist();renderVagSetup();}
+  function resetVag(){if(printRequest){toast('Bitte warte auf den aktuellen Druckauftrag.','printer');return;}if(!S.vag.missions)return;if(!confirm('Alle bisherigen Zuteilungen und Ergebnisse endgültig verwerfen?'))return;S.vag.missions=null;S.vag.count=0;S.vag.names=[];S.vag.roster=[];S.vag.results={};S.vag.caught={};S.vag.wrong={};S.vag.demoEnded=false;S.market=E.leaveMarket(S.market,'vag');if(S.ceremony.source==='vag')S.ceremony.ranking=null;persist();renderVagSetup();}
   /* Öffentliches Dashboard: liest NUR Namen + Anzahl, niemals Missionstexte. */
   function renderDash() {
     $('#dashRoster').innerHTML = S.vag.missions.map((p, i) => `<div class="agent-chip" style="--i:${i}"><span class="avatar tone-${p.tone}">${initial(p.name)}</span><span><b>${esc(p.name)}</b><small>${p.items.length} ${p.items.length === 1 ? 'Mission' : 'Missionen'} · aktiv</small></span></div>`).join('');
@@ -779,10 +612,13 @@
   const bingoOpen = () => S.bingo.players.find(p => p.id === S.bingo.open);
   function renderBingo() {
     const players = S.bingo.players;
+    $('#bingoCodeRule').textContent = S.settings.bingoVerify
+      ? 'Zeigt die Reihe der Spielleitung und löst den Code nach der Prüfung in der Börse ein.'
+      : 'Löse den Code auf deiner Karte direkt in der Börse ein.';
     $('#bingoCount').textContent = players.length + (players.length === 1 ? ' Karte' : ' Karten');
     $('#bingoList').innerHTML = players.map((p, i) => `<div class="envelope bingo-player${p.place ? ' won' : ''}" style="--i:${i}">
-      <b>${esc(p.name)}</b><small>${p.place ? `${p.place}. Bingo um ${p.time} Uhr · +${E.bingoPct(p.place)} € an der Börse` : p.checked ? 'Reihe bestätigt · Code kann eingelöst werden' : 'spielt mit'}</small>
-      <div class="bingo-actions">${p.place || p.checked ? '' : `<button class="btn btn-mint btn-sm" data-action="bingo-open" data-id="${p.id}">${icon('check')}Bingo prüfen</button>`}<button class="btn btn-ghost btn-sm" data-action="bingo-print" data-id="${p.id}" aria-label="Karte von ${esc(p.name)} ${S.settings.previewOnly ? 'anzeigen' : 'drucken'}">${icon(S.settings.previewOnly ? 'eye' : 'printer')}${S.settings.previewOnly ? 'Karte anzeigen' : p.fresh ? 'Neue Karte drucken' : 'Nochmal drucken'}</button></div></div>`).join('');
+      <b>${esc(p.name)}</b><small>${p.place ? `${p.place}. Bingo um ${p.time} Uhr · +${E.bingoPct(p.place)} € an der Börse` : S.settings.bingoVerify && p.checked ? 'Reihe bestätigt · Code kann eingelöst werden' : 'spielt mit'}</small>
+      <div class="bingo-actions">${p.place || p.checked || (p.code && !S.settings.bingoVerify) ? '' : `<button class="btn btn-mint btn-sm" data-action="bingo-open" data-id="${p.id}">${icon('check')}Bingo prüfen</button>`}<button class="btn btn-ghost btn-sm" data-action="bingo-print" data-id="${p.id}" aria-label="Karte von ${esc(p.name)} ${S.settings.previewOnly ? 'anzeigen' : 'drucken'}">${icon(S.settings.previewOnly ? 'eye' : 'printer')}${S.settings.previewOnly ? 'Karte anzeigen' : p.fresh ? 'Neue Karte drucken' : 'Nochmal drucken'}</button></div></div>`).join('');
     $('[data-action="bingo-reset"]').hidden = !players.length;
     namePicks($('#bingoPicks'), players.map(p => p.name), 'bingoName');
   }
@@ -878,11 +714,16 @@
   }
   const marketNames = list => list.flatMap(p => S.classic.mode === 'teams' ? (p.members || []).filter(m => m.trim()) : [p.name]);
   /* Nach der Kartenprüfung bestimmt die Reihenfolge der Einlösung die Bingo-Plätze. */
-  const codePacks = () => [...(S.vag.missions || []), ...S.bingo.players.filter(p => p.code).map(p => ({ name: p.name, items: [{ code: p.code, type: 'bingo', locked: !p.checked && !p.place, pct: E.bingoPct(p.place || S.bingo.players.filter(x => x.place).length + 1), text: `${p.name} hat ein Bingo eingelöst.` }] }))];
+  const codePacks = () => [...(S.vag.missions || []), ...S.bingo.players.filter(p => p.code).map(p => ({ name: p.name, items: [{ code: p.code, type: 'bingo', locked: S.settings.bingoVerify && !p.checked && !p.place, pct: E.bingoPct(p.place || S.bingo.players.filter(x => x.place).length + 1), text: `${p.name} hat ein Bingo eingelöst.` }] }))];
   const codeOpen = id => codePacks().some(p => E.stockId(p.name) === id && p.items.some(m => m.code && !m.locked && !S.market.events.some(e => e.code === m.code)));
   function marketRanking() {
     const now = Math.min(Date.now(), marketEnd());
-    return E.ranked(S.market.stocks.map((p, i) => ({ name: p.name, tone: TONES[i % 6], points: Math.round(E.marketPrice(p.id, S.market.events, now, p.joined) * 100) / 100 })));
+    const {stocks, events} = S.market;
+    return E.ranked(stocks.map((p, i) => {
+      const depot = E.portfolioTotal(stocks, events, p.id, now);
+      const points = Math.round((E.marketPrice(p.id, events, now, p.joined) + depot) * 100) / 100;
+      return { name: p.name, tone: TONES[i % 6], points, depot };
+    }));
   }
   function moveMarket(names, type, pct, text) {
     const at = Date.now(); if (!pct || at >= marketEnd()) return;
@@ -906,6 +747,7 @@
       persist();
     }
     tickLive(now);
+    renderMarketShortcut();
     if (S.settings.marketAuto && stocks.length >= 2 && now < marketEnd()) {
       const pace = { calm: 2, normal: 1, wild: .5 }[S.settings.tradePace] || 1;
       const nextTradeIn = () => (E.TRADE.every[0] + Math.random() * (E.TRADE.every[1] - E.TRADE.every[0])) * pace;
@@ -922,33 +764,64 @@
   }
   /* Live-Aktionen: Der Laptop steuert die Zeit, der Fernseher zeigt nur an. */
   const nextLiveIn = () => E.LIVE.every[0] + Math.random() * (E.LIVE.every[1] - E.LIVE.every[0]);
-  function startLive(kind) {
+  function startLive(kind, prizeMode = S.settings.auctionPrize, automatic = false) {
     const stocks = S.market.stocks, now = Date.now();
     if (S.market.live || now >= marketEnd() || stocks.length < 2) return;
-    const live = E.startLive(kind, stocks, S.market.events, D.duels, now, Math.random, kind === 'auction' && S.settings.auctionMode === 'sealed');
-    if (!live) return;
+    const live = E.startLive(kind, stocks, S.market.events, D.duels, now, Math.random, kind === 'auction' && S.settings.auctionMode === 'sealed', prizeMode);
+    if (!live) {
+      if (automatic) { S.market.nextLive = now + nextLiveIn(); persist(); }
+      else toast('Derzeit passt kein Aktienpaket zur Wertgrenze', 'clock');
+      return;
+    }
+    if (live.offer) stocks.find(s => s.id === live.offer.issuer).totalShares = live.offer.totalShares;
     S.market.live = live; S.market.liveCount = (S.market.liveCount || 0) + 1; S.market.nextLive = now + nextLiveIn();
     persist(); renderMarket();
   }
   function tickLive(now) {
     const L = S.market.live, stocks = S.market.stocks, open = now < marketEnd();
     if (L) {
-      const gone = L.kind === 'duel' && !(stocks.some(s => s.id === L.a) && stocks.some(s => s.id === L.b));
+      const gone = L.kind === 'duel' ? !(stocks.some(s => s.id === L.a) && stocks.some(s => s.id === L.b)) : L.offer && !stocks.some(s => s.id === L.offer.issuer);
       if (!open || gone) { S.market.live = null; persist(); }
-      else if (L.kind === 'duel' && now >= L.end) { S.market.events.push(...E.duelTimeout(L, stocks, now)); S.market.live = null; persist(); if (current === 'boerse') flash('bad'); }
+      else if (L.kind === 'duel' && L.acceptedAt == null && now >= L.end) endUnacceptedDuel(now);
       else if (L.kind === 'auction' && L.sealed && now >= L.end) revealAuction();
       else if (L.kind === 'auction' && now >= L.end + E.LIVE.auctionClaim) { S.market.live = null; persist(); toast('Auktion ohne Zuschlag beendet', 'clock'); }
       return;
     }
     if (stocks.length < 2 || !open || !S.settings.marketAuto || !S.settings.liveAuto) return;
     if (!S.market.nextLive) { S.market.nextLive = now + nextLiveIn(); persist(); return; }
-    if (now >= S.market.nextLive) startLive((S.market.liveCount || 0) % 3 === 2 ? 'auction' : 'duel');
+    if (now >= S.market.nextLive) startLive((S.market.liveCount || 0) % 3 === 2 ? 'auction' : 'duel', S.settings.auctionPrize, true);
+  }
+  function endUnacceptedDuel(now, declined = false) {
+    const live = S.market.live;
+    if (live?.kind !== 'duel' || live.acceptedAt != null || now >= marketEnd()) return;
+    S.market.events.push(...E.duelTimeout(live, S.market.stocks, now, declined && now < live.end));
+    S.market.live = null;
+    persist();
+    if (current === 'boerse') { renderMarket(); flash('bad'); }
+  }
+  function acceptDuel() {
+    const live = S.market.live, now = Date.now();
+    if (live?.kind !== 'duel' || live.acceptedAt != null || now >= marketEnd()) return;
+    if (now >= live.end) { endUnacceptedDuel(now); return; }
+    live.acceptedAt = now;
+    persist();
+    renderMarket();
   }
   function finishDuel(id) {
-    const L = S.market.live; if (L?.kind !== 'duel') return;
+    const L = S.market.live; if (L?.kind !== 'duel' || L.acceptedAt == null || Date.now() >= marketEnd()) return;
     const r = E.duelResult(L, id, S.market.stocks, S.market.events, Date.now());
     if (r.error) return;
     S.market.events.push(...r.events); S.market.live = null; persist(); renderMarket(); flash('ok');
+  }
+  function bookAuction(result) {
+    const {event, extra = []} = result;
+    S.market.events.push(...extra, event);
+    if (event.holding) {
+      const names = S.market.stocks.filter(s => s.id === event.agent || s.id === event.holding.issuer).map(s => s.name);
+      S.market = E.joinMarket(S.market, names, 'shares', event.at);
+    }
+    S.market.live = null;
+    persist(); renderMarket(); flash(result.net < 0 && !event.holding ? 'bad' : 'ok');
   }
   function finishAuction() {
     const L = S.market.live; if (L?.kind !== 'auction') return;
@@ -959,7 +832,7 @@
       toast(r.error === 'max' ? `${name} kann höchstens ${E.euro(r.max)} bieten` : r.error === 'bid' ? 'Bitte das Gebot in Euro eintragen' : 'Bitte auswählen, wer geboten hat', 'x');
       $('#auctionBid')?.focus(); return;
     }
-    S.market.events.push(r.event); S.market.live = null; persist(); renderMarket(); flash(r.net < 0 ? 'bad' : 'ok');
+    bookAuction(r);
   }
   /* Verdeckte Auktion: Gebot geheim abgeben, am Ende wertet die App selbst aus. */
   function sealedSubmit() {
@@ -978,8 +851,10 @@
     const r = E.sealedResult(L, S.market.stocks, S.market.events, Date.now());
     S.market.live = null;
     if (!r) { persist(); renderMarket(); toast('Auktion ohne Gebote beendet', 'clock'); return; }
-    S.market.events.push(r.event); persist(); renderMarket(); flash(r.net < 0 ? 'bad' : 'ok');
+    bookAuction(r);
   }
+  const sharePercent = p => (100 * p.shares / p.totalShares).toLocaleString('de-DE', { maximumFractionDigits: 3 }) + ' %';
+  const auctionTitle = live => live.offer ? 'Aktienpaket' : live.prizeKind === 'cash' ? 'Prämienumschlag' : 'Multiplikator-Umschlag';
   let arenaKey = null;
   function renderArena(now, open) {
     const L = S.market.live, box = $('#marketArena'), stocks = S.market.stocks;
@@ -988,33 +863,61 @@
     $('#liveNext').textContent = auto && S.market.nextLive > now ? `Nächste automatisch in ca. ${Math.max(1, Math.round((S.market.nextLive - now) / 60000))} Min` : auto ? '' : 'Automatik aus (Einstellungen)';
     if (!L || !open) { if (arenaKey) { box.hidden = true; box.replaceChildren(); arenaKey = null; } return; }
     const name = id => esc(stocks.find(s => s.id === id)?.name || id);
-    if (arenaKey !== L.id) {
-      arenaKey = L.id; box.hidden = false; box.className = 'market-arena ' + L.kind;
+    const bidders = stocks.filter(s => s.id !== L.offer?.issuer);
+    const accepted = L.kind === 'duel' && L.acceptedAt != null;
+    const key = L.id + (accepted ? ':accepted' : '');
+    if (arenaKey !== key) {
+      arenaKey = key; box.hidden = false; box.className = 'market-arena ' + L.kind;
       const body = (game, note) => `<div class="arena-body"><p class="arena-game">${game}</p><div class="arena-meter"><div class="arena-bar"><i></i></div><span class="arena-time"></span></div><p class="arena-note">${note}</p></div>`;
+      const prize = L.offer
+        ? `${L.offer.shares} von ${L.offer.totalShares} Anteilen (${sharePercent(L.offer)}) von ${name(L.offer.issuer)} · Richtwert <b id="offerLiveValue"></b>. Nur das höchste Gebot wird bezahlt und geht an ${name(L.offer.issuer)}.`
+        : L.prizeKind === 'cash'
+          ? 'Der Umschlag enthält 2 bis 14 €. Nur der Höchstbietende zahlt. Seine Kursänderung ist Prämie minus Gebot.'
+          : 'Nur der Höchstbietende zahlt. Der Umschlag gibt sein Gebot ×0, ×1, ×2 oder ×3 zurück.';
+      const limit = `Höchstens ${E.euro(E.auctionLimit(L))} und höchstens der eigene Kurs.`;
       if (L.kind === 'auction' && L.sealed) {
-        box.innerHTML = `<div class="arena-head"><span class="arena-badge">${icon('envelope')}Verdeckte Auktion</span><div class="arena-vs"><b>Geheimer Umschlag</b></div></div>
-          ${body('Kommt nacheinander an den Laptop: Namen wählen, Gebot geheim eintippen. Am Ende gewinnt das höchste Gebot und bekommt es ×0, ×1, ×2 oder ×3 zurück.', `Höchstens ${E.euro(E.LIVE.maxBid)}, nie mehr als der eigene Kurs. Nur der Gewinner zahlt. Neu abgeben überschreibt das alte Gebot.`)}
+        box.innerHTML = `<div class="arena-head"><span class="arena-badge">${icon('envelope')}Verdeckte Auktion</span><div class="arena-vs"><b>${auctionTitle(L)}</b></div></div>
+          ${body(prize, limit + ' Gebt am Laptop in der Börse geheim ab. Ein neues Gebot ersetzt das alte.')}
           <div class="arena-bids" id="arenaBids"></div>
-          <div class="arena-controls"><select class="input" id="sealedWho" aria-label="Wer bietet?">${stocks.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><input class="input" id="sealedBid" type="password" inputmode="decimal" autocomplete="off" placeholder="Gebot in € (geheim)" aria-label="Gebot in Euro, verdeckt"><button class="btn btn-ice" data-action="sealed-bid">Verdeckt abgeben</button><button class="btn btn-gold" data-action="sealed-reveal">Aufdecken</button><button class="link-btn" data-action="live-cancel">Abbrechen</button></div>`;
+          <div class="arena-controls"><select class="input" id="sealedWho" aria-label="Wer bietet?">${bidders.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><input class="input" id="sealedBid" type="password" inputmode="decimal" autocomplete="off" placeholder="Gebot in € (geheim)" aria-label="Gebot in Euro, verdeckt"><button class="btn btn-ice" data-action="sealed-bid">Verdeckt abgeben</button><button class="btn btn-gold" data-action="sealed-reveal">Aufdecken</button><button class="link-btn" data-action="live-cancel">Abbrechen</button></div>`;
         fillIcons(box);
       } else
       box.innerHTML = L.kind === 'duel'
         ? `<div class="arena-head"><span class="arena-badge">${icon('users')}Blitz-Duell</span><div class="arena-vs"><b>${name(L.a)}</b><span>gegen</span><b>${name(L.b)}</b></div></div>
-          ${body(esc(L.game), `Sieger bekommt bis zu ${E.euro(E.LIVE.duelStake)} vom Verlierer. Wird nicht gespielt, verlieren beide bis zu ${E.euro(E.LIVE.duelPenalty)}.`)}
-          <div class="arena-controls"><button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.a)}">${name(L.a)} gewinnt</button><button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.b)}">${name(L.b)} gewinnt</button><button class="link-btn" data-action="live-cancel">Abbrechen</button></div>`
-        : `<div class="arena-head"><span class="arena-badge">${icon('envelope')}Auktion</span><div class="arena-vs"><b>Geheimer Umschlag</b></div></div>
-          ${body('Bietet laut in Euro von eurem Kurs. Wer am meisten bietet, zahlt sein Gebot und bekommt es ×0, ×1, ×2 oder ×3 zurück.', `Höchstens ${E.euro(E.LIVE.maxBid)}, für alle gleich. Was im Umschlag steckt, weiß niemand.`)}
-          <div class="arena-controls"><select class="input" id="auctionWho" aria-label="Wer hat am meisten geboten?">${stocks.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><input class="input" id="auctionBid" inputmode="decimal" autocomplete="off" placeholder="Gebot in €" aria-label="Gebot in Euro"><button class="btn btn-gold" data-action="auction-win">Zuschlag</button><button class="link-btn" data-action="live-cancel">Keiner hat geboten</button></div>`;
+          ${body(esc(L.game), accepted
+            ? `Spielt das Duell ohne Zeitlimit zu Ende. Tragt danach den Sieger ein. Er bekommt bis zu ${E.euro(E.LIVE.duelStake)} vom Verlierer.`
+            : `Die drei Minuten sind die Annahmefrist. Bei Ablehnung oder Ablauf verlieren beide bis zu ${E.euro(E.LIVE.duelPenalty)}.`)}
+          <div class="arena-controls">${accepted
+            ? `<button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.a)}">${name(L.a)} gewinnt</button><button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.b)}">${name(L.b)} gewinnt</button>`
+            : `<button class="btn btn-ice" data-action="duel-accept">Annehmen</button><button class="btn btn-ghost" data-action="duel-decline">Ablehnen</button>`}</div>`
+        : `<div class="arena-head"><span class="arena-badge">${icon('envelope')}Auktion</span><div class="arena-vs"><b>${auctionTitle(L)}</b></div></div>
+          ${body(prize, limit + ' Bietet laut. Die Spielleitung trägt das höchste Gebot in der Börse ein.')}
+          <div class="arena-controls"><select class="input" id="auctionWho" aria-label="Wer hat am meisten geboten?">${bidders.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><input class="input" id="auctionBid" inputmode="decimal" autocomplete="off" placeholder="Gebot in €" aria-label="Gebot in Euro"><button class="btn btn-gold" data-action="auction-win">Zuschlag</button><button class="link-btn" data-action="live-cancel">Keiner hat geboten</button></div>`;
       fillIcons(box);
     }
+    if (L.offer) $('#offerLiveValue').textContent = E.euro(E.shareValue(stocks, S.market.events, L.offer, now));
     if (L.sealed) {
-      const done = L.bids || {}, html = stocks.map(s => `<span class="${done[s.id] ? 'done' : ''}">${done[s.id] ? '✓' : '…'} ${esc(s.name)}</span>`).join('');
+      const done = L.bids || {}, html = bidders.map(s => `<span class="${done[s.id] ? 'done' : ''}">${done[s.id] ? '✓' : '…'} ${esc(s.name)}</span>`).join('');
       const bidBox = $('#arenaBids'); if (bidBox && bidBox.dataset.k !== html) { bidBox.innerHTML = html; bidBox.dataset.k = html; }
     }
-    const total = L.end - L.start, left = L.end - now, bidding = L.kind === 'auction' && !L.sealed && left <= 0;
+    const total = L.end - L.start, left = L.end - (accepted ? L.acceptedAt : now), bidding = L.kind === 'auction' && !L.sealed && left <= 0;
     box.classList.toggle('closing', bidding);
     box.querySelector('.arena-bar i').style.width = (Math.max(0, Math.min(1, left / total)) * 100).toFixed(1) + '%';
-    box.querySelector('.arena-time').textContent = L.kind === 'duel' ? `Noch ${waitText(Math.max(0, left))}` : L.sealed ? `Gebote abgeben! Noch ${waitText(Math.max(0, left))} · ${Object.keys(L.bids || {}).length} von ${stocks.length} haben geboten` : left > 0 ? `Bietet jetzt! Noch ${waitText(left)}` : 'Zuschlag: Wer hat am meisten geboten?';
+    box.querySelector('.arena-time').textContent = L.kind === 'duel' ? (accepted ? `Angenommen · Restzeit steht bei ${waitText(left)}` : `Annehmen: noch ${waitText(Math.max(0, left))}`) : L.sealed ? `Gebote abgeben! Noch ${waitText(Math.max(0, left))} · ${Object.keys(L.bids || {}).length} von ${bidders.length} haben geboten` : left > 0 ? `Bietet jetzt! Noch ${waitText(left)}` : 'Zuschlag: Wer hat am meisten geboten?';
+  }
+  function renderPortfolios(stocks, events, now) {
+    const rows = stocks.map(s => {
+      const positions = E.portfolio(stocks, events, s.id, now);
+      if (!positions.length) return '';
+      const lots = positions.map(p => {
+        const name = stocks.find(issuer => issuer.id === p.issuer)?.name || p.issuer;
+        return `${p.shares} von ${p.totalShares} Anteilen (${sharePercent(p)}) von ${esc(name)} · ${E.euro(p.value)}`;
+      });
+      return `<p><b>${esc(s.name)}</b> · ${lots.join(' · ')}</p>`;
+    }).filter(Boolean).join('');
+    $('#marketPortfolios').hidden = !rows;
+    const target = $('#marketLots');
+    if (target.innerHTML !== rows) target.innerHTML = rows;
   }
   function renderMarket() {
     const stocks = S.market.stocks, vag = S.vag.missions?.length > 0, now = Math.min(Date.now(), marketEnd()), open = Date.now() < marketEnd(), events = S.market.events;
@@ -1025,7 +928,8 @@
     $('[data-action="market-undo"]').hidden = !open || !events.some(e => e.code || e.grp);
     $('[data-action="oracle-open"]').hidden = TV || !stocks.length;
     renderOracleLock();
-    renderArena(Math.min(Date.now(), marketEnd()), open);
+    renderArena(now, open);
+    renderPortfolios(stocks, events, now);
     if (!stocks.length) { $('#marketClock').textContent = 'PartyPrint Börse'; $('#marketGrid').replaceChildren(); renderTicker([]); return; }
     const left = !vag ? 0 : Math.max(0, Math.floor((marketEnd() - Date.now()) / 1000));
     $('#marketClock').textContent = !vag ? 'Börse geöffnet' : open ? `Börsenschluss in ${Math.floor(left / 3600)}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}` : 'Börse geschlossen';
@@ -1038,7 +942,7 @@
     if ($('#marketNews').textContent !== line) $('#marketNews').textContent = line;
     marketAlert(events);
     $('#marketKind').textContent = !last ? 'Börse' : { code: 'Mission', classic: 'Classic', bingo: 'Bingo', risk: 'Risiko', duel: 'Duell', auction: 'Auktion', balance: 'Aufholbonus', custom: 'Eigenes Spiel' }[last.type] || 'Eilmeldung';
-    $('#marketNews').parentElement.dataset.dir = !last ? '' : last.type === 'risk' ? (riskDown ? 'down' : 'up') : last.type === 'duel' ? (last.outcome === 'timeout' ? 'down' : 'up') : last.pct > 0 ? 'up' : last.pct < 0 ? 'down' : '';
+    $('#marketNews').parentElement.dataset.dir = !last ? '' : last.type === 'risk' ? (riskDown ? 'down' : 'up') : last.type === 'duel' ? (last.outcome === 'win' ? 'up' : 'down') : last.pct > 0 ? 'up' : last.pct < 0 ? 'down' : '';
     /* Gemeinsame Zeit- und Kursachse, damit man die Aktien vergleichen kann. */
     const t0 = Math.min(now - 60000, ...stocks.map(p => p.joined)), W = 300, H = 100;
     const rows = stocks.map(p => {
@@ -1046,14 +950,14 @@
       for (const e of events) if (e.at > from && e.at <= now && (e.agent === null || e.agent === p.id)) times.push(e.at - 1, e.at);
       times.push(from, now); times.sort((a, b) => a - b);
       const points = times.map(t => [t, E.marketPrice(p.id, events, t, p.joined)]);
-      return { p, points, price: points[points.length - 1][1] };
+      return { p, points, price: points[points.length - 1][1], depot: E.portfolioTotal(stocks, events, p.id, now) };
     });
     const all = rows.flatMap(r => r.points.map(x => x[1])), lo = Math.min(0, ...all), hi = Math.max(20, ...all) * 1.08;
     const x = t => (t - t0) / (now - t0) * W, y = v => H - (v - lo) / (hi - lo) * H;
-    const ranks = E.ranked(rows.map(r => ({ id: r.p.id, points: Math.round(r.price * 100) })));
+    const ranks = E.ranked(rows.map(r => ({ id: r.p.id, points: Math.round((r.price + r.depot) * 100) })));
     const grid = $('#marketGrid');
     grid.dataset.cols = stocks.length <= 4 ? 2 : stocks.length <= 6 ? 3 : 4;
-    grid.innerHTML = rows.map(({ p, points, price }) => {
+    grid.innerHTML = rows.map(({ p, points, price, depot }) => {
       const change = price - E.MARKET.start, dir = Math.round(change) > 0 ? 'up' : Math.round(change) < 0 ? 'down' : 'flat', rank = ranks.find(r => r.id === p.id).rank;
       const next = E.nextRedeem(p.id, events), wait = open && next > now;
       const path = points.map(([t, v], i) => (i ? 'L' : 'M') + x(t).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
@@ -1065,6 +969,7 @@
       return `<article class="stock ${dir}${rank === 1 ? ' is-first' : ''}${moveClass(p.id)}" data-id="${esc(p.id)}">
         <header><span class="stock-rank${rankMove ? ' moved ' + rankMove.dir : ''}"${rankMove ? ` style="animation-delay:-${rankMove.age}ms"` : ''}>${rank}.</span><b>${esc(p.name)}</b><span class="stock-change">${dir === 'up' ? '▲' : dir === 'down' ? '▼' : '■'} ${signedRound(change)}</span></header>
         <div class="stock-price"${moveStyle(p.id)}>${money(shownPrice(p.id, price))}</div>
+        ${depot ? `<small class="stock-depot">Depot ${money(depot)} · Gesamt ${money(price + depot)}</small>` : ''}
         <div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Kursverlauf von ${esc(p.name)}"><defs><linearGradient id="g-${p.id.replace(/[^a-z0-9]/gi, '_')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g0"/><stop offset="1" class="g1"/></linearGradient></defs><path class="area" fill="url(#g-${p.id.replace(/[^a-z0-9]/gi, '_')})" d="${area}"/><line x1="0" x2="${W}" y1="${y(100).toFixed(1)}" y2="${y(100).toFixed(1)}"/><path class="curve" d="${path}"/></svg>${marks}<i class="now" style="${pos(now, price)}"></i></div>
         ${wait ? `<div class="cooldown" role="progressbar" aria-label="Sperre bis zum nächsten Code" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(100 - (next - now) / E.MARKET.cooldown * 100)}"><i style="width:${(100 - (next - now) / E.MARKET.cooldown * 100).toFixed(1)}%"></i></div>` : ''}
         <footer><span>${clock(t0)}</span><span>${!open ? 'Schlusskurs' : wait ? 'Nächster Code in ' + waitText(next - now) : codeOpen(p.id) ? 'Code möglich' : ''}</span><span>${clock(now)}</span></footer></article>`;
@@ -1143,8 +1048,8 @@
       liveSeen = L.id;
       if (Date.now() - L.start < 20000) {
         const name = id => S.market.stocks.find(s => s.id === id)?.name || '';
-        L.kind === 'duel' ? showAlert('gold', '⚔', 'BLITZ-DUELL', `${name(L.a)} gegen ${name(L.b)}`, `Jetzt spielen, sonst verlieren beide ${E.euro(E.LIVE.duelPenalty)}`)
-          : showAlert('gold', '✉', L.sealed ? 'VERDECKTE AUKTION' : 'AUKTION', 'Der geheime Umschlag', L.sealed ? 'Gebt euer Gebot geheim am Laptop ab' : 'Bietet laut in Euro');
+        L.kind === 'duel' ? showAlert('gold', '⚔', 'BLITZ-DUELL', `${name(L.a)} gegen ${name(L.b)}`, `Am Laptop annehmen, sonst verlieren beide bis zu ${E.euro(E.LIVE.duelPenalty)}`)
+          : showAlert('gold', '✉', L.sealed ? 'VERDECKTE AUKTION' : 'AUKTION', auctionTitle(L), L.sealed ? 'Gebt euer Gebot geheim am Laptop ab' : 'Bietet laut in Euro');
       }
     }
     if (!last || alertSeen.has(key(last))) return;
@@ -1158,11 +1063,18 @@
       showAlert(bad ? 'bad' : 'good', bad ? '▼' : '▲', kind[0], kind[1], last.text.replace(/^.*?\(/, '').replace(/\)$/, ''));
     } else if (last.type === 'duel') {
       const pair = events.filter(e => e.grp === last.grp);
-      if (last.outcome === 'timeout') showAlert('bad', '▼', 'GESCHWÄNZT', `${pair.map(e => name(e.agent)).join(' und ')} haben nicht gespielt`, `Beide −${E.euro(E.LIVE.duelPenalty)}`);
+      if (last.outcome === 'timeout' || last.outcome === 'declined') {
+        showAlert('bad', '▼', last.outcome === 'declined' ? 'ABGELEHNT' : 'ZEIT ABGELAUFEN',
+          `${pair.map(e => name(e.agent)).join(' und ')} haben nicht gespielt`, `Beide bis zu −${E.euro(E.LIVE.duelPenalty)}`);
+      }
       else { const loser = pair.find(e => e !== last); showAlert('good', '▲', 'DUELL-SIEG', `${name(last.agent)} schlägt ${name(loser?.agent)}`, `${E.euro(last.euro)} wandern zu ${name(last.agent)}`); }
     } else {
-      const f = last.factor, title = ['NIETE', 'GELD ZURÜCK', 'DOPPELT!', 'DREIFACH!'][f] || 'AUKTION';
-      showAlert(f === 0 ? 'bad' : f === 1 ? 'gold' : 'good', f === 0 ? '▼' : '▲', title, `${name(last.agent)} hat ${E.euro(last.bid)} geboten`, `Im Umschlag: ×${f} · ${last.euro > 0 ? '+' : ''}${E.euro(last.euro)}`);
+      const f = last.factor;
+      const title = last.holding ? 'AKTIENPAKET' : last.outcome === 'cash' ? 'PRÄMIE' : ['NIETE', 'GELD ZURÜCK', 'DOPPELT!', 'DREIFACH!'][f] || 'AUKTION';
+      const detail = last.holding ? `${last.holding.shares} Anteile (${sharePercent(last.holding)}) von ${name(last.holding.issuer)}`
+        : last.outcome === 'cash' ? `Im Umschlag: ${E.euro(last.reward)} · ${signed(last.euro)}`
+        : `Im Umschlag: ×${f} · ${signed(last.euro)}`;
+      showAlert(last.holding || !last.euro ? 'gold' : last.euro < 0 ? 'bad' : 'good', '✉', title, `${name(last.agent)} hat ${E.euro(last.bid)} geboten`, detail);
     }
   }
   function showAlert(tone, glyph, title, sub, small) {
@@ -1286,6 +1198,7 @@
       const mode = src === 'vag' ? 'vag' : src === 'bingo' ? 'bingo' : src === 'boerse' ? 'boerse' : 'classic';
       return '../print/certificate.html?' + new URLSearchParams({
         embed: 1, mode, name: rk[0].name, event: S.settings.eventTitle, date: new Date().toLocaleDateString('de-DE'),
+        ...(mode === 'boerse' && rk.some(p => p.depot > 0) ? { total: 1 } : {}),
         points: mode === 'boerse' ? rk[0].points.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : mode === 'bingo' ? '' : amount(rk[0].points),
         ...(src === 'classic' ? { world: 'Classic · ' + game().name } : {})
       });
@@ -1516,6 +1429,7 @@
     $$('#paceSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.tradePace));
     $$('#rangeSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.tradeRange));
     $$('#auctionSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.auctionMode));
+    $$('#auctionPrizeSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.auctionPrize));
     $('#tradeTuning').hidden = !st.marketAuto;
     $('[data-set="liveAuto"]').disabled = !st.marketAuto;
     E.NOISE.on = !!st.marketAuto;
@@ -1578,7 +1492,12 @@
   const A = {
     go: el => go(el.dataset.to), 'finish-champ':finishChamp,'reset-champ':resetChamp, 'new-vag':resetVag, 'resume-classic':()=>go('classic-play'), 'reset-app':resetApp,
     home: () => { closePrint(); go('menu'); },
-    back: () => go(VIEWS[current]?.back || 'menu'),
+    back: () => go((current === 'boerse' && marketReturnView) || VIEWS[current]?.back || 'menu'),
+    'market-shortcut': () => {
+      if (current === 'boerse') { go(marketReturnView || 'menu'); return; }
+      marketReturnView = current === 'menu' ? null : current;
+      go('boerse');
+    },
     'toggle-motion': () => { S.settings.motion = !S.settings.motion; applySettings(); toast('Animationen ' + (S.settings.motion ? 'an' : 'aus'), 'sparkle'); },
     'open-settings': () => openDrawer(true), 'close-settings': () => openDrawer(false),
     density: el => { S.settings.particles = el.dataset.v; applySettings(); },
@@ -1614,7 +1533,10 @@
     answer: el => answer(el.dataset.kind),
     'end-turn': endTurn,
     'ceremony-classic': () => { if(!S.classic.finished){toast('Spiel noch nicht beendet','clock');return;} S.ceremony = { source: 'classic', ranking: rankingClassic() }; go('ceremony'); },
-    generate, 'confirm-agent': confirmAgent, 'close-briefing': closeBriefing, 'open-briefing': () => briefing(''),
+    'add-vag-agent': addVagAgent,
+    'remove-vag-agent': el => { S.vag.roster.splice(Number(el.dataset.i), 1); renderVagRoster(); },
+    'prepare-vag-start': prepareVagStart, 'confirm-agent': startVagGroup,
+    'close-briefing': closeBriefing, 'open-briefing': () => briefing(),
     'mole-start': () => moleStep(m => { m.phase = 'pass'; }),
     'mole-show': () => moleStep(m => { m.shown = true; }),
     'mole-hide': () => moleStep(moleHide),
@@ -1626,7 +1548,9 @@
     'retry-pack': el => printAgent(+el.dataset.i),
     'preview-pack': el => {
       const i = +el.dataset.i, pack = S.vag.missions?.[i];
-      if (pack) openPrint(PRINT.pack(i), 'Agentenakte · ' + pack.name);
+      if (!pack) return;
+      if (S.settings.previewOnly) printAgent(i);
+      else openPrint(PRINT.pack(i), 'Agentenakte · ' + pack.name);
     },
 
     'toggle-mission': el => { if(Date.now()<new Date(S.vag.end).getTime())return; const r = S.vag.results[el.dataset.p] ||= []; const j = +el.dataset.j; setCaught(el.dataset.p, j, ''); const k = r.indexOf(j); k < 0 ? r.push(j) : r.splice(k, 1); renderEval(); },
@@ -1635,12 +1559,16 @@
     'market-undo': undoCode,
     'live-duel': () => startLive('duel'),
     'live-auction': () => startLive('auction'),
+    'live-shares': () => startLive('auction', 'shares'),
+    'duel-accept': acceptDuel,
+    'duel-decline': () => endUnacceptedDuel(Date.now(), true),
     'duel-win': el => finishDuel(el.dataset.id),
     'auction-win': finishAuction,
     'sealed-bid': sealedSubmit,
     'sealed-reveal': () => { const n = Object.keys(S.market.live?.bids || {}).length; if (!n) { toast('Noch hat niemand geboten', 'x'); return; } if (confirm(`Jetzt aufdecken? ${n} von ${S.market.stocks.length} haben geboten.`)) revealAuction(); },
     auctionMode: el => { S.settings.auctionMode = el.dataset.v; applySettings(); },
-    'live-cancel': () => { if (!S.market.live) return; if (!confirm(S.market.live.kind === 'duel' ? 'Duell abbrechen? Niemand gewinnt oder verliert.' : 'Auktion ohne Zuschlag beenden?')) return; S.market.live = null; persist(); renderMarket(); },
+    auctionPrize: el => { S.settings.auctionPrize = el.dataset.v; applySettings(); },
+    'live-cancel': () => { if (S.market.live?.kind !== 'auction' || !confirm('Auktion ohne Zuschlag beenden?')) return; S.market.live = null; persist(); renderMarket(); },
     'oracle-open': () => { if (!oracleOpen()) { toast(`Das Neujahrsorakel öffnet am ${oracleWhen()}. Noch ${oracleWait()}.`, 'lock'); return; } const box = $('#oraclePick'); if (!box.hidden) { box.hidden = true; return; } box.innerHTML = `<span>${S.settings.previewOnly ? 'Neujahrsorakel anzeigen für:' : 'Neujahrsorakel drucken für:'}</span>${S.market.stocks.map(s => `<button class="chip" data-action="oracle-print" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}<button class="link-btn" data-action="oracle-open">Schließen</button>`; box.hidden = false; },
     'oracle-print': el => { if (!oracleOpen()) { toast(`Das Neujahrsorakel öffnet am ${oracleWhen()}.`, 'lock'); return; } const s = S.market.stocks.find(x => x.id === el.dataset.id); if (s) secretPrint(PRINT.oracle(s), 'Neujahrsorakel · ' + s.name); },
     'market-tv': () => {
@@ -1702,6 +1630,7 @@
       if (Number.isInteger(count) && count >= 1 && count <= 25) S.vag.perPlayer = count;
       S.vag.levels = $$('[name="vagLevel"]:checked').map(input => Number(input.value));
       renderPlan();
+      renderVagRoster();
       renderEnvelopes();
     }
     else if (el.id === 'vagExpose' && !S.vag.missions) S.vag.expose = el.checked;
@@ -1716,10 +1645,8 @@
         S.market.nextLive = 0;
       }
       applySettings();
-      if (key === 'previewOnly') {
-        if (current === 'bingo') renderBingo();
-        if (current === 'vag-setup') renderEnvelopes();
-      }
+      if ((key === 'bingoVerify' || key === 'previewOnly') && current === 'bingo') renderBingo();
+      if (key === 'previewOnly' && current === 'vag-setup') renderEnvelopes();
       if (key === 'marketAuto' && current === 'boerse') renderMarket();
     }
     if (k === 'player' || k === 'team') {
@@ -1735,6 +1662,7 @@
     setCaught(el.dataset.caught, Number(el.dataset.j), el.value); persist(); renderEval();
   });
   document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'agentName') { e.preventDefault(); addVagAgent(); }
     if (e.key === 'Enter' && e.target.id === 'bingoName') { addBingo(); persist(); }
     if (e.key === 'Enter' && e.target.id === 'marketCode') redeemMarket();
     if (e.key === 'Enter' && e.target.id === 'sealedBid') { e.preventDefault(); sealedSubmit(); return; }

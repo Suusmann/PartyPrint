@@ -181,7 +181,7 @@ function catchUpBonus(stocks,events,mission,rng=Math.random){
 function nextRedeem(id,events){return Math.max(0,...events.filter(e=>e.code&&e.agent===id).map(e=>e.at+MARKET.cooldown));}
 /* Live-Aktionen auf dem Fernseher: Blitz-Duell und Auktion, alles in festen Euro-Beträgen. */
 const LIVE={duelMs:3*60000,duelStake:3,duelPenalty:1,auctionMs:90000,sealedMs:3*60000,auctionClaim:5*60000,maxBid:20,every:[20*60000,35*60000],
- factors:[[0,.2],[1,.3],[2,.3],[3,.2]]};
+ factors:[[0,.2],[1,.3],[2,.3],[3,.2]], cash:{min:2,max:14,maxBid:8}, shares:{min:20,max:70,minSupply:200,maxSupply:5000,lowCap:6,threshold:10,highCap:50}};
 const euro=v=>(v<0?'−':'')+Math.abs(v).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 const round2=v=>Math.round(v*100)/100;
 function stockPrice(stocks,events,id,t){const s=stocks.find(x=>x.id===id);return marketPrice(id,events,t,s?s.joined:0);}
@@ -194,12 +194,60 @@ function pickDuel(stocks,events,rng=Math.random){
  return [a.id,b.id];
 }
 function auctionFactor(rng=Math.random){let r=rng();for(const [f,p] of LIVE.factors){if(r<p)return f;r-=p;}return 1;}
-function startLive(kind,stocks,events,games,now,rng=Math.random,sealed=false){
+function shareAvailability(events,issuer,totalShares){
+ const sold=events.reduce((sum,e)=>sum+(e.holding?.issuer===issuer?e.holding.shares:0),0);
+ return Math.max(0,totalShares-sold);
+}
+function shareOffers(stocks,events,now,rng){
+ const terms=LIVE.shares;
+ const prices=stocks.map(s=>({id:s.id,total:s.totalShares,price:round2(bookedPrice(s.id,events,now,s.joined??0))}));
+ const budgets=prices.map(p=>p.price).filter(price=>price>0).sort((a,b)=>a-b);
+ if(budgets.length<2)return [];
+ const lowest=Math.min(...prices.map(p=>p.price));
+ const cap=lowest>=terms.threshold?Math.min(terms.highCap,lowest):round2(Math.min(terms.lowCap,Math.max(.25,budgets[(budgets.length-1)>>1]*.75)));
+ return prices.flatMap(({id,total,price})=>{
+  if(price<=0)return [];
+  const minimumValue=Math.min(.5,cap*.1,price*.15);
+  const lo=total??Math.max(terms.minSupply,Math.ceil(terms.min*(price+cap)/cap));
+  const hi=total??Math.min(terms.maxSupply,Math.floor(terms.max*price/minimumValue));
+  if(hi<lo)return [];
+  const totalShares=total??(lo+Math.floor(rng()*(hi-lo+1)));
+  const min=Math.max(terms.min,Math.ceil(minimumValue*totalShares/price));
+  const max=Math.min(terms.max,shareAvailability(events,id,totalShares),Math.floor(cap*totalShares/(price+cap)+1e-8));
+  return max<min?[]:[{issuer:id,totalShares,cap,min,max}];
+ });
+}
+function shareValue(stocks,events,offer,now){
+ const stock=stocks.find(s=>s.id===offer.issuer);
+ return round2(bookedPrice(offer.issuer,events,now,stock?.joined??0)*offer.shares/offer.totalShares);
+}
+function portfolio(stocks,events,owner,now){
+ const lots=new Map();
+ for(const event of events){
+  if(event.at>now||event.agent!==owner||!event.holding)continue;
+  const {issuer,shares,totalShares}=event.holding;
+  const lot=lots.get(issuer)||{issuer,shares:0,totalShares};
+  lot.shares+=shares;
+  lots.set(issuer,lot);
+ }
+ return [...lots.values()].map(lot=>({...lot,value:shareValue(stocks,events,lot,now)}));
+}
+const portfolioTotal=(stocks,events,owner,now)=>round2(portfolio(stocks,events,owner,now).reduce((sum,lot)=>sum+lot.value,0));
+const auctionLimit=live=>live.offer?live.offer.cap:live.prizeKind==='cash'?LIVE.cash.maxBid:LIVE.maxBid;
+function startLive(kind,stocks,events,games,now,rng=Math.random,sealed=false,prizeMode='factor'){
  const id=kind+'-'+now;
  if(kind==='duel'){const pair=pickDuel(stocks,events,rng);if(!pair)return null;
   return {id,kind,start:now,end:now+LIVE.duelMs,a:pair[0],b:pair[1],game:games[Math.floor(rng()*games.length)]};}
- if(sealed)return {id,kind,sealed:true,bids:{},start:now,end:now+LIVE.sealedMs,factor:auctionFactor(rng)};
- return {id,kind,start:now,end:now+LIVE.auctionMs,factor:auctionFactor(rng)};
+ const pool=prizeMode==='shares'||prizeMode==='mixed'?shareOffers(stocks,events,now,rng):[];
+ const modes=pool.length?['factor','cash','shares']:['factor','cash'];
+ const mode=prizeMode==='mixed'?modes[Math.floor(rng()*modes.length)]:prizeMode;
+ if(mode==='shares'&&!pool.length)return null;
+ const selected=mode==='shares'?pool[Math.floor(rng()*pool.length)]:null;
+ const offer=selected?{issuer:selected.issuer,totalShares:selected.totalShares,cap:selected.cap,shares:selected.min+Math.floor(rng()*(selected.max-selected.min+1))}:null;
+ const prize=offer?{offer}:mode==='cash'
+  ?{prizeKind:'cash',reward:LIVE.cash.min+Math.floor(rng()*(LIVE.cash.max-LIVE.cash.min+1))}
+  :{factor:auctionFactor(rng)};
+ return {id,kind,start:now,end:now+(sealed?LIVE.sealedMs:LIVE.auctionMs),...(sealed?{sealed:true,bids:{}}:{}),...prize};
 }
 /* Duell: Der Gewinner bekommt feste 3 € vom Verlierer (höchstens, was der Verlierer hat). */
 function duelResult(live,winner,stocks,events,now){
@@ -210,38 +258,60 @@ function duelResult(live,winner,stocks,events,now){
  return {stake,events:[{at:now,type:'duel',outcome:'win',lead:true,grp:live.id,agent:winner,pct:stake,euro:stake,text},
   {at:now,type:'duel',outcome:'loss',grp:live.id,agent:loser,pct:-stake,euro:-stake,text}]};
 }
-function duelTimeout(live,stocks,now){
- const name=id=>stocks.find(s=>s.id===id)?.name||id,text=`Duell geschwänzt: ${name(live.a)} und ${name(live.b)} verlieren je ${euro(LIVE.duelPenalty)}.`;
- return [live.a,live.b].map((agent,i)=>({at:now,type:'duel',outcome:'timeout',...(i?{}:{lead:true}),grp:live.id,agent,pct:-LIVE.duelPenalty,text}));
+function duelTimeout(live,stocks,now,declined=false){
+ const name=id=>stocks.find(s=>s.id===id)?.name||id;
+ const reason=declined?'Duell abgelehnt':'Annahmefrist abgelaufen';
+ const text=`${reason}: ${name(live.a)} und ${name(live.b)} verlieren je bis zu ${euro(LIVE.duelPenalty)}.`;
+ return [live.a,live.b].map((agent,i)=>({at:now,type:'duel',outcome:declined?'declined':'timeout',...(i?{}:{lead:true}),grp:live.id,agent,pct:-LIVE.duelPenalty,text}));
 }
-/* Auktion: Der Höchstbietende zahlt sein Gebot und bekommt Gebot × Faktor zurück (×0, ×1, ×2 oder ×3).
-   Höchstgebot für alle gleich 20 €, aber nie mehr als der eigene Kurs. */
+/* Nur das Höchstgebot wird bezahlt. Beim Aktienpaket fließt es an den Verkäufer. */
+const bidMax=(live,stocks,events,id,now)=>{
+ if(!live.offer)return Math.max(0,Math.min(auctionLimit(live),Math.floor(stockPrice(stocks,events,id,now)-MARKET.floor)));
+ const buyer=stocks.find(s=>s.id===id);
+ const amount=Math.max(0,bookedPrice(id,events,now,buyer?.joined??0)-MARKET.floor);
+ const {issuer,shares,totalShares,cap}=live.offer;
+ const stock=stocks.find(s=>s.id===issuer);
+ if(!stock)return 0;
+ const quote=bookedPrice(issuer,events,now,stock.joined??0);
+ const max=Math.min(cap,amount,cap*totalShares/shares-quote);
+ return Math.max(0,Math.floor(max*100+1e-8)/100);
+};
 function auctionResult(live,winner,bid,stocks,events,now){
- const s=stocks.find(x=>x.id===winner);if(!s)return {error:'player'};
+ const offer=live.offer,s=stocks.find(x=>x.id===winner);
+ if(!s||winner===offer?.issuer)return {error:'player'};
  bid=round2(Number(String(bid).replace(',','.')));
- const price=stockPrice(stocks,events,winner,now),max=Math.max(0,Math.min(LIVE.maxBid,Math.floor(price-MARKET.floor)));
+ const max=bidMax(live,stocks,events,winner,now);
  if(!(bid>0))return {error:'bid'};
  if(bid>max)return {error:'max',max};
- const net=round2(bid*(live.factor-1));
- const text=`${s.name} ersteigert den Umschlag für ${euro(bid)}. Drin: ×${live.factor}, also ${net>0?'+':''}${euro(net)}.`;
- return {net,event:{at:now,type:'auction',outcome:'x'+live.factor,lead:true,grp:live.id,agent:winner,pct:net,euro:net,bid,factor:live.factor,text}};
+ const entry={at:now,type:'auction',grp:live.id};
+ if(offer){
+  const seller=stocks.find(x=>x.id===offer.issuer);
+  if(!seller||shareAvailability(events,offer.issuer,offer.totalShares)<offer.shares)return {error:'offer'};
+  const text=`${s.name} kauft ${offer.shares} Anteile von ${seller.name} für ${euro(bid)}. ${seller.name} erhält das Gebot.`;
+  return {net:-bid,event:{...entry,outcome:'shares',lead:true,agent:winner,pct:-bid,euro:-bid,bid,holding:{...offer},text},
+   extra:[{...entry,outcome:'sale',agent:seller.id,pct:bid,euro:bid,text}]};
+ }
+ const cash=live.prizeKind==='cash',reward=cash?live.reward:round2(bid*live.factor);
+ const net=round2(reward-bid),prize=cash?`Prämie ${euro(reward)}`:`×${live.factor}`;
+ const text=`${s.name} ersteigert den Umschlag für ${euro(bid)}. Drin: ${prize}, also ${net>0?'+':''}${euro(net)}.`;
+ return {net,event:{...entry,outcome:cash?'cash':'x'+live.factor,lead:true,agent:winner,pct:net,euro:net,bid,
+  ...(cash?{reward}:{factor:live.factor}),text}};
 }
 /* Verdeckte Auktion: Jede Person gibt am Laptop geheim ein Gebot ab (neu abgeben überschreibt).
    Am Ende gewinnt das höchste Gebot, bei Gleichstand das frühere. Gebote über dem, was jemand inzwischen hat,
    werden auf das Mögliche gekürzt. Alle Gebote werden in der Meldung aufgedeckt. */
-const bidMax=(stocks,events,id,now)=>Math.max(0,Math.min(LIVE.maxBid,Math.floor(stockPrice(stocks,events,id,now)-MARKET.floor)));
 function sealedBid(live,id,bid,stocks,events,now){
  if(now>=live.end)return {error:'closed'};
- if(!stocks.some(s=>s.id===id))return {error:'player'};
+ if(id===live.offer?.issuer||!stocks.some(s=>s.id===id))return {error:'player'};
  bid=round2(Number(String(bid).replace(',','.')));
  if(!(bid>0))return {error:'bid'};
- const max=bidMax(stocks,events,id,now);if(bid>max)return {error:'max',max};
+ const max=bidMax(live,stocks,events,id,now);if(bid>max)return {error:'max',max};
  return {live:{...live,bids:{...live.bids,[id]:{v:bid,at:now}}}};
 }
 function sealedResult(live,stocks,events,now){
  const name=id=>stocks.find(s=>s.id===id)?.name||id;
- const bids=Object.entries(live.bids||{}).filter(([id])=>stocks.some(s=>s.id===id))
-  .map(([id,b])=>({id,v:Math.min(b.v,bidMax(stocks,events,id,now)),at:b.at})).filter(b=>b.v>0)
+ const bids=Object.entries(live.bids||{}).filter(([id])=>id!==live.offer?.issuer&&stocks.some(s=>s.id===id))
+  .map(([id,b])=>({id,v:Math.min(b.v,bidMax(live,stocks,events,id,now)),at:b.at})).filter(b=>b.v>0)
   .sort((x,y)=>y.v-x.v||x.at-y.at);
  if(!bids.length)return null;
  const w=bids[0],r=auctionResult(live,w.id,w.v,stocks,events,now);if(r.error)return null;
@@ -289,13 +359,14 @@ function eveningStats(stocks,events,id,now){
  const times=new Set(history.map(e=>e.at));
  let best=Math.max(MARKET.start,price);
  for(const at of times)best=Math.max(best,bookedPrice(id,history,at,joined));
- const ranks=ranked(stocks.map(s=>({id:s.id,points:Math.round(stockPrice(stocks,events,s.id,now)*100)})));
+ const depot=portfolioTotal(stocks,events,id,now);
+ const ranks=ranked(stocks.map(s=>({id:s.id,points:Math.round((stockPrice(stocks,events,s.id,now)+portfolioTotal(stocks,events,s.id,now))*100)})));
  const bingo=events.filter(e=>e.type==='bingo');
- return {price:round2(price),change:round2(price-MARKET.start),rank:ranks.find(r=>r.id===id)?.rank||0,of:stocks.length,
+ return {price:round2(price),depot,change:round2(price-MARKET.start),rank:ranks.find(r=>r.id===id)?.rank||0,of:stocks.length,
   missions:own.filter(e=>e.type==='code'||e.type==='risk').length,risks:own.filter(e=>e.type==='risk').map(e=>e.outcome),
   bingo:bingo.findIndex(e=>e.agent===id)+1,classic:Math.round(own.filter(e=>e.type==='classic').reduce((v,e)=>v+e.pct,0)),
   duelsWon:own.filter(e=>e.type==='duel'&&e.outcome==='win').length,duelsLost:own.filter(e=>e.type==='duel'&&e.outcome==='loss').length,
-  duelsSkipped:own.filter(e=>e.type==='duel'&&e.outcome==='timeout').length,auctions:own.filter(e=>e.type==='auction').map(e=>e.factor),
+  duelsSkipped:own.filter(e=>e.type==='duel'&&(e.outcome==='timeout'||e.outcome==='declined')).length,auctions:own.filter(e=>e.type==='auction'&&Number.isFinite(e.factor)).map(e=>e.factor),
   best:round2(best)};
 }
 /* Eilmeldung: jede dritte trifft alle. Sonst ist dran, wer am seltensten dran war, und Plus und Minus gleichen sich aus. */
@@ -327,5 +398,5 @@ function marketNews(packs,events,news,now,rng=Math.random){
  const size=open?Math.abs(open.pct):pick([2,3,5]);
  return {at:now,type:'news',agent:pack.id,key,text:key.replace('{n}',pack.name),pct:up?size:-size};
 }
-return {NOISE,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,auctionResult,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,catchUpBonus,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
+return {NOISE,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,auctionLimit,auctionResult,shareValue,portfolio,portfolioTotal,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,catchUpBonus,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
 });

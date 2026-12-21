@@ -168,6 +168,8 @@ body[data-world="vag"] .input:focus { border-color: var(--violet); box-shadow: 0
 .crumb { color: var(--text-3); font: 500 15px/1 var(--font-display); letter-spacing: .04em; padding-left: 16px; border-left: 1px solid var(--line-strong); }
 .crumb:empty { display: none; }
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.market-shortcut { white-space: nowrap; }
+.market-shortcut.has-live { border-color: var(--ice); color: var(--ice); }
 body[data-view="menu"] #btnBack, body[data-view="menu"] .brand-mini, body[data-view="menu"] .crumb { opacity: 0; pointer-events: none; }
 body[data-view="vag-dash"] .topbar { opacity: .25; transition: opacity var(--dur-3); }
 body[data-view="vag-dash"] .topbar:hover { opacity: 1; }
@@ -659,6 +661,13 @@ body.quake .app, body.quake .view-boerse { animation: quake .8s cubic-bezier(.36
 .stock footer { display: flex; justify-content: space-between; gap: 8px; color: var(--text-2); font-size: 13px; white-space: nowrap; }
 .dash-boerse { position: absolute; left: 40px; bottom: 32px; }
 
+.agent-roster-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.stock-depot { color: var(--text-2); padding-block: 4px; }
+.market-portfolios { padding: 10px 16px; }
+.market-portfolios summary { cursor: pointer; font-weight: 600; }
+#marketLots { display: grid; gap: 8px; padding-top: 8px; }
+#marketLots p { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+#auctionPrizeSeg { flex-wrap: wrap; }
 .market-start { display: flex; flex-wrap: wrap; gap: 12px; }
 .custom-panel { width: min(100%, 680px); margin-inline: auto; padding: clamp(20px, 4vw, 36px); }
 .custom-form { display: grid; gap: 20px; }
