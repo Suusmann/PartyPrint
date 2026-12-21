@@ -18,6 +18,7 @@
   <button class="brand-mini" data-action="home" aria-label="Zum Hauptmenü">PARTY<b>PRINT</b></button>
   <div class="crumb" id="crumb"></div>
   <div class="topbar-right">
+    <span class="chip chip-ice" id="previewBadge" hidden>Nur-Vorschau aktiv</span>
     <button class="chip chip-printer" id="printerChip" data-action="open-queue" title="Druckaufträge anzeigen"><i class="dot"></i><span id="printerName">PR40_W</span> · <span id="printerStatus">Nicht geprüft</span><b class="queue-badge" id="queueBadge" hidden>0</b></button>
     <button class="icon-btn" id="btnMotion" data-action="toggle-motion" aria-pressed="true" title="Animationen an/aus"></button>
     <button class="icon-btn" id="btnSettings" data-action="open-settings" title="Einstellungen"></button>
@@ -196,7 +197,7 @@
             <div class="pc-back"><span class="pc-logo">PARTY<b>PRINT</b></span><span class="pc-hint" id="cardHint">Noch keine Karte</span></div>
           </div>
         </div>
-        <button class="btn btn-gold btn-lg btn-block" data-action="draw-card"><span data-icon="printer"></span>Karte ziehen &amp; drucken</button>
+        <button class="btn btn-gold btn-lg btn-block" data-action="draw-card"><span data-icon="printer"></span><span data-preview-label="Karte ziehen &amp; anzeigen">Karte ziehen &amp; drucken</span></button>
         <button class="link-btn link-center" data-action="preview-card"><span data-icon="eye"></span>Kartenvorschau (nur Spielleitung)</button>
       </div>
     </div>
@@ -283,7 +284,7 @@
           <label for="agentName">Dein Name</label>
           <input class="input" id="agentName" maxlength="32" autocomplete="off" placeholder="Namen eingeben">
           <div class="name-picks" id="agentPicks" hidden></div>
-          <button class="btn btn-violet btn-lg btn-block" data-action="generate"><span data-icon="printer"></span>Agentenakte drucken</button>
+          <button class="btn btn-violet btn-lg btn-block" data-action="generate"><span data-icon="printer"></span><span data-preview-label="Agentenakte erstellen">Agentenakte drucken</span></button>
         </div>
         <div class="agent-list" id="agentList"></div>
       </div>
@@ -355,12 +356,12 @@
           <label for="bingoName">Dein Name</label>
           <input class="input" id="bingoName" maxlength="24" autocomplete="off" placeholder="Namen eingeben">
           <div class="name-picks" id="bingoPicks" hidden></div>
-          <button class="btn btn-mint btn-lg btn-block" data-action="bingo-add"><span data-icon="printer"></span>Bingokarte drucken</button>
+          <button class="btn btn-mint btn-lg btn-block" data-action="bingo-add"><span data-icon="printer"></span><span data-preview-label="Bingokarte erstellen">Bingokarte drucken</span></button>
         </div>
         <ol class="steps">
           <li><b>Beobachten.</b> Passiert etwas von deiner Karte, kreuzt du das Feld an. Ein Satz in „Anführungszeichen“ muss fallen, bei „Thema“ muss jemand darüber reden. Der Joker in der Mitte zählt sofort als Kreuz.</li>
           <li><b>Nur andere zählen.</b> Was du selbst tust oder sagst, gilt nicht. Du darfst aber unauffällig nachhelfen.</li>
-          <li><b>„Bingo!“ rufen.</b> Fünf Kreuze in einer Reihe: waagerecht, senkrecht oder schräg. Dann tippst du den Code von deiner Karte in der Börse ein.</li>
+          <li><b>„Bingo!“ rufen.</b> Fünf Kreuze in einer Reihe: waagerecht, senkrecht oder schräg. Zeigt die Reihe der Spielleitung. Nach der Prüfung kannst du den Code in der Börse einlösen.</li>
           <li><b>Kurs.</b> Das erste eingelöste Bingo bringt +4 € auf deine Aktie, das zweite +3 €, jedes weitere +2 €. Bingo ist Glück, Missionen bringen mehr.</li>
         </ol>
       </div>
@@ -378,7 +379,7 @@
         <span class="eyebrow eyebrow-mint">Bingo prüfen</span>
         <h2 class="h1" id="bingoCheckName"></h2>
       </div>
-      <p class="lead">Tippt die Felder an, die auf der Karte angekreuzt sind.</p>
+      <p class="lead">Spielleitung: Tippe die Felder an, die auf der Karte angekreuzt sind.</p>
       <div class="head-actions"><span class="muted" id="bingoState" aria-live="polite"></span><button class="btn btn-mint btn-lg" data-action="bingo-confirm" disabled><span data-icon="trophy"></span>Bingo gilt</button></div>
     </header>
     <div class="bingo-grid" id="bingoGrid"></div>
@@ -478,7 +479,7 @@
     <div class="podium" id="podium"></div>
     <div class="cer-rest" id="cerRest"></div>
     <div class="cer-actions">
-      <button class="btn btn-gold btn-lg" data-action="print-certificate"><span data-icon="printer"></span>Siegerurkunde drucken</button>
+      <button class="btn btn-gold btn-lg" data-action="print-certificate"><span data-icon="printer"></span>Siegerurkunde ansehen</button>
       <button class="btn btn-ghost btn-lg" data-action="replay-ceremony"><span data-icon="sparkle"></span>Nochmal feiern</button>
       <button class="btn btn-ghost btn-lg" data-action="home"><span data-icon="back"></span>Hauptmenü</button>
     </div>
@@ -514,7 +515,7 @@
     </label>
     <div class="label-frame"><iframe id="printFrame" title="Druckvorschau"></iframe></div>
     <div class="modal-foot">
-      <span class="muted small">Im Windows-Host direkter Druck; im Browser Druckdialog.</span>
+      <span class="muted small" id="printModeNote">Im Windows-Host direkter Druck. Im Browser öffnet sich der Druckdialog.</span>
       <button class="btn btn-ghost" data-action="close-print">Schließen</button>
       <button class="btn btn-gold" data-action="do-print"><span data-icon="printer"></span>Drucken</button>
     </div>
@@ -554,7 +555,7 @@
     <div class="modal-foot">
       <span class="muted small" id="briefingNote"></span>
       <button class="btn btn-ghost" data-action="close-briefing" id="briefingClose">Zurück</button>
-      <button class="btn btn-violet" data-action="confirm-agent" id="briefingConfirm"><span data-icon="printer"></span>Verstanden, drucken</button>
+      <button class="btn btn-violet" data-action="confirm-agent" id="briefingConfirm"><span data-icon="printer"></span><span data-preview-label="Verstanden, Vorschau öffnen">Verstanden, drucken</span></button>
     </div>
   </div>
 </div>
@@ -653,6 +654,7 @@
     </div>
     <div class="set-group">
       <span class="label-sm">Drucker</span>
+      <label class="switch-row"><span><b>Nur-Vorschau</b><small>Karten, Akten, Orakel und Urkunden werden am Bildschirm geöffnet. PartyPrint erzeugt dabei keine Druckaufträge.</small></span><input type="checkbox" class="switch" data-set="previewOnly"></label>
       <div class="printer-card">
         <span data-icon="printer"></span>
         <div><b>Inateck PR40_W</b><small>Thermodirekt · 100 × 150 mm · Schwarzweiß</small></div>

@@ -115,7 +115,7 @@ async function checkNight(browser) {
     assert.equal(await frame.locator('.rules li').count(), 5);
     assert.deepEqual(await frame.locator('.order p').allTextContents(), pack.items.map(m => m.t));
   }
-  assert.equal(await page.locator('#envelopes button').count(), 0);
+  assert.equal(await page.locator('#envelopes [data-action="retry-pack"]').count(), 0);
   const packs = (await state()).vag.missions;
   assert.ok(await page.locator('#vagMissionCount').isDisabled());
   assert.ok(await page.locator('[name=vagLevel]').first().isDisabled());
@@ -310,7 +310,7 @@ async function checkNight(browser) {
   assert.notDeepEqual(bingo[0].cells, bingo[1].cells);
   const printed = packs.flatMap(p => p.items.map(m => m.code)).concat(bingo.map(p => p.code));
   assert.ok(bingo.every(p => /^[A-Z2-9]{4}$/.test(p.code)) && new Set(printed).size === printed.length);
-  assert.equal(await page.locator('[data-action="bingo-open"]').count(), 0);
+  assert.equal(await page.locator('[data-action="bingo-open"]').count(), 2);
   assert.equal(await page.locator('[data-action="bingo-ceremony"]').count(), 0);
   const stocksBefore = (await state()).market.stocks.length;
   await click('bingo-reset');
@@ -486,9 +486,91 @@ async function checkCustomGame(browser) {
   }
 }
 
+
+async function checkPreviewBingo(browser) {
+  const page = await browser.newPage();
+  const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('pp.session.v3')));
+  const go = async route => {
+    await page.evaluate(route => { location.hash = route; }, route);
+    await page.locator('.view[data-view="' + route + '"].active').waitFor();
+  };
+  const button = action => page.locator('[data-action="' + action + '"]:visible');
+  const redeem = async code => { await page.locator('#marketCode').fill(code); await button('market-code').click(); };
+  const closePreview = () => page.locator('#printModal button.icon-btn[data-action="close-print"]').click();
+
+  try {
+    page.on('dialog', d => d.accept());
+    await page.addInitScript(() => { window.print = () => { document.documentElement.dataset.printRequested = 'yes'; }; });
+    await page.clock.install({ time: new Date('2026-12-31T20:00:00+01:00') });
+    await page.goto(app + '?motion=0#bingo');
+    await page.locator('#btnSettings').click();
+    const mode = page.locator('[data-set="previewOnly"]');
+    assert.equal(await mode.isChecked(), false);
+    await mode.check();
+    await page.locator('#settings button[data-action="close-settings"]').click();
+    for (const name of ['Paul', 'Susan']) {
+      await page.locator('#bingoName').fill(name);
+      await button('bingo-add').click();
+      const frame = page.frameLocator('#printFrame');
+      await frame.locator('.title span').filter({ hasText: name }).waitFor();
+      assert.equal(await frame.locator('.cell').count(), 25);
+      assert.ok(await button('do-print').count() === 0);
+      assert.equal(await page.locator('#secretPrintFrame').getAttribute('src'), null);
+      await closePreview();
+    }
+    await page.reload();
+    assert.ok(await page.locator('#previewBadge').isVisible());
+    const approve = async name => {
+      await go('bingo');
+      await page.locator('.bingo-player').filter({ hasText: name }).getByRole('button', { name: 'Bingo prüfen' }).click();
+      for (let i=0; i<5; i++) {
+        assert.ok(await button('bingo-confirm').isDisabled());
+        await page.locator('[data-action="bingo-mark"][data-i="' + i + '"]').click();
+      }
+      await button('bingo-confirm').click();
+      await go('boerse');
+    };
+    const first = (await state()).bingo.players;
+    await go('boerse');
+    await redeem(first[0].code);
+    assert.equal((await state()).market.events.length, 0);
+    await approve('Paul');
+    await redeem(first[0].code);
+    await approve('Susan');
+    await redeem(first[1].code);
+    await go('bingo');
+    await button('bingo-reset').click();
+    await page.clock.fastForward(6 * 60000);
+    const second = (await state()).bingo.players;
+    await approve('Paul');
+    await redeem(second[0].code);
+    await approve('Susan');
+    await redeem(second[1].code);
+    await button('market-undo').click();
+    assert.deepEqual((await state()).bingo.players.map(p => p.place), [1, 0]);
+    assert.equal((await state()).market.events.find(e => e.code === second[0].code).pct, 4);
+    await go('templates');
+    await page.locator('.tpl').filter({ has: page.getByRole('heading', { name: 'Börsen-Siegerurkunde', exact: true }) }).getByRole('button', { name: 'Vorschau' }).click();
+    assert.equal(await page.frameLocator('#printFrame').locator('#points').textContent(), '127,40');
+    await closePreview();
+    await page.locator('#btnSettings').click();
+    await mode.uncheck();
+    await page.locator('#settings button[data-action="close-settings"]').click();
+    await go('bingo');
+    await page.locator('#bingoName').fill('Mara');
+    await button('bingo-add').click();
+    await page.frameLocator('#secretPrintFrame').locator('html[data-print-requested=yes]').waitFor();
+    assert.ok(await page.locator('#printModal').isHidden());
+    console.log('PASS: Nur-Vorschau ohne Druckdialog, normaler Druckpfad, Bingo-Prüfung, aktuelle Ränge und Urkundenvorlage.');
+  } finally {
+    await page.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, headless: true });
   try {
+    await checkPreviewBingo(browser);
     await checkCustomGame(browser);
     await checkMarketControls(browser);
     if (process.env.PARTYPRINT_MARKET_ONLY !== '1') await checkNight(browser);

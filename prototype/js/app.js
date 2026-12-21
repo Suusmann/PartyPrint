@@ -24,7 +24,7 @@
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const defaultState = () => ({
-    settings: { motion: !reduced, particles: 'mid', fireworks: true, liveAuto: true, marketAuto: false, balanceBonus: false, tradePace: 'normal', tradeRange: 'normal', auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
+    settings: { motion: !reduced, particles: 'mid', fireworks: true, liveAuto: true, marketAuto: false, balanceBonus: false, previewOnly: false, tradePace: 'normal', tradeRange: 'normal', auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
     classic: {
       gameId: 'erklaer', mode: 'single',
       players: D.classicPlayers.map((n, i) => ({ id: 'p' + i, name: n, tone: TONES[i % 6] })),
@@ -604,9 +604,10 @@
   function renderEnvelopes() {
     const m=S.vag.missions||[];
     $('#envelopes').innerHTML=m.map((pk,i)=>{
-      const state = {pending:'Druck angefordert',submitted:'An Windows übergeben',failed:'Druck nicht gestartet',unknown:'Druckausgang prüfen',browser:'Druckdialog angefordert'}[pk.printState] || 'versiegelt';
-      const retry = pk.printState === 'failed' ? `<button class="btn btn-ghost btn-sm" data-action="retry-pack" data-i="${i}">${icon('printer')}Druck starten</button>` : '';
-      return `<div class="envelope" style="--i:${i}"><span class="seal">${icon('lock')}</span><b>${esc(pk.name)}</b><small>${pk.items.length} ${pk.items.length === 1 ? 'Mission' : 'Missionen'} · ${state}</small>${retry}</div>`;
+      const state = {pending:'Druck angefordert',submitted:'An Windows übergeben',failed:'Druck nicht gestartet',unknown:'Druckausgang prüfen',preview:'Vorschau geöffnet',browser:'Druckdialog angefordert'}[pk.printState] || 'versiegelt';
+      const preview = `<button class="btn btn-ghost btn-sm" data-action="preview-pack" data-i="${i}">${icon('eye')}Vorschau</button>`;
+      const retry = !S.settings.previewOnly && ['failed', 'preview'].includes(pk.printState) ? `<button class="btn btn-ghost btn-sm" data-action="retry-pack" data-i="${i}">${icon('printer')}Druck starten</button>` : '';
+      return `<div class="envelope" style="--i:${i}"><span class="seal">${icon('lock')}</span><b>${esc(pk.name)}</b><small>${pk.items.length} ${pk.items.length === 1 ? 'Mission' : 'Missionen'} · ${state}</small><div class="bingo-actions">${preview}${retry}</div></div>`;
     }).join('');
     $('#packCount').textContent=m.length+'/'+S.vag.targetCount+' Agenten';
     $('#btnDash').disabled=m.length<2;
@@ -692,12 +693,20 @@
     joinMarket([pack.name], 'vag');
     $('#agentName').value='';persist();renderVagSetup();
     printAgent(packs.length);
-    $('#agentName').focus();
+    if (!S.settings.previewOnly) $('#agentName').focus();
   }
   function printAgent(i) {
     if (printRequest) { toast('Bitte warte auf den aktuellen Druckauftrag.','printer'); return; }
     const pack = S.vag.missions?.[i];
-    if (!pack || pack.printState && pack.printState !== 'failed') return;
+    if (!pack) return;
+    if (S.settings.previewOnly) {
+      if (!pack.printState) pack.printState = 'preview';
+      persist();
+      renderEnvelopes();
+      openPrint(PRINT.pack(i), 'Agentenakte · ' + pack.name);
+      return;
+    }
+    if (pack.printState && !['failed', 'preview'].includes(pack.printState)) return;
     pack.printState = nativePrinter ? 'pending' : 'browser';
     persist();
     renderEnvelopes();
@@ -772,8 +781,8 @@
     const players = S.bingo.players;
     $('#bingoCount').textContent = players.length + (players.length === 1 ? ' Karte' : ' Karten');
     $('#bingoList').innerHTML = players.map((p, i) => `<div class="envelope bingo-player${p.place ? ' won' : ''}" style="--i:${i}">
-      <b>${esc(p.name)}</b><small>${p.place ? `${p.place}. Bingo um ${p.time} Uhr · +${E.bingoPct(p.place)} € an der Börse` : 'spielt mit'}</small>
-      <div class="bingo-actions">${p.place || p.code ? '' : `<button class="btn btn-mint btn-sm" data-action="bingo-open" data-id="${p.id}">${icon('check')}Bingo prüfen</button>`}<button class="btn btn-ghost btn-sm" data-action="bingo-print" data-id="${p.id}" aria-label="Karte von ${esc(p.name)} drucken">${icon('printer')}${p.fresh ? 'Neue Karte drucken' : 'Nochmal drucken'}</button></div></div>`).join('');
+      <b>${esc(p.name)}</b><small>${p.place ? `${p.place}. Bingo um ${p.time} Uhr · +${E.bingoPct(p.place)} € an der Börse` : p.checked ? 'Reihe bestätigt · Code kann eingelöst werden' : 'spielt mit'}</small>
+      <div class="bingo-actions">${p.place || p.checked ? '' : `<button class="btn btn-mint btn-sm" data-action="bingo-open" data-id="${p.id}">${icon('check')}Bingo prüfen</button>`}<button class="btn btn-ghost btn-sm" data-action="bingo-print" data-id="${p.id}" aria-label="Karte von ${esc(p.name)} ${S.settings.previewOnly ? 'anzeigen' : 'drucken'}">${icon(S.settings.previewOnly ? 'eye' : 'printer')}${S.settings.previewOnly ? 'Karte anzeigen' : p.fresh ? 'Neue Karte drucken' : 'Nochmal drucken'}</button></div></div>`).join('');
     $('[data-action="bingo-reset"]').hidden = !players.length;
     namePicks($('#bingoPicks'), players.map(p => p.name), 'bingoName');
   }
@@ -798,11 +807,15 @@
     $('[data-action="bingo-confirm"]').disabled = !line;
   }
   function confirmBingo() {
-    const p = bingoOpen(); if (!p || p.place || !E.bingoLine(p.marked)) return;
-    p.place = S.bingo.players.filter(x => x.place).length + 1;
-    /* Karten aus älteren Versionen haben keinen Code: Dort steigt der Kurs wie bisher sofort. */
-    if (!p.code) moveMarket([p.name], 'bingo', E.bingoPct(p.place), `${p.name} hat ein Bingo.`);
-    p.time = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const p = bingoOpen(); if (!p || p.place || p.checked || !E.bingoLine(p.marked)) return;
+    if (p.code) {
+      p.checked = true;
+    } else {
+      /* Karten aus älteren Versionen ohne Code werden direkt gewertet. */
+      p.place = S.bingo.players.filter(x => x.place).length + 1;
+      p.time = clock(Date.now());
+      moveMarket([p.name], 'bingo', E.bingoPct(p.place), `${p.name} hat ein Bingo.`);
+    }
     S.bingo.open = null; flash('ok'); toast('Bingo für ' + p.name + '!' + (p.code ? ' Der Börsencode gilt jetzt.' : ''), 'trophy'); go('bingo');
   }
   /* ---------- Silvester-Börse: wer mitspielt, ist eine Aktie – egal in welchem Modus ---------- */
@@ -864,8 +877,8 @@
     $('#customName').focus();
   }
   const marketNames = list => list.flatMap(p => S.classic.mode === 'teams' ? (p.members || []).filter(m => m.trim()) : [p.name]);
-  /* Alle gedruckten Börsencodes. Ein Bingocode gilt sofort: Wer zuerst einlöst, hat das erste Bingo. */
-  const codePacks = () => [...(S.vag.missions || []), ...S.bingo.players.filter(p => p.code).map(p => ({ name: p.name, items: [{ code: p.code, type: 'bingo', pct: E.bingoPct(p.place || S.bingo.players.filter(x => x.place).length + 1), text: `${p.name} hat ein Bingo eingelöst.` }] }))];
+  /* Nach der Kartenprüfung bestimmt die Reihenfolge der Einlösung die Bingo-Plätze. */
+  const codePacks = () => [...(S.vag.missions || []), ...S.bingo.players.filter(p => p.code).map(p => ({ name: p.name, items: [{ code: p.code, type: 'bingo', locked: !p.checked && !p.place, pct: E.bingoPct(p.place || S.bingo.players.filter(x => x.place).length + 1), text: `${p.name} hat ein Bingo eingelöst.` }] }))];
   const codeOpen = id => codePacks().some(p => E.stockId(p.name) === id && p.items.some(m => m.code && !m.locked && !S.market.events.some(e => e.code === m.code)));
   function marketRanking() {
     const now = Math.min(Date.now(), marketEnd());
@@ -954,6 +967,7 @@
     const who = $('#sealedWho')?.value, field = $('#sealedBid'), bid = field?.value || '';
     const r = E.sealedBid(L, who, bid, S.market.stocks, S.market.events, Date.now());
     const name = S.market.stocks.find(s => s.id === who)?.name || '';
+    if (r.error === 'closed') { revealAuction(); toast('Die Gebotszeit ist abgelaufen', 'clock'); return; }
     if (r.error) { toast(r.error === 'max' ? `${name} kann höchstens ${E.euro(r.max)} bieten` : r.error === 'bid' ? 'Bitte ein Gebot in Euro eintippen' : 'Bitte zuerst den Namen wählen', 'x'); field?.focus(); return; }
     S.market.live = r.live; persist(); field.value = ''; toast(`Gebot von ${name} ist verdeckt abgegeben`, 'check'); PP_SOUND.play('pop');
     const sel = $('#sealedWho'), next = [...sel.options].find(o => !r.live.bids[o.value]); if (next) sel.value = next.value;
@@ -1194,8 +1208,7 @@
     const player = e.type === 'bingo' && S.bingo.players.find(p => p.code === e.code);
     if (player) {
       player.place = 0; player.time = '';
-      const order = S.market.events.filter(x => x.type === 'bingo').map(x => x.code);
-      for (const p of S.bingo.players) if (p.place) p.place = order.indexOf(p.code) + 1 || p.place;
+      // Rückgängig entfernt die letzte Buchung. Frühere Plätze derselben Runde behalten ihren Rang.
     }
     persist(); renderMarket(); toast(`Code ${e.code} zurückgenommen`, 'check');
   }
@@ -1224,9 +1237,9 @@
   function resetBingo() {
     if (!confirm('Neue Bingo-Runde: Alle bekommen eine neue Karte mit neuem Code. Die Börse läuft weiter.')) return;
     const taken = [];
-    for (const p of S.bingo.players) { Object.assign(p, { cells: E.bingoCard(D.bingo, Math.random, taken), marked: [], place: 0, time: '', fresh: true, code: E.missionCodes([{}], codePacks())[0].code }); taken.push(...p.cells); }
+    for (const p of S.bingo.players) { Object.assign(p, { cells: E.bingoCard(D.bingo, Math.random, taken), marked: [], checked: false, place: 0, time: '', fresh: true, code: E.missionCodes([{}], codePacks())[0].code }); taken.push(...p.cells); }
     S.bingo.open = null;
-    toast('Neue Runde: Jetzt druckt sich jeder seine neue Karte.', 'printer');
+    toast('Neue Runde: Alle bekommen neue Karten.', 'printer');
     renderBingo();
   }
 
@@ -1301,6 +1314,7 @@
     setTimeout(()=>{if(statusRequest===id){statusRequest=null;printerState('unknown','Keine Statusantwort vom Windows-Host');}},5000);
   }
   function nativePrint(url,title,onResult){
+    if(S.settings.previewOnly)return true;
     if(!nativePrinter)return false;
     if(printRequest){toast('Ein Druckauftrag läuft. Warte auf die Rückmeldung.','printer');return true;}
     const id=newRequestId();printRequest={id,title,onResult};
@@ -1356,7 +1370,7 @@
     const box=$('#queueSent');
     if(!printLog.length){box.innerHTML='<div class="queue-empty">Noch nichts gesendet.</div>';return;}
     box.innerHTML=printLog.map(e=>{const tone=sentTone(e.state);
-      return `<div class="queue-row ${tone}"><i class="dot"></i><div><b>${esc(e.title||'Druck')}</b><small>${clockS(e.at)} · ${esc(sentLabels[e.state]||e.state)}${e.message&&tone==='bad'?' – '+esc(e.message):''}</small></div>${e.url&&e.state!=='sending'?`<button class="btn btn-ghost btn-sm" data-action="queue-resend" data-id="${esc(e.id)}"${printRequest?' disabled':''}>Nochmal senden</button>`:''}</div>`;}).join('');
+      return `<div class="queue-row ${tone}"><i class="dot"></i><div><b>${esc(e.title||'Druck')}</b><small>${clockS(e.at)} · ${esc(sentLabels[e.state]||e.state)}${e.message&&tone==='bad'?' – '+esc(e.message):''}</small></div>${e.url&&e.state!=='sending'?`<button class="btn btn-ghost btn-sm" data-action="queue-resend" data-id="${esc(e.id)}"${printRequest?' disabled':''}>${S.settings.previewOnly ? 'Vorschau' : 'Nochmal senden'}</button>`:''}</div>`;}).join('');
   }
   function renderQueue(r){
     lastQueue=r;
@@ -1382,6 +1396,7 @@
     if(on){openDrawer(false);renderSent();pollQueue();queueTimer=setInterval(()=>{pollQueue();renderSent();},2000);}
   }
   function secretPrint(url,title,onResult){
+    if(S.settings.previewOnly){openPrint(url,title);return;}
     if(nativePrint(url,title,onResult))return;
     logPrint(newRequestId(),url,title,'dialog');
     const frame=$('#secretPrintFrame');frame.onload=()=>{frame.contentWindow.postMessage({type:'partyprint-print'},'*');};
@@ -1400,18 +1415,36 @@
   new ResizeObserver(fitPrintPreview).observe(previewFrame.parentElement);
   function updateCertificatePreview() {
     if (certificateNameField.hidden) return;
-    doPrintButton.disabled = !certificateName.value.trim();
+    doPrintButton.disabled = S.settings.previewOnly || !certificateName.value.trim();
     previewFrame.contentWindow?.postMessage({type:'partyprint-certificate-name',name:certificateName.value},'*');
   }
   certificateName.addEventListener('input', updateCertificatePreview);
+  function previewUrl(url) {
+    const target = new URL(url, location.href);
+    target.searchParams.set('embed', '1');
+    return target.href;
+  }
+  function applyPrintMode() {
+    const preview = S.settings.previewOnly;
+    $('#previewBadge').hidden = !preview;
+    $('#printerChip').hidden = preview;
+    $('#printModeNote').textContent = preview ? 'Nur-Vorschau aktiv. Kein Druckauftrag.' : 'Im Windows-Host direkter Druck. Im Browser öffnet sich der Druckdialog.';
+    doPrintButton.hidden = preview;
+    doPrintButton.disabled = preview || (!certificateNameField.hidden && !certificateName.value.trim());
+    $$('[data-preview-label]').forEach(label => {
+      label.dataset.printLabel ??= label.textContent;
+      label.textContent = preview ? label.dataset.previewLabel : label.dataset.printLabel;
+    });
+  }
   function openPrint(url, title, editableName = false) {
     $('#printTitle').textContent = title;
     certificateName.value = editableName ? S.ceremony.ranking[0].name : '';
     certificateNameField.hidden = !editableName;
-    doPrintButton.disabled = false;
+    applyPrintMode();
     previewFrame.onload = editableName ? updateCertificatePreview : null;
-    previewFrame.src = url;
+    previewFrame.src = previewUrl(url);
     $('#printModal').classList.add('open'); $('#printModal').setAttribute('aria-hidden', 'false');
+    $('#printModal .icon-btn').focus();
   }
   function closePrint() {
     $('#printModal').classList.remove('open'); $('#printModal').setAttribute('aria-hidden', 'true');
@@ -1419,6 +1452,7 @@
     previewFrame.src = 'about:blank';
   }
   function printPreview() {
+    if (S.settings.previewOnly) return;
     let url = previewFrame.getAttribute('src');
     const message = {type:'partyprint-print'};
     if (!certificateNameField.hidden) {
@@ -1441,8 +1475,8 @@
       { t: 'Börsen-Siegerurkunde', d: 'Silvester-Börse', u: '../print/certificate.html?mode=boerse&points=127,40' },
       { t: 'Neujahrsorakel', d: 'Persönliche Prophezeiung aus dem Abend', u: '../print/orakel.html' }
     ];
-    $('#templateRow').innerHTML = tpls.map((x, i) => `<div class="tpl" style="--i:${i}"><div class="tpl-paper"><iframe src="${x.u}${x.u.includes('?') ? '&' : '?'}embed=1" title="${x.t}" loading="lazy"></iframe></div>
-      <h3>${x.t}</h3><span class="muted">${x.d}</span><div class="tpl-actions"><button class="btn btn-ghost btn-sm" data-action="open-tpl" data-u="${x.u}" data-t="${x.t}">${icon('eye')}Vorschau</button><a class="btn btn-ghost btn-sm" href="${x.u}" target="_blank">${icon('file')}Öffnen</a></div></div>`).join('');
+    $('#templateRow').innerHTML = tpls.map((x, i) => `<div class="tpl" style="--i:${i}"><div class="tpl-paper"><iframe src="${previewUrl(x.u)}" title="${x.t}" loading="lazy"></iframe></div>
+      <h3>${x.t}</h3><span class="muted">${x.d}</span><div class="tpl-actions"><button class="btn btn-ghost btn-sm" data-action="open-tpl" data-u="${x.u}" data-t="${x.t}">${icon('eye')}Vorschau</button></div></div>`).join('');
   }
 
   /* ---------- Einstellungen ---------- */
@@ -1487,15 +1521,18 @@
     E.NOISE.on = !!st.marketAuto;
     $('#volumeSeg').classList.toggle('is-off', !st.sound);
     PP_SOUND.setEnabled(st.sound); PP_SOUND.setVolume(st.volume);
+    applyPrintMode();
     if (!TV) store.save(st);
   }
   const openDrawer = on => { $('#settings').classList.toggle('open', on); $('#settings').setAttribute('aria-hidden', !on); };
   function resetApp() {
     if (printRequest) { toast('Bitte warte auf den aktuellen Druckauftrag.','printer'); return; }
-    if (!confirm('Alle Classic-, Vaganten-, Bingo- und Börsen-Spielstände sowie deine PartyPrint-Einstellungen löschen und neu beginnen?')) return;
+    if (!confirm('Alle Classic-, Vaganten-, Bingo- und Börsen-Spielstände sowie deine PartyPrint-Einstellungen löschen und neu beginnen? Der Druckmodus bleibt erhalten.')) return;
     show('menu');
     history.replaceState(null, '', '#menu');
+    const previewOnly = S.settings.previewOnly;
     Object.assign(S, defaultState());
+    S.settings.previewOnly = previewOnly;
     $('#agentName').value = ''; $('#bingoName').value = ''; $('#marketCode').value = '';
     $('#customSetup').reset(); $('#customResult').reset();
     const frame = $('#secretPrintFrame');
@@ -1587,6 +1624,10 @@
     'mole-reveal': moleReveal, 'mole-next': moleNext,
     wrong: el => { const id = el.dataset.p; S.vag.wrong[id] = Math.max(0, (S.vag.wrong[id] || 0) + Number(el.dataset.d)); renderEval(); },
     'retry-pack': el => printAgent(+el.dataset.i),
+    'preview-pack': el => {
+      const i = +el.dataset.i, pack = S.vag.missions?.[i];
+      if (pack) openPrint(PRINT.pack(i), 'Agentenakte · ' + pack.name);
+    },
 
     'toggle-mission': el => { if(Date.now()<new Date(S.vag.end).getTime())return; const r = S.vag.results[el.dataset.p] ||= []; const j = +el.dataset.j; setCaught(el.dataset.p, j, ''); const k = r.indexOf(j); k < 0 ? r.push(j) : r.splice(k, 1); renderEval(); },
     evaluate,
@@ -1600,7 +1641,7 @@
     'sealed-reveal': () => { const n = Object.keys(S.market.live?.bids || {}).length; if (!n) { toast('Noch hat niemand geboten', 'x'); return; } if (confirm(`Jetzt aufdecken? ${n} von ${S.market.stocks.length} haben geboten.`)) revealAuction(); },
     auctionMode: el => { S.settings.auctionMode = el.dataset.v; applySettings(); },
     'live-cancel': () => { if (!S.market.live) return; if (!confirm(S.market.live.kind === 'duel' ? 'Duell abbrechen? Niemand gewinnt oder verliert.' : 'Auktion ohne Zuschlag beenden?')) return; S.market.live = null; persist(); renderMarket(); },
-    'oracle-open': () => { if (!oracleOpen()) { toast(`Das Neujahrsorakel öffnet am ${oracleWhen()}. Noch ${oracleWait()}.`, 'lock'); return; } const box = $('#oraclePick'); if (!box.hidden) { box.hidden = true; return; } box.innerHTML = `<span>Neujahrsorakel drucken für:</span>${S.market.stocks.map(s => `<button class="chip" data-action="oracle-print" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}<button class="link-btn" data-action="oracle-open">Schließen</button>`; box.hidden = false; },
+    'oracle-open': () => { if (!oracleOpen()) { toast(`Das Neujahrsorakel öffnet am ${oracleWhen()}. Noch ${oracleWait()}.`, 'lock'); return; } const box = $('#oraclePick'); if (!box.hidden) { box.hidden = true; return; } box.innerHTML = `<span>${S.settings.previewOnly ? 'Neujahrsorakel anzeigen für:' : 'Neujahrsorakel drucken für:'}</span>${S.market.stocks.map(s => `<button class="chip" data-action="oracle-print" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}<button class="link-btn" data-action="oracle-open">Schließen</button>`; box.hidden = false; },
     'oracle-print': el => { if (!oracleOpen()) { toast(`Das Neujahrsorakel öffnet am ${oracleWhen()}.`, 'lock'); return; } const s = S.market.stocks.find(x => x.id === el.dataset.id); if (s) secretPrint(PRINT.oracle(s), 'Neujahrsorakel · ' + s.name); },
     'market-tv': () => {
       if (nativePrinter) { nativePrinter.postMessage({ type: 'openTv', requestId: newRequestId() }); toast('Börse öffnet sich im eigenen Fenster', 'check'); return; }
@@ -1619,10 +1660,10 @@
     'custom-clear': clearCustomGame,
     'print-certificate': () => openPrint(PRINT.cert(), 'Siegerurkunde', S.ceremony.source === 'vag'),
     'replay-ceremony': () => { renderCeremony(); playCeremony(); },
-    'open-tpl': el => openPrint(el.dataset.u + '?embed=1', el.dataset.t),
+    'open-tpl': el => openPrint(el.dataset.u, el.dataset.t),
     'refresh-printer':refreshPrinter,
     'open-queue':()=>openQueue(!queueOpen()),'close-queue':()=>openQueue(false),
-    'queue-resend':el=>{const e=printLog.find(x=>x.id===el.dataset.id);if(!e?.url)return;if(printRequest){toast('Ein Druckauftrag läuft noch. Kurz warten.','printer');return;}if(!confirm(`„${e.title}“ nochmal drucken?\n\nNur bestätigen, wenn das Etikett wirklich nicht herausgekommen ist.`))return;secretPrint(e.url,e.title);renderSent();},
+    'queue-resend':el=>{const e=printLog.find(x=>x.id===el.dataset.id);if(!e?.url)return;if(S.settings.previewOnly){openQueue(false);openPrint(e.url,e.title);return;}if(printRequest){toast('Ein Druckauftrag läuft noch. Kurz warten.','printer');return;}if(!confirm(`„${e.title}“ nochmal drucken?\n\nNur bestätigen, wenn das Etikett wirklich nicht herausgekommen ist.`))return;secretPrint(e.url,e.title);renderSent();},
     'queue-cancel':el=>{if(!nativePrinter||!confirm('Diesen Auftrag aus der Windows-Warteschlange löschen?'))return;queueRequest=newRequestId();nativePrinter.postMessage({type:'cancelJob',requestId:queueRequest,jobId:Number(el.dataset.id),printerName:S.settings.printerName||undefined});},
     'test-print': () => { openDrawer(false); openPrint('../print/classic-card.html?embed=1', 'Testetikett'); },
     'close-print': closePrint,
@@ -1675,6 +1716,10 @@
         S.market.nextLive = 0;
       }
       applySettings();
+      if (key === 'previewOnly') {
+        if (current === 'bingo') renderBingo();
+        if (current === 'vag-setup') renderEnvelopes();
+      }
       if (key === 'marketAuto' && current === 'boerse') renderMarket();
     }
     if (k === 'player' || k === 'team') {

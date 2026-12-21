@@ -194,5 +194,31 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
   const poor=[{at:t-40*min,agent:'niels',pct:-88}],d2={...duel,a:'mara',b:'niels'};assert.ok(E.duelResult(d2,'mara',stocks,poor,at).stake===0);
   const auc={id:'auction-x',kind:'auction',start:t,end:t+1,factor:2};assert.equal(E.auctionResult(auc,'niels',999,stocks,poor,at).max,0);}
  const st=E.eveningStats(stocks,after,duel.a,at);assert.equal(st.duelsWon,1);assert.equal(st.of,4);
+ {
+  const auction={id:'sealed',kind:'auction',sealed:true,start:t,end:t+min,bids:{},factor:2};
+  assert.ok(E.sealedBid(auction,'mara',2,stocks,base,auction.end-1).live);
+  assert.deepEqual(E.sealedBid(auction,'mara',2,stocks,base,auction.end),{error:'closed'});
+  E.NOISE.on=false;
+  const rally=[
+   {at:t-5*min,agent:null,pct:50,type:'news'},
+   {at:t,agent:'paul',pct:3,type:'classic'},
+   {at:t+min,agent:null,pct:8,type:'news'},
+   {at:t+2*min,agent:null,pct:-4,type:'news'},
+   {at:t+4*min,agent:null,pct:99,type:'news'}
+  ];
+  const stats=E.eveningStats([{id:'paul',joined:t}],rally,'paul',t+3*min);
+  assert.equal(stats.price,7);
+  assert.equal(stats.best,11);
+  const empty=stocks.map(s=>({...s,joined:t})),entries=[];
+  let seed=2;
+  const samples=()=>(seed=seed*16807%2147483647)/2147483647;
+  for(let i=1;i<=200;i++){
+   const now=t+i*2*min,trade=E.marketTrade(empty,entries,now,samples);
+   if(trade)entries.push(trade);
+   for(const s of empty)assert.ok(E.stockPrice(empty,entries,s.id,now)<=E.TRADE.cap+.001);
+  }
+  assert.ok(entries.length>20);
+  E.NOISE.on=true;
+ }
  console.log(`PASS: Euro-Börse (Start 0 €, 1/2/3/5/8/12 € je Stufe, gleich viel für alle, nie unter 0 €, Zufall abschaltbar), Blitz-Duell, Auktion (×0–×3, Gebotsgrenze), ${trades.length} faire Händler-Käufe, Orakel-Zahlen.`);
 }

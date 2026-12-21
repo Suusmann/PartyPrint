@@ -231,6 +231,7 @@ function auctionResult(live,winner,bid,stocks,events,now){
    werden auf das Mögliche gekürzt. Alle Gebote werden in der Meldung aufgedeckt. */
 const bidMax=(stocks,events,id,now)=>Math.max(0,Math.min(LIVE.maxBid,Math.floor(stockPrice(stocks,events,id,now)-MARKET.floor)));
 function sealedBid(live,id,bid,stocks,events,now){
+ if(now>=live.end)return {error:'closed'};
  if(!stocks.some(s=>s.id===id))return {error:'player'};
  bid=round2(Number(String(bid).replace(',','.')));
  if(!(bid>0))return {error:'bid'};
@@ -267,8 +268,13 @@ function marketTrade(stocks,events,now,rng=Math.random,live=null,cap=TRADE.cap){
  if(rank===1)buy-=.15;if(rank===stocks.length)buy+=.15;
  buy=Math.min(.9,Math.max(.1,buy));
  const dir=rng()<buy?1:-1;
+ const joined=s.joined??0;
+ const price=bookedPrice(s.id,events,now,joined);
+ const earned=bookedPrice(s.id,events.filter(e=>e.type!=='trade'),now,joined);
+ // Vergleiche gebuchte Kurse, da ein Verkauf an der Nullgrenze weniger als seinen Betrag bewegen kann.
+ const effect=round2(price-earned);
  let pct=Math.round((TRADE.min+rng()*(TRADE.max-TRADE.min))*10)/10;
- pct=Math.min(pct,Math.max(0,dir>0?cap-n:cap+n));
+ pct=round2(Math.min(pct,cap-dir*n,cap-dir*effect,dir<0?price-MARKET.floor:pct));
  if(pct<.1)return null;
  const used=new Set(trades.map(e=>e.trader));let trader;
  do{trader=Array.from({length:3},()=>TRADE_CHARS[Math.floor(rng()*TRADE_CHARS.length)]).join('')+'-'+(100+Math.floor(rng()*900));}while(used.has(trader));
@@ -277,7 +283,12 @@ function marketTrade(stocks,events,now,rng=Math.random,live=null,cap=TRADE.cap){
 }
 /* Zahlen für das Neujahrsorakel. */
 function eveningStats(stocks,events,id,now){
- const own=events.filter(e=>e.agent===id),price=stockPrice(stocks,events,id,now);
+ const joined=stocks.find(s=>s.id===id)?.joined??0;
+ const history=events.filter(e=>e.at>=joined&&e.at<=now&&(e.agent===null||e.agent===id));
+ const own=history.filter(e=>e.agent===id),price=stockPrice(stocks,events,id,now);
+ const times=new Set(history.map(e=>e.at));
+ let best=Math.max(MARKET.start,price);
+ for(const at of times)best=Math.max(best,bookedPrice(id,history,at,joined));
  const ranks=ranked(stocks.map(s=>({id:s.id,points:Math.round(stockPrice(stocks,events,s.id,now)*100)})));
  const bingo=events.filter(e=>e.type==='bingo');
  return {price:round2(price),change:round2(price-MARKET.start),rank:ranks.find(r=>r.id===id)?.rank||0,of:stocks.length,
@@ -285,7 +296,7 @@ function eveningStats(stocks,events,id,now){
   bingo:bingo.findIndex(e=>e.agent===id)+1,classic:Math.round(own.filter(e=>e.type==='classic').reduce((v,e)=>v+e.pct,0)),
   duelsWon:own.filter(e=>e.type==='duel'&&e.outcome==='win').length,duelsLost:own.filter(e=>e.type==='duel'&&e.outcome==='loss').length,
   duelsSkipped:own.filter(e=>e.type==='duel'&&e.outcome==='timeout').length,auctions:own.filter(e=>e.type==='auction').map(e=>e.factor),
-  best:Math.max(MARKET.start,...own.map(e=>round2(marketPrice(id,events,e.at,0))))};
+  best:round2(best)};
 }
 /* Eilmeldung: jede dritte trifft alle. Sonst ist dran, wer am seltensten dran war, und Plus und Minus gleichen sich aus. */
 /* Trägt Personen eines Spielmodus als Aktien ein. Nach 12 Stunden ohne Bewegung beginnt ein neuer Börsenabend. */
