@@ -1784,7 +1784,36 @@
     bingo: renderBingo, 'bingo-check': renderBingoCheck,
     ceremony: renderCeremony, templates: renderTemplates
   };
+  /* ---------- Startseite: Countdown, Live-Börse, Stand der Spielwelten ---------- */
+  let homeTimer = 0;
+  function homeCountdown() {
+    const now = new Date(), box = $('#homeCount'); if (!box) return;
+    if (now.getMonth() === 0 && now.getDate() === 1) { box.innerHTML = '<b>Frohes neues Jahr!</b>'; return; }
+    const target = new Date(now.getFullYear() + 1, 0, 1), left = Math.max(0, target - now);
+    const d = Math.floor(left / 864e5), h = Math.floor(left / 36e5) % 24, m = Math.floor(left / 6e4) % 60, sec = Math.floor(left / 1e3) % 60;
+    const two = n => String(n).padStart(2, '0');
+    const cells = d > 0 ? [[d, d === 1 ? 'Tag' : 'Tage'], [two(h), 'Std'], [two(m), 'Min']] : [[two(h), 'Std'], [two(m), 'Min'], [two(sec), 'Sek']];
+    const html = '<small>Bis Mitternacht</small><div class="hc-cells">' + cells.map(([v, l]) => `<span><b>${v}</b><i>${l}</i></span>`).join('') + '</div>';
+    if (box.innerHTML !== html) box.innerHTML = html;
+  }
+  function renderHome() {
+    homeCountdown();
+    const rank = S.market.stocks.length ? marketRanking().slice(0, 3) : [];
+    $('#homeLive').innerHTML = '<header><span class="live-dot"></span>Börse live</header>' + (rank.length
+      ? '<ol>' + rank.map((r, i) => `<li class="tone-${r.tone}"><em>${i + 1}</em><span class="avatar">${esc(r.name[0] || '?')}</span><b>${esc(r.name)}</b><strong>${money(r.points)}</strong></li>`).join('') + '</ol>'
+      : '<p>Noch keine Aktien. Sobald jemand spielt, steht hier die Rangliste.</p>') +
+      '<button class="btn btn-sm btn-ghost" data-action="rail" data-to="boerse">Alle Kurse</button>';
+    const n = S.market.stocks.length, top = rank[0];
+    const state = {
+      classic: S.classic.players?.length ? `Zuletzt: ${game().name}` : 'Noch nicht gespielt',
+      vag: S.vag.missions?.length ? `${S.vag.missions.length} Agenten im Einsatz` : 'Noch keine Mission',
+      bingo: S.bingo.players.length ? `${S.bingo.players.length} Karten im Spiel` : 'Noch keine Karten',
+      boerse: n ? `${n} Aktien · vorn: ${top.name}` : 'Startet von selbst'
+    };
+    document.querySelectorAll('.world-state').forEach(el => { el.textContent = state[el.dataset.state] || ''; });
+  }
   const ENTER = {
+    menu: () => { renderHome(); clearInterval(homeTimer); homeTimer = setInterval(homeCountdown, 1000); },
     'classic-setup': () => {
       if (focusClassicOptions) (S.classic.untimed ? $('#classicUntimed') : $('#classicSeconds')).focus();
       focusClassicOptions = false;
@@ -1794,6 +1823,7 @@
     ceremony: playCeremony
   };
   const LEAVE = {
+    menu: () => clearInterval(homeTimer),
     'classic-play': () => { stopTimer(); updateTimer(); },
     'classic-mole': () => { if (S.classic.mole) S.classic.mole.shown = false; $('#moleStage').replaceChildren(); },
     'vag-dash': () => { clearInterval(S.vag.interval); clearInterval(S.vag.tick); },
@@ -1805,6 +1835,7 @@
   const A = {
     go: el => go(el.dataset.to), 'finish-champ':finishChamp,'reset-champ':resetChamp, 'new-vag':resetVag, 'resume-classic':()=>go('classic-play'), 'reset-app':resetApp,
     home: () => { closePrint(); go('menu'); },
+    rail: el => { closePrint(); go(el.dataset.to); },
     back: () => go((current === 'boerse' && marketReturnView) || VIEWS[current]?.back || 'menu'),
     'market-shortcut': () => {
       if (current === 'boerse') { go(marketReturnView || 'menu'); return; }

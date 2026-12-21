@@ -14,6 +14,24 @@
 <canvas id="fx" aria-hidden="true"></canvas>
 
 <!-- ============================ TOPBAR ============================ -->
+<nav class="rail" aria-label="Hauptnavigation">
+  <button class="rail-logo" data-action="rail" data-to="menu" title="Startseite"><span>P</span><b>P</b></button>
+  <div class="rail-items">
+    <button class="rail-item" data-action="rail" data-to="menu" title="Startseite"><span data-icon="star"></span><em>Start</em></button>
+    <button class="rail-item ri-classic" data-action="rail" data-to="classic" title="PartyPrint Classic"><span data-icon="speech"></span><em>Classic</em></button>
+    <button class="rail-item ri-vag" data-action="rail" data-to="vag-setup" title="PartyPrint Vaganten"><span data-icon="mask"></span><em>Vaganten</em></button>
+    <button class="rail-item ri-bingo" data-action="rail" data-to="bingo" title="Party-Bingo"><span data-icon="check"></span><em>Bingo</em></button>
+    <button class="rail-item ri-boerse" data-action="rail" data-to="boerse" title="Silvester-Börse"><span data-icon="bolt"></span><em>Börse</em></button>
+    <i class="rail-sep"></i>
+    <button class="rail-item ri-custom" data-action="rail" data-to="custom-game" title="Eigenes Spiel anlegen"><span data-icon="trophy"></span><em>Eigenes</em></button>
+    <button class="rail-item ri-tpl" data-action="rail" data-to="templates" title="Druckvorlagen"><span data-icon="printer"></span><em>Vorlagen</em></button>
+  </div>
+  <div class="rail-foot">
+    <button class="icon-btn" id="btnMotion" data-action="toggle-motion" aria-pressed="true" title="Animationen an/aus"></button>
+    <button class="icon-btn" id="btnSettings" data-action="open-settings" title="Einstellungen"></button>
+  </div>
+</nav>
+
 <header class="topbar">
   <button class="icon-btn" id="btnBack" data-action="back" aria-label="Zurück"></button>
   <button class="brand-mini" data-action="home" aria-label="Zum Hauptmenü">PARTY<b>PRINT</b></button>
@@ -22,8 +40,6 @@
     <button class="btn btn-ghost btn-sm market-shortcut" id="marketShortcut" data-action="market-shortcut" hidden>Zur Börse</button>
     <span class="chip chip-ice" id="previewBadge" hidden>Nur-Vorschau aktiv</span>
     <button class="chip chip-printer" id="printerChip" data-action="open-queue" title="Druckaufträge anzeigen"><i class="dot"></i><span id="printerName">PR40_W</span> · <span id="printerStatus">Nicht geprüft</span><b class="queue-badge" id="queueBadge" hidden>0</b></button>
-    <button class="icon-btn" id="btnMotion" data-action="toggle-motion" aria-pressed="true" title="Animationen an/aus"></button>
-    <button class="icon-btn" id="btnSettings" data-action="open-settings" title="Einstellungen"></button>
   </div>
 </header>
 
@@ -37,7 +53,9 @@
         <h1 class="logo-word"><span class="lw-a">PARTY</span><span class="lw-b">PRINT</span></h1>
         <div class="logo-perf"><span id="eventTitle">Silvester 2026</span><i></i><span>Party Edition</span></div>
       </div>
+      <div class="home-count" id="homeCount" aria-live="off"></div>
     </div>
+    <aside class="home-live" id="homeLive" aria-label="Börse live"></aside>
 
     <div class="worlds">
       <button class="world world-classic" data-action="go" data-to="classic">
@@ -46,7 +64,7 @@
           <div class="fan-card c2"><span>★</span></div>
           <div class="fan-card c3"><span>60</span></div>
         </div>
-        <span class="world-tag">Spielwelt 1</span>
+        <span class="world-tag">Spielwelt 1</span><small class="world-state" data-state="classic"></small>
         <h2>PartyPrint <strong>Classic</strong></h2>
         <p>Minispiele, Erklärspiele und Wettbewerbe – Runde für Runde, mit gedruckten Karten.</p>
         <span class="world-cta">Spielen <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
@@ -61,7 +79,7 @@
           </div>
           <div class="scan"></div>
         </div>
-        <span class="world-tag">Spielwelt 2</span>
+        <span class="world-tag">Spielwelt 2</span><small class="world-state" data-state="vag"></small>
         <h2>PartyPrint <strong>Vaganten</strong></h2>
         <p>Geheime Missionen für den gesamten Partyabend. Niemand weiß, wer was vorhat.</p>
         <span class="world-cta">Mission starten <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
@@ -69,7 +87,7 @@
 
       <button class="world world-bingo" data-action="go" data-to="bingo">
         <div class="world-art" aria-hidden="true"><div class="bingo-art"><i></i><i></i><i class="on"></i><i></i><i class="on joker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 13.5C7 9.5 5.5 8 2.6 11.5 2.4 5 7 3 9.6 7.2 10 5 10.8 3.8 12 2.8c1.2 1 2 2.2 2.4 4.4C17 3 21.6 5 21.4 11.5 18.5 8 17 9.5 17.5 13.5z"/><circle cx="2.6" cy="12.6" r="1.5"/><circle cx="12" cy="2.2" r="1.5"/><circle cx="21.4" cy="12.6" r="1.5"/><path class="face" d="M7 15.2c0 4.6 2.2 7.3 5 7.3s5-2.7 5-7.3"/><path class="face" d="M9.6 19.2c1.4 1.3 3.4 1.3 4.8 0"/><circle cx="10" cy="16.6" r=".9"/><circle cx="14" cy="16.6" r=".9"/></svg></i><i></i><i class="on"></i><i></i><i></i></div></div>
-        <span class="world-tag">Spielwelt 3</span>
+        <span class="world-tag">Spielwelt 3</span><small class="world-state" data-state="bingo"></small>
         <h2>PartyPrint <strong>Bingo</strong></h2>
         <p>Was passiert heute Abend? Beobachte die Party und hol dir als Erster eine volle Reihe.</p>
         <span class="world-cta">Karten ziehen <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
@@ -77,7 +95,7 @@
 
       <button class="world world-boerse" data-action="go" data-to="boerse">
         <div class="world-art" aria-hidden="true"><svg class="boerse-art" viewBox="0 0 120 90"><path d="M4 76 28 58 46 66 70 34 86 44 114 10"/><path d="M96 10h18v18"/></svg></div>
-        <span class="world-tag">Spielwelt 4</span>
+        <span class="world-tag">Spielwelt 4</span><small class="world-state" data-state="boerse"></small>
         <h2>PartyPrint <strong>Börse</strong></h2>
         <p>Jeder Mitspieler ist eine Aktie. Punkte und Missionen treiben den Kurs.</p>
         <span class="world-cta">Kurse zeigen <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
