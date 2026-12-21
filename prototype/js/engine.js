@@ -92,23 +92,25 @@ function bingoLine(marked){
 }
 const bingoPoints=place=>place?[5,3][place-1]||1:0;
 /* Börse: Wer mehr wagt, gewinnt mehr. Schwere Missionen steigen überproportional, Bingo ist Glück und bringt wenig. */
-const MISSION_PCT=[0,3,5,8,12,16,25];
+/* Belohnungen in Euro, nach Schwierigkeit: Stufe 1–5 = 1, 2, 3, 5, 8 €, Hardcore 12 €. Bingo ist Glück: 4, 3, dann 2 €.
+   Ein Abend bringt so in jedem Modus ähnlich viel: Vaganten ~6 Missionen ≈ 20 €, Classic 15–20 Punkte ≈ 15–20 €. */
+const MISSION_PCT=[0,1,2,3,5,8,12];
 const missionPct=m=>MISSION_PCT[m.d]||0;
-const bingoPct=place=>place?[7,5][place-1]||3:0;
+const bingoPct=place=>place?[4,3][place-1]||2:0;
 /* Börsenrisiko: Zwei normale Missionen pro Akte werden zur Wette. Wer sie einlöst, weiß vorher nicht, was passiert.
-   Volltreffer (35 % Chance): eigene Aktie +2×, alle anderen wackeln (−3 € für den Markt).
-   Börsencrash (25 %): alle Kurse fallen um 8–15 €.  Absturz (25 %): nur die eigene Aktie fällt um 12–20 €.
-   Rallye (15 %): eigene Aktie +1×, alle Kurse +5 €. Im Vergleich zu den anderen lohnt sich das Risiko knapp. */
+   Volltreffer (35 % Chance): eigene Aktie +2×, alle anderen wackeln (−1 € für den Markt).
+   Börsencrash (25 %): alle Kurse fallen um 2–5 €.  Absturz (25 %): nur die eigene Aktie fällt um 3–6 €.
+   Rallye (15 %): eigene Aktie +1×, alle Kurse +2 €. Im Vergleich zu den anderen lohnt sich das Risiko knapp. */
 function markRisk(items,rng=Math.random,count=2){
  const open=shuffled(items.map((m,i)=>i).filter(i=>items[i].d<6),rng).slice(0,count);
  return items.map((m,i)=>open.includes(i)?{...m,risk:true}:m);
 }
 function riskOutcome(mission,rng=Math.random){
  const base=missionPct(mission),roll=rng(),span=(lo,hi)=>lo+Math.round(rng()*(hi-lo));
- if(roll<.35)return {kind:'win',own:base*2,all:-3,text:'Risiko geglückt: {n} räumt ab, der Rest der Börse wackelt.'};
- if(roll<.6)return {kind:'crash',own:0,all:-span(8,15),text:'Börsencrash! {n} hat zu hoch gepokert, alle Kurse fallen.'};
- if(roll<.85)return {kind:'fall',own:-span(12,20),all:0,text:'Risiko geplatzt: Die Aktie von {n} stürzt ab.'};
- return {kind:'rally',own:base,all:5,text:'{n} löst eine Rallye aus, alle Kurse steigen.'};
+ if(roll<.35)return {kind:'win',own:base*2,all:-1,text:'Risiko geglückt: {n} räumt ab, der Rest der Börse wackelt.'};
+ if(roll<.6)return {kind:'crash',own:0,all:-span(2,5),text:'Börsencrash! {n} hat zu hoch gepokert, alle Kurse fallen.'};
+ if(roll<.85)return {kind:'fall',own:-span(3,6),all:0,text:'Risiko geplatzt: Die Aktie von {n} stürzt ab.'};
+ return {kind:'rally',own:base,all:2,text:'{n} löst eine Rallye aus, alle Kurse steigen.'};
 }
 /* Silvester-Börse. Der Kurs ist eine reine Funktion der Zeit: Startwert 0 € + alle Ereignisse in Euro + kleine Schwankung.
    Feste Euro-Beträge statt Prozent: Dieselbe Leistung ist für alle gleich viel wert, egal wie hoch der Kurs schon ist.
@@ -121,14 +123,17 @@ function missionCodes(items,existing=[],rng=Math.random){
  const used=new Set(existing.flatMap(p=>p.items.map(m=>m.code)));
  return items.map(m=>{let code;do{code=Array.from({length:4},()=>CODE_CHARS[Math.floor(rng()*CODE_CHARS.length)]).join('');}while(used.has(code));used.add(code);return {...m,code};});
 }
+/* Leichtes Wackeln der Kurve. Hängt am Zufall-Schalter: aus = die Börse bewegt sich nur durch echte Ereignisse. */
+const NOISE={on:true};
 function marketNoise(id,t){
+ if(!NOISE.on)return 0;
  let h=7;for(const c of String(id))h=(h*31+c.charCodeAt(0))%9973;
- return 1.1*Math.sin(t/41000+h)+.9*Math.sin(t/173000+h*1.7)+1*Math.sin(t/611000+h*2.3);
+ return .4*Math.sin(t/41000+h)+.35*Math.sin(t/173000+h*1.7)+.35*Math.sin(t/611000+h*2.3);
 }
 /* joined: Meldungen von vor dem Eintragen zählen für eine neue Aktie nicht. */
 function marketPrice(id,events,t,joined=0){
  const base=events.reduce((v,e)=>e.at<=t&&e.at>=joined&&(e.agent===null||e.agent===id)?Math.max(MARKET.floor,v+e.pct):v,MARKET.start);
- return Math.max(MARKET.floor,base+marketNoise(id,t)*Math.min(1,Math.max(0,base-MARKET.floor)/30));
+ return Math.max(MARKET.floor,base+marketNoise(id,t)*Math.min(1,Math.max(0,base-MARKET.floor)/5));
 }
 /* Prüft einen Missions- oder Bingocode. Ein Code gilt einmal, pro Person höchstens alle 5 Minuten. */
 function redeemCode(packs,events,input,now,rng=Math.random){
@@ -151,7 +156,7 @@ function redeemCode(packs,events,input,now,rng=Math.random){
 }
 function nextRedeem(id,events){return Math.max(0,...events.filter(e=>e.code&&e.agent===id).map(e=>e.at+MARKET.cooldown));}
 /* Live-Aktionen auf dem Fernseher: Blitz-Duell und Auktion, alles in festen Euro-Beträgen. */
-const LIVE={duelMs:3*60000,duelStake:5,duelPenalty:1,auctionMs:90000,auctionClaim:5*60000,maxBid:50,every:[20*60000,35*60000],
+const LIVE={duelMs:3*60000,duelStake:3,duelPenalty:1,auctionMs:90000,auctionClaim:5*60000,maxBid:20,every:[20*60000,35*60000],
  factors:[[0,.2],[1,.3],[2,.3],[3,.2]]};
 const euro=v=>(v<0?'−':'')+Math.abs(v).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 const round2=v=>Math.round(v*100)/100;
@@ -171,7 +176,7 @@ function startLive(kind,stocks,events,games,now,rng=Math.random){
   return {id,kind,start:now,end:now+LIVE.duelMs,a:pair[0],b:pair[1],game:games[Math.floor(rng()*games.length)]};}
  return {id,kind,start:now,end:now+LIVE.auctionMs,factor:auctionFactor(rng)};
 }
-/* Duell: Der Gewinner bekommt feste 5 € vom Verlierer (höchstens, was der Verlierer hat). */
+/* Duell: Der Gewinner bekommt feste 3 € vom Verlierer (höchstens, was der Verlierer hat). */
 function duelResult(live,winner,stocks,events,now){
  if(winner!==live.a&&winner!==live.b)return {error:'player'};
  const loser=winner===live.a?live.b:live.a,pl=stockPrice(stocks,events,loser,now);
@@ -185,7 +190,7 @@ function duelTimeout(live,stocks,now){
  return [live.a,live.b].map((agent,i)=>({at:now,type:'duel',outcome:'timeout',...(i?{}:{lead:true}),grp:live.id,agent,pct:-LIVE.duelPenalty,text}));
 }
 /* Auktion: Der Höchstbietende zahlt sein Gebot und bekommt Gebot × Faktor zurück (×0, ×1, ×2 oder ×3).
-   Höchstgebot für alle gleich 50 €, aber nie mehr als der eigene Kurs. */
+   Höchstgebot für alle gleich 20 €, aber nie mehr als der eigene Kurs. */
 function auctionResult(live,winner,bid,stocks,events,now){
  const s=stocks.find(x=>x.id===winner);if(!s)return {error:'player'};
  bid=round2(Number(String(bid).replace(',','.')));
@@ -198,13 +203,13 @@ function auctionResult(live,winner,bid,stocks,events,now){
 }
 /* Händler: Unbekannte kaufen und verkaufen kleine Anteile, damit immer Bewegung ist.
    Regeln, damit es fair bleibt:
-   - jeder Handel bewegt nur 0,50–2 €, und pro Person bleibt die Summe aller Händler zwischen −5 € und +5 €
+   - jeder Handel bewegt nur 0,20–1 €, und pro Person bleibt die Summe aller Händler (die „Stimmung“) innerhalb der eingestellten Spanne (Standard ±3 €)
    - ist jemand im Plus, wird eher verkauft, im Minus eher gekauft; der Spitzenreiter wird eher verkauft, der Letzte eher gekauft
    - nie zweimal hintereinander dieselbe Aktie, keine Händler-Kennung doppelt
    - Ruhe während Duell oder Auktion und 2 Minuten nach Crash, Duell, Auktion oder eingelöstem Code */
-const TRADE={every:[90000,240000],min:.5,max:2,cap:5,quiet:120000};
+const TRADE={every:[60000,180000],min:.2,max:1,cap:3,caps:{soft:1.5,normal:3,strong:5},quiet:120000};
 const TRADE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ';
-function marketTrade(stocks,events,now,rng=Math.random,live=null){
+function marketTrade(stocks,events,now,rng=Math.random,live=null,cap=TRADE.cap){
  if(stocks.length<2||live)return null;
  if(events.some(e=>now-e.at<TRADE.quiet&&(e.code||e.grp||e.type==='risk')))return null;
  const trades=events.filter(e=>e.type==='trade'),last=trades[trades.length-1];
@@ -212,13 +217,13 @@ function marketTrade(stocks,events,now,rng=Math.random,live=null){
  const ranks=ranked(stocks.map(s=>({id:s.id,points:Math.round(stockPrice(stocks,events,s.id,now)*100)})));
  const pool=stocks.filter(s=>!last||s.id!==last.agent);
  const s=pool[Math.floor(rng()*pool.length)],n=net(s.id),rank=ranks.find(r=>r.id===s.id).rank;
- let buy=.5-n/(TRADE.cap*2)*.8;
+ let buy=.5-n/(cap*2)*.8;
  if(rank===1)buy-=.15;if(rank===stocks.length)buy+=.15;
  buy=Math.min(.9,Math.max(.1,buy));
  const dir=rng()<buy?1:-1;
  let pct=Math.round((TRADE.min+rng()*(TRADE.max-TRADE.min))*10)/10;
- pct=Math.min(pct,Math.max(0,dir>0?TRADE.cap-n:TRADE.cap+n));
- if(pct<.3)return null;
+ pct=Math.min(pct,Math.max(0,dir>0?cap-n:cap+n));
+ if(pct<.1)return null;
  const used=new Set(trades.map(e=>e.trader));let trader;
  do{trader=Array.from({length:3},()=>TRADE_CHARS[Math.floor(rng()*TRADE_CHARS.length)]).join('')+'-'+(100+Math.floor(rng()*900));}while(used.has(trader));
  const shares=Math.round(pct*(30+rng()*40));
@@ -257,13 +262,13 @@ function leaveMarket(market,mode){
 function marketNews(packs,events,news,now,rng=Math.random){
  const past=events.filter(e=>e.type==='news'),pick=list=>list[Math.floor(rng()*list.length)];
  const fresh=(list,text)=>{const seen=past.map(e=>e.key),left=list.filter(x=>!seen.includes(text(x)));return pick(left.length?left:list);};
- if(past.length%3===2||packs.length<2){const [text,pct]=fresh(news.market,x=>x[0]);return {at:now,type:'news',agent:null,key:text,text,pct};}
+ if(past.length%3===2||packs.length<2){const [text,v]=fresh(news.market,x=>x[0]),pct=Array.isArray(v)?v[0]+Math.round(rng()*(v[1]-v[0])):v;return {at:now,type:'news',agent:null,key:text,text,pct};}
  const own=id=>past.filter(e=>e.agent===id),least=Math.min(...packs.map(p=>own(p.id).length));
  const pack=pick(packs.filter(p=>own(p.id).length===least)),last=own(pack.id);
  const open=last.length%2?last[last.length-1]:null;
  const up=open?open.pct<0:rng()<.5,key=fresh(up?news.up:news.down,x=>x);
- const size=open?Math.abs(open.pct):pick([5,8,10]);
+ const size=open?Math.abs(open.pct):pick([2,3,5]);
  return {at:now,type:'news',agent:pack.id,key,text:key.replace('{n}',pack.name),pct:up?size:-size};
 }
-return {MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,auctionResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
+return {NOISE,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,auctionResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
 });

@@ -24,7 +24,7 @@
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const defaultState = () => ({
-    settings: { motion: !reduced, particles: 'mid', fireworks: true, liveAuto: true, trades: true, tradePace: 'normal', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
+    settings: { motion: !reduced, particles: 'mid', fireworks: true, liveAuto: true, trades: true, tradePace: 'normal', tradeRange: 'normal', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
     classic: {
       gameId: 'erklaer', mode: 'single',
       players: D.classicPlayers.map((n, i) => ({ id: 'p' + i, name: n, tone: TONES[i % 6] })),
@@ -840,9 +840,9 @@
     if (S.settings.trades && stocks.length >= 2 && now < marketEnd()) {
       if (!S.market.nextTrade) S.market.nextTrade = now + E.TRADE.every[0];
       else if (now >= S.market.nextTrade) {
-        const t = E.marketTrade(stocks, S.market.events, now, Math.random, S.market.live);
+        const t = E.marketTrade(stocks, S.market.events, now, Math.random, S.market.live, E.TRADE.caps[S.settings.tradeRange] || E.TRADE.cap);
         if (t) S.market.events.push(t);
-        const pace = { calm: 2, normal: 1, wild: .5 }[S.settings.tradePace] || 1;
+        const pace = { calm: 2, normal: 1, wild: .5 }[S.settings.tradePace] || 1; /* Ruhig 2-6 Min, Normal 1-3 Min, Wild 30-90 Sek */
         S.market.nextTrade = now + (E.TRADE.every[0] + Math.random() * (E.TRADE.every[1] - E.TRADE.every[0])) * pace;
         persist();
       }
@@ -1382,6 +1382,9 @@
     $$('#densitySeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.particles));
     $$('#volumeSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.volume));
     $$('#paceSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.tradePace));
+    $$('#rangeSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.tradeRange));
+    $('#tradeTuning').classList.toggle('is-off', !st.trades);
+    E.NOISE.on = !!st.trades;
     $('#volumeSeg').classList.toggle('is-off', !st.sound);
     PP_SOUND.setEnabled(st.sound); PP_SOUND.setVolume(st.volume);
     store.save(st);
@@ -1443,6 +1446,7 @@
     density: el => { S.settings.particles = el.dataset.v; applySettings(); },
     volume: el => { S.settings.volume = el.dataset.v; applySettings(); PP_SOUND.play('pop'); },
     pace: el => { S.settings.tradePace = el.dataset.v; applySettings(); },
+    range: el => { S.settings.tradeRange = el.dataset.v; applySettings(); },
     'sound-test': () => PP_SOUND.play('win'),
     'countdown-test': () => { S.market.countdownTest = Date.now() + 15000; persist(); openDrawer(false); toast('Test-Countdown: 15 Sekunden bis zum Jahreswechsel', 'clock'); },
     'pick-game': el => pickClassic(el.dataset.id),
@@ -1597,7 +1601,10 @@
     document.addEventListener('dblclick', () => full());
     document.addEventListener('keydown', e => { if (e.key === 'F11' || e.key === 'f') { e.preventDefault(); full(); } else if (e.key === 'Escape') full(false); });
     document.addEventListener('fullscreenchange', () => document.body.classList.toggle('tv-full', !!document.fullscreenElement));
-    window.addEventListener('storage', e => { if (e.key === SESSION_KEY) { loadSession(); if (current === 'boerse') renderMarket(); } });
+    window.addEventListener('storage', e => {
+      if (e.key === 'pp.settings') { Object.assign(S.settings, store.load()); E.NOISE.on = !!S.settings.trades; if (current === 'boerse') renderMarket(); }
+      if (e.key === SESSION_KEY) { loadSession(); if (current === 'boerse') renderMarket(); }
+    });
     setTimeout(() => $('#tvHint').classList.add('gone'), 12000);
   } else { refreshPrinter(); if (nativePrinter) setInterval(refreshPrinter, 4000); }
   setInterval(tickMarket, 1000);

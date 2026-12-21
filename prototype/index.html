@@ -360,7 +360,7 @@
           <li><b>Beobachten.</b> Passiert etwas von deiner Karte, kreuzt du das Feld an. Ein Satz in „Anführungszeichen“ muss fallen, bei „Thema“ muss jemand darüber reden. Der Joker in der Mitte zählt sofort als Kreuz.</li>
           <li><b>Nur andere zählen.</b> Was du selbst tust oder sagst, gilt nicht. Du darfst aber unauffällig nachhelfen.</li>
           <li><b>„Bingo!“ rufen.</b> Fünf Kreuze in einer Reihe: waagerecht, senkrecht oder schräg. Dann tippst du den Code von deiner Karte in der Börse ein.</li>
-          <li><b>Kurs.</b> Das erste eingelöste Bingo bringt +7 € auf deine Aktie, das zweite +5 €, jedes weitere +3 €. Bingo ist Glück, Missionen bringen mehr.</li>
+          <li><b>Kurs.</b> Das erste eingelöste Bingo bringt +4 € auf deine Aktie, das zweite +3 €, jedes weitere +2 €. Bingo ist Glück, Missionen bringen mehr.</li>
         </ol>
       </div>
       <aside class="panel vag-side">
@@ -576,11 +576,33 @@
     </div>
     <div class="set-group">
       <span class="label-sm">Börse</span>
-      <label class="switch-row"><span><b>Duell und Auktion automatisch</b><small>Etwa alle 20–35 Minuten auf dem Fernseher</small></span><input type="checkbox" class="switch" data-set="liveAuto"></label>
-      <label class="switch-row"><span><b>Händler</b><small>Kleine Käufe und Verkäufe, gleichen sich aus</small></span><input type="checkbox" class="switch" data-set="trades"></label>
-      <div class="switch-row"><span><b>Handelstempo</b><small>Wie oft gehandelt wird</small></span>
-        <div class="segmented segmented-sm" id="paceSeg">
-          <button data-action="pace" data-v="calm">Ruhig</button><button data-action="pace" data-v="normal">Normal</button><button data-action="pace" data-v="wild">Wild</button>
+      <details class="market-rules">
+        <summary><span data-icon="info"></span>So rechnet die Börse</summary>
+        <p>Alle starten bei <b>0 €</b>. Gebucht wird in festen Euro-Beträgen, für alle gleich. Kein Kurs fällt unter 0 €.</p>
+        <table>
+          <tr><th>Mission Stufe 1 / 2 / 3 / 4 / 5</th><td>+1 / 2 / 3 / 5 / 8 €</td></tr>
+          <tr><th>Hardcore-Mission</th><td>+12 €</td></tr>
+          <tr><th>Classic, pro Punkt</th><td>+1 €</td></tr>
+          <tr><th>Bingo (1. / 2. / jedes weitere)</th><td>+4 / 3 / 2 €</td></tr>
+          <tr><th>Risikokarte</th><td>doppelt, oder Crash für alle −2 bis −5 €, eigener Absturz −3 bis −6 €, Rallye +2 €</td></tr>
+          <tr><th>Blitz-Duell</th><td>Sieger bekommt 3 € vom Verlierer · nicht gespielt: beide −1 €</td></tr>
+          <tr><th>Auktion</th><td>Gebot bis 20 €, zurück ×0, ×1, ×2 oder ×3</td></tr>
+          <tr><th>Eilmeldung für eine Person</th><td>±2, 3 oder 5 €, gleicht sich je Person wieder aus</td></tr>
+          <tr><th>Eilmeldung für alle</th><td>zufällig, z. B. Crash −5 bis −15 €</td></tr>
+        </table>
+      </details>
+      <label class="switch-row"><span><b>Duell und Auktion automatisch</b><small>Etwa alle 20–35 Minuten erscheint auf dem Fernseher ein Blitz-Duell oder eine Auktion. Den Sieger tippst du am Laptop in der Börse an. Aus: nur auf Knopfdruck.</small></span><input type="checkbox" class="switch" data-set="liveAuto"></label>
+      <label class="switch-row"><span><b>Zufall an der Börse</b><small>Unbekannte Händler kaufen und verkaufen kleine Anteile (0,20–1 €), und die Kurve wackelt leicht. Im Schnitt gleicht sich das für alle aus. Aus: Kurse bewegen sich nur durch Spiele, Eilmeldungen, Duell und Auktion.</small></span><input type="checkbox" class="switch" data-set="trades"></label>
+      <div class="trade-tuning" id="tradeTuning">
+        <div class="switch-row"><span><b>Handelstempo</b><small>Wie oft ein Händler zugreift: Ruhig alle 2–6 Min, Normal alle 1–3 Min, Wild alle 30–90 Sek.</small></span>
+          <div class="segmented segmented-sm" id="paceSeg">
+            <button data-action="pace" data-v="calm">Ruhig</button><button data-action="pace" data-v="normal">Normal</button><button data-action="pace" data-v="wild">Wild</button>
+          </div>
+        </div>
+        <div class="switch-row"><span><b>Zufallsspanne</b><small>So weit können die Händler einen Kurs höchstens hoch- oder runterschieben. Wer oben ist, rutscht eher ab, wer unten ist, steigt eher.</small></span>
+          <div class="segmented segmented-sm" id="rangeSeg">
+            <button data-action="range" data-v="soft">±1,50 €</button><button data-action="range" data-v="normal">±3 €</button><button data-action="range" data-v="strong">±5 €</button>
+          </div>
         </div>
       </div>
     </div>

@@ -29,12 +29,13 @@ window.PP_DATA.marketNews = {
     'Verwechslung an der Börse: {n} wird verkauft.'
   ],
   market: [
-    ['Börsencrash! Alle Kurse brechen ein.', -30],
-    ['Raketenstart: Alle Kurse steigen.', 20],
-    ['Das Buffet ist leer. Alle Kurse fallen.', -10],
-    ['Partystimmung auf dem Höhepunkt: Alle Kurse steigen.', 15],
-    ['Kurzer Stromausfall an der Börse. Alle Kurse fallen.', -15],
-    ['Das neue Jahr kommt näher: Alle Kurse steigen.', 10]
+    /* Betrag in Euro; [von, bis] wird bei jeder Meldung zufällig gewürfelt. */
+    ['Börsencrash! Alle Kurse brechen ein.', [-15, -5]],
+    ['Raketenstart: Alle Kurse steigen.', [4, 8]],
+    ['Das Buffet ist leer. Alle Kurse fallen.', [-5, -2]],
+    ['Partystimmung auf dem Höhepunkt: Alle Kurse steigen.', [3, 6]],
+    ['Kurzer Stromausfall an der Börse. Alle Kurse fallen.', [-6, -3]],
+    ['Das neue Jahr kommt näher: Alle Kurse steigen.', [2, 5]]
   ]
 };
 

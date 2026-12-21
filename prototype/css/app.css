@@ -968,3 +968,14 @@ button.chip-printer:hover { border-color: var(--gold); }
 .queue-empty.ok { color: var(--ok); }
 @keyframes queuePulse { 50% { opacity: .35; } }
 .no-motion .queue-row.busy > .dot { animation: none; }
+
+/* Börsen-Einstellungen: Rechenregeln und Zufall */
+.market-rules { margin: 4px 0 6px; padding: 10px 12px; border-radius: var(--r-sm); background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .06); }
+.market-rules summary { cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--gold); }
+.market-rules summary svg { width: 18px; height: 18px; }
+.market-rules p { margin: 10px 0 8px; font-size: 13.5px; color: var(--text-2); }
+.market-rules table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.market-rules th, .market-rules td { padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, .06); text-align: left; vertical-align: top; }
+.market-rules th { font-weight: 500; color: var(--text-2); padding-right: 12px; width: 48%; }
+.market-rules td { font-family: var(--font-mono); font-size: 12.5px; }
+.trade-tuning.is-off { opacity: .45; pointer-events: none; }
