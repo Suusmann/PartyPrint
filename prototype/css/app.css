@@ -754,3 +754,174 @@ body.quake .app, body.quake .view-boerse { animation: quake .8s cubic-bezier(.36
 #classicPicks { margin-bottom: 16px; }
 .name-pick { height: 40px; padding: 0 16px; border-radius: var(--r-pill); border: 1px solid var(--line-strong); background: rgba(255, 255, 255, .06); color: var(--text); font: 600 16px/1 var(--font-display); cursor: pointer; transition: background var(--dur-2), border-color var(--dur-2), transform var(--dur-2) var(--ease-spring); }
 .name-pick:hover, .name-pick:focus-visible { background: rgba(255, 255, 255, .14); border-color: var(--gold); transform: translateY(-2px); }
+
+/* Live-Aktionen: Blitz-Duell und Auktion – ein flaches Band, damit die Kurse sichtbar bleiben */
+.market-live-start { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--text-2); font-size: 14px; }
+.market-live-start small { margin-left: auto; font-size: 13px; }
+.oracle-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--line-strong); background: rgba(255, 255, 255, .04); }
+.oracle-pick > span { color: var(--text-2); margin-right: 4px; }
+.market-arena { --tone: var(--gold); position: relative; flex: none; display: grid; grid-template-columns: minmax(200px, auto) minmax(0, 1fr) auto; align-items: center; gap: 10px 28px; padding: 14px 22px; border-radius: 18px; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--tone) 60%, transparent); background: linear-gradient(100deg, color-mix(in srgb, var(--tone) 16%, rgba(20, 16, 40, .92)), rgba(20, 16, 40, .92) 45%); box-shadow: 0 0 40px -14px var(--tone); animation: arenain .5s cubic-bezier(.2, .8, .2, 1) both; }
+.market-arena::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--tone); box-shadow: 0 0 18px var(--tone); }
+@keyframes arenain { from { opacity: 0; transform: translateY(-8px) scale(.99); } }
+.market-arena.auction { --tone: var(--ice); }
+.arena-head { display: grid; gap: 6px; justify-items: start; min-width: 0; }
+.arena-badge { display: inline-flex; align-items: center; gap: 7px; padding: 4px 12px; border-radius: 99px; background: var(--tone); color: #120e24; font: 800 12px/1 var(--font-display); letter-spacing: .16em; text-transform: uppercase; }
+.arena-badge svg { width: 15px; height: 15px; }
+.arena-vs { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font: 700 26px/1.1 var(--font-display); }
+.arena-vs span { font-size: 13px; color: var(--tone); letter-spacing: .14em; text-transform: uppercase; }
+.arena-body { display: grid; gap: 6px; min-width: 0; }
+.arena-game { font-size: 16px; line-height: 1.35; }
+.arena-meter { display: flex; align-items: center; gap: 12px; }
+.arena-bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.arena-bar i { display: block; height: 100%; border-radius: 3px; background: var(--tone); box-shadow: 0 0 12px var(--tone); transition: width 1s linear; }
+.arena-time { flex: none; font: 600 14px/1 var(--font-display); color: var(--tone); font-variant-numeric: tabular-nums; }
+.market-arena.closing .arena-time { animation: nowpulse 1.2s ease-in-out infinite; }
+.arena-note { font-size: 12.5px; color: var(--text-2); }
+.arena-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; max-width: 560px; }
+.arena-controls .btn { --h: 46px; }
+.arena-controls .input { width: auto; min-width: 130px; height: 46px; }
+.arena-controls #auctionBid { width: 140px; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 1250px) { .market-arena { grid-template-columns: minmax(0, 1fr) auto; } .arena-body { grid-column: 1 / -1; grid-row: 2; } }
+.market-alert.gold { --tone: var(--gold); }
+.stock .chart i.duel { background: #b892ff; } .stock .chart i.auction { background: var(--ice); border-radius: 2px; }
+body.tv .market-live-start, body.tv .oracle-pick, body.tv .arena-controls { display: none !important; }
+body.tv .market-arena { grid-template-columns: auto minmax(0, 1fr); padding: 20px 30px; gap: 12px 40px; }
+body.tv .arena-vs { font-size: clamp(30px, 3vw, 60px); }
+body.tv .arena-game { font-size: clamp(18px, 1.5vw, 30px); }
+body.tv .arena-time { font-size: clamp(16px, 1.3vw, 26px); }
+body.tv .arena-note { font-size: clamp(13px, 1vw, 20px); }
+body.tv .arena-badge { font-size: clamp(13px, 1vw, 20px); }
+body.tv .arena-bar { height: 8px; }
+.no-motion .market-arena { animation: none; }
+/* Laufband der Händler */
+.market-ticker { flex: none; display: flex; align-items: center; gap: 14px; padding: 6px 14px; border-radius: 12px; border: 1px solid var(--line-strong); background: rgba(0, 0, 0, .25); overflow: hidden; }
+.ticker-label { flex: none; font: 700 12px/1 var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); }
+.ticker-window { flex: 1; min-width: 0; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); }
+.ticker-track { display: inline-flex; gap: 36px; white-space: nowrap; animation: ticker var(--ticker-time, 40s) linear infinite; font-size: 15px; font-variant-numeric: tabular-nums; }
+.ticker-track span { color: var(--text-2); }
+.ticker-track i { font-style: normal; margin-right: 6px; }
+.ticker-track .up i, .ticker-track .up b { color: var(--ok); } .ticker-track .down i, .ticker-track .down b { color: var(--bad); }
+@keyframes ticker { to { transform: translateX(-50%); } }
+.no-motion .ticker-track { animation: none; }
+body.tv .market-ticker { font-size: clamp(15px, 1.3vw, 26px); }
+body.tv .ticker-track { font-size: clamp(15px, 1.3vw, 26px); }
+
+/* Bewegte Kurse und Plätze */
+.stock.pulse-up, .stock.pulse-down { animation: stockpulse 1.4s ease-out both; }
+.stock.pulse-up { --pulse: var(--ok); } .stock.pulse-down { --pulse: var(--bad); }
+@keyframes stockpulse { 0% { box-shadow: 0 0 0 2px var(--pulse), 0 0 36px -4px var(--pulse); } 100% { box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent; } }
+.stock.pulse-up .stock-price, .stock.pulse-down .stock-price { animation: pricepop 1.4s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes pricepop { 0% { color: var(--pulse); transform: scale(1.12); transform-origin: left center; } 100% { color: inherit; transform: none; } }
+.stock-rank { display: inline-block; }
+.stock-rank.moved { animation: rankmove 2.4s cubic-bezier(.2, .8, .2, 1) both; }
+.stock-rank.moved.up { --rk: var(--ok); } .stock-rank.moved.down { --rk: var(--bad); }
+@keyframes rankmove { 0% { color: var(--rk); transform: translateY(-6px) scale(1.5); } 30% { color: var(--rk); transform: none; } 100% { color: var(--text-2); } }
+.no-motion .stock.pulse-up, .no-motion .stock.pulse-down, .no-motion .stock-price, .no-motion .stock-rank.moved { animation: none !important; }
+#volumeSeg.is-off { opacity: .4; pointer-events: none; }
+/* Mitternachts-Countdown */
+.countdown { position: fixed; z-index: 90; pointer-events: none; font-family: var(--font-display); animation: cdin .4s cubic-bezier(.2, .8, .2, 1) both; }
+.countdown.out { animation: cdout .5s ease-in both; }
+@keyframes cdin { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+@keyframes cdout { to { opacity: 0; transform: scale(.96); } }
+.countdown.small { right: 24px; bottom: 24px; display: flex; align-items: baseline; gap: 10px; padding: 12px 20px; border-radius: 16px; border: 1px solid var(--gold); background: rgba(14, 10, 30, .92); box-shadow: 0 10px 40px -10px var(--gold); color: var(--text-2); font-size: 16px; }
+.countdown.small b { color: var(--gold); font-size: 36px; line-height: 1; font-variant-numeric: tabular-nums; min-width: 1.3em; text-align: center; }
+.countdown.big, .countdown.party { inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; background: radial-gradient(circle at 50% 45%, rgba(40, 20, 80, .7), rgba(5, 3, 14, .94) 70%); backdrop-filter: blur(6px); }
+.cd-ring { display: grid; place-items: center; width: min(52vh, 52vw); aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--gold); box-shadow: 0 0 80px -10px var(--gold), inset 0 0 60px -20px var(--gold); }
+.cd-ring b { font-size: min(34vh, 34vw); line-height: 1; font-weight: 800; color: #fff; text-shadow: 0 0 40px var(--gold); font-variant-numeric: tabular-nums; animation: cdbeat 1s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes cdbeat { 0% { transform: scale(1.35); opacity: 0; } 25% { opacity: 1; } 100% { transform: scale(1); } }
+.cd-label { font-size: clamp(20px, 3vw, 40px); letter-spacing: .3em; text-transform: uppercase; color: var(--gold); }
+.countdown.party { pointer-events: auto; cursor: pointer; background: radial-gradient(circle at 50% 45%, rgba(60, 30, 110, .82), rgba(5, 3, 14, .95) 70%); backdrop-filter: blur(8px); }
+body.cd-party #fx { z-index: 91; }
+.cd-party { display: grid; justify-items: center; gap: 6px; text-align: center; animation: cdparty 1.2s cubic-bezier(.2, .8, .2, 1) both; }
+.cd-party small { font-size: clamp(22px, 3.2vw, 48px); letter-spacing: .28em; text-transform: uppercase; color: var(--gold); }
+.cd-party b { font-size: clamp(110px, 22vw, 340px); line-height: .9; font-weight: 800; background: linear-gradient(180deg, #fff 20%, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 40px rgba(247, 197, 72, .6)); }
+.cd-party span { font-size: clamp(16px, 1.6vw, 26px); color: var(--text-2); letter-spacing: .1em; }
+@keyframes cdparty { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
+.no-motion .countdown, .no-motion .cd-ring b, .no-motion .cd-party { animation: none !important; }
+
+/* 9 ─ Einheitliches Layout (v2.1) ─────────────────────────────────────────
+   Ein Raster für alle Ansichten: flachere Kopfzeile, Überschrift mit Status-Chip
+   in einer Zeile, kompakte Kacheln. Ziel: mehr Inhalt auf dem Laptop ohne Scrollen. */
+:root { --topbar-h: 64px; --view-x: 32px; }
+.topbar { height: var(--topbar-h); padding: 0 var(--view-x); }
+#stage { inset: var(--topbar-h) 0 0 0; }
+.view { padding: 4px var(--view-x) 28px; gap: var(--sp-5); }
+.view-menu { padding-top: 0; }
+
+/* Kopf: Überschrift links, Kennzeichnung als Chip daneben statt darüber, Aktionen rechts */
+.view-head { align-items: center; gap: 16px; flex-shrink: 0; }
+.view-head > div:first-child { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; row-gap: 6px; min-width: 0; }
+.view-head > div:first-child > .h1 { order: 0; font-size: clamp(28px, 2.3vw, 38px); }
+.view-head > div:first-child > .eyebrow {
+  order: 1; margin: 0; padding: 7px 12px; border-radius: var(--r-pill); letter-spacing: .14em;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent); background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.view-head > div:first-child > :not(.h1):not(.eyebrow) { order: 2; flex-basis: 100%; }
+.view-head .lead { font-size: 16px; max-width: 720px; }
+
+/* Spielkacheln: Symbol links, Text rechts – alle 13 Classic-Spiele passen auf einen Bildschirm */
+.tile-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.tile { min-height: 0; padding: 18px 64px 18px 18px; display: grid; grid-template-columns: 52px minmax(0, 1fr); column-gap: 16px; row-gap: 4px; align-content: start; }
+.tile > * { grid-column: 2; }
+.tile > .tile-icon { grid-column: 1; grid-row: 1 / span 4; width: 52px; height: 52px; margin: 0; border-radius: 14px; }
+.tile-icon .ic { width: 26px; height: 26px; }
+.tile h3 { font-size: 22px; }
+.tile p { font-size: 14.5px; line-height: 1.38; }
+.tile-meta { font-size: 13px; margin-top: 4px; }
+.tile:hover { transform: translateY(-3px); }
+.game-options { top: 12px; right: 12px; width: 38px; height: 38px; }
+.game-choice .tile-sel { top: auto; bottom: 14px; right: 14px; }
+
+/* Karten und Panels: gleiche Innenabstände überall */
+.setup-main, .vag-config, .setup-side, .vag-side { padding: 24px; }
+
+@media (max-width: 1250px) { :root { --view-x: 22px; } }
+/* Kopf-Aktionen und Einleitungstexte: kompakt, rechtsbündig, eine Zeile */
+.view-head > .lead { flex: 1 1 360px; font-size: 15px; color: var(--text-3); max-width: 560px; margin-left: auto; text-align: right; }
+.view-head .btn:not(.seg-btn) { --h: 48px; padding: 0 20px; font-size: 16px; }
+.view-head .head-actions { gap: 10px; }
+.tile-grid { grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); }
+.setup-side, .vag-side { gap: 14px; }
+textarea.input, .input::placeholder { font-size: 15px; }
+.setup-side .label-sm, .setup-main .label-sm, .vag-config .label-sm { margin: 12px 0 8px; }
+.tile { padding: 16px 16px 16px 16px; column-gap: 14px; grid-template-columns: 46px minmax(0, 1fr); }
+.tile > .tile-icon { width: 46px; height: 46px; border-radius: 12px; }
+.tile-icon .ic { width: 23px; height: 23px; }
+.tile .tile-kind, .tile h3 { margin-right: 36px; }
+.tile h3 { font-size: 21px; }
+.tile p { font-size: 14px; line-height: 1.35; }
+.tile.is-selected .tile-meta { padding-right: 84px; }
+.game-choice .tile-sel { bottom: 12px; right: 12px; padding: 6px 9px; font-size: 11px; }
+.game-options { top: 10px; right: 10px; width: 34px; height: 34px; }
+.tile-meta span { white-space: nowrap; }
+
+/* Börse: Name, Änderung und Kurs in einer Zeile – die Kurve bekommt den gewonnenen Platz */
+.stock { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(52px, 1fr) auto; column-gap: 14px; row-gap: 2px; }
+.stock > header { grid-column: 1; grid-row: 1; align-self: center; }
+.stock > .stock-price { grid-column: 2; grid-row: 1; align-self: center; text-align: right; }
+.stock > .chart { grid-column: 1 / -1; grid-row: 2; margin: 8px 0 4px; }
+.stock > :not(header):not(.stock-price):not(.chart) { grid-column: 1 / -1; }
+.market-grid { grid-auto-rows: minmax(120px, 1fr); }
+/* Fernseher: keine Leiste oben, also auch kein Leerraum */
+body.tv #stage { inset: 0; }
+body.tv .view-boerse { padding-top: 18px; gap: 14px; }
+body.tv .stock { grid-template-rows: auto minmax(70px, 1fr) auto; padding: 14px 20px; }
+/* Einstellungen: dichter, damit alle Gruppen mit wenig Scrollen erreichbar sind */
+.drawer-panel { width: 460px; padding: 22px 24px; gap: 4px; }
+.set-group { gap: 4px; padding-bottom: 10px; }
+.switch-row { padding: 6px 0; }
+.switch-row b { font-size: 16px; }
+.switch-row small { font-size: 12.5px; line-height: 1.35; display: block; }
+.set-group .label-sm { margin: 14px 0 4px; }
+/* Links, die wie Knöpfe aussehen, tragen keine Browser-Unterstreichung */
+a.btn { color: var(--text); text-decoration: none; }
+a.btn:hover { color: var(--text); }
+::selection { background: color-mix(in srgb, var(--gold) 45%, transparent); color: #fff; }
+/* Druckvorlagen: kleinere Vorschau, mehr Vorlagen pro Zeile */
+.tpl-paper { width: 255px; height: 382px; }
+.tpl-paper iframe { transform: scale(.6746); }
+.tpl { gap: 10px; }
+.tpl h3 { font-size: 19px; }
+.tpl .muted { font-size: 13px; text-align: center; }
+.template-row { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 28px 16px; }

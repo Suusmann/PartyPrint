@@ -393,10 +393,14 @@
         <label for="marketCode">Mission geschafft oder Bingo? Code von der Karte eintippen.</label>
         <div><input class="input input-mono" id="marketCode" maxlength="6" autocomplete="off" spellcheck="false" placeholder="CODE"><button class="btn btn-ice" data-action="market-code"><span data-icon="check"></span>Einlösen</button></div>
       </div>
-      <div class="market-buttons"><button class="btn btn-ghost" data-action="market-tv"><span data-icon="tv"></span>Fernseher-Fenster</button><button class="btn btn-gold" data-action="market-ceremony" hidden><span data-icon="trophy"></span>Siegerehrung</button></div>
+      <div class="market-buttons"><button class="btn btn-ghost" data-action="market-tv"><span data-icon="tv"></span>Fernseher-Fenster</button><button class="btn btn-ghost" data-action="oracle-open" hidden><span data-icon="sparkle"></span>Neujahrsorakel</button><button class="btn btn-gold" data-action="market-ceremony" hidden><span data-icon="trophy"></span>Siegerehrung</button></div>
       </div>
     </header>
-    <div class="market-news" id="marketLive"><b id="marketKind">Börse</b><span id="marketNews" aria-live="polite"></span><button class="link-btn market-undo" data-action="market-undo" hidden><span data-icon="reset"></span>Letzten Code zurücknehmen</button></div>
+    <div class="market-news" id="marketLive"><b id="marketKind">Börse</b><span id="marketNews" aria-live="polite"></span><button class="link-btn market-undo" data-action="market-undo" hidden><span data-icon="reset"></span>Letzte Buchung zurücknehmen</button></div>
+    <div class="market-ticker" id="marketTicker" hidden></div>
+    <div class="market-live-start" id="liveStart"><span>Live-Aktion auf dem Fernseher:</span><button class="btn btn-ghost btn-sm" data-action="live-duel"><span data-icon="users"></span>Blitz-Duell starten</button><button class="btn btn-ghost btn-sm" data-action="live-auction"><span data-icon="envelope"></span>Auktion starten</button><small id="liveNext"></small></div>
+    <div class="oracle-pick" id="oraclePick" hidden></div>
+    <section class="market-arena" id="marketArena" hidden aria-live="polite"></section>
     <p class="tv-hint" id="tvHint">Fenster auf den Fernseher ziehen, dann doppelklicken für Vollbild.</p>
     <div class="market-grid" id="marketGrid"></div>
     <div class="panel market-empty" id="marketEmpty">
@@ -432,7 +436,7 @@
       </div>
       <span class="eyebrow eyebrow-gold cer-eyebrow" id="cerEyebrow">Sieger:in des Abends</span>
       <h2 class="cer-name" id="cerName">Lisa</h2>
-      <div class="cer-points"><b id="cerPoints">0</b> Punkte</div>
+      <div class="cer-points"><b id="cerPoints">0</b> <span id="cerUnit">Punkte</span></div>
     </div>
     <div class="podium" id="podium"></div>
     <div class="cer-rest" id="cerRest"></div>
@@ -519,6 +523,27 @@
       </div>
     </div>
     <div class="set-group">
+      <span class="label-sm">Ton und Show</span>
+      <label class="switch-row"><span><b>Töne</b><small>Kasse, Gong, Fanfare und Crash. Ist der Fernseher offen, spielt nur er.</small></span><input type="checkbox" class="switch" data-set="sound"></label>
+      <div class="switch-row"><span><b>Lautstärke</b><small><button class="link-btn" data-action="sound-test">Probe hören</button></small></span>
+        <div class="segmented segmented-sm" id="volumeSeg">
+          <button data-action="volume" data-v="low">Leise</button><button data-action="volume" data-v="mid">Mittel</button><button data-action="volume" data-v="high">Laut</button>
+        </div>
+      </div>
+      <label class="switch-row"><span><b>Mitternachts-Countdown</b><small>Letzte Minute groß auf Laptop und Fernseher, dann Feuerwerk</small></span><input type="checkbox" class="switch" data-set="countdown"></label>
+      <button class="btn btn-ghost btn-block" data-action="countdown-test"><span data-icon="clock"></span>Countdown testen (15 Sekunden)</button>
+    </div>
+    <div class="set-group">
+      <span class="label-sm">Börse</span>
+      <label class="switch-row"><span><b>Duell und Auktion automatisch</b><small>Etwa alle 20–35 Minuten auf dem Fernseher</small></span><input type="checkbox" class="switch" data-set="liveAuto"></label>
+      <label class="switch-row"><span><b>Händler</b><small>Kleine Käufe und Verkäufe, gleichen sich aus</small></span><input type="checkbox" class="switch" data-set="trades"></label>
+      <div class="switch-row"><span><b>Handelstempo</b><small>Wie oft gehandelt wird</small></span>
+        <div class="segmented segmented-sm" id="paceSeg">
+          <button data-action="pace" data-v="calm">Ruhig</button><button data-action="pace" data-v="normal">Normal</button><button data-action="pace" data-v="wild">Wild</button>
+        </div>
+      </div>
+    </div>
+    <div class="set-group">
       <span class="label-sm">Party</span>
       <label class="field"><span class="muted small">Anlass (Logo-Untertitel)</span><input class="input" data-set="eventTitle"></label>
     </div>
@@ -551,6 +576,7 @@
 <script src="js/mole.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/fx.js"></script>
+<script src="js/sound.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

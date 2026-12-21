@@ -9,7 +9,7 @@ public partial class MainWindow : Window
 {
     private static readonly Uri Home = new("https://partyprint.local/prototype/index.html");
     private static readonly HashSet<string> Templates = new(StringComparer.Ordinal)
-    { "/print/classic-card.html", "/print/mission-pack.html", "/print/certificate.html", "/print/vaganten-urkunde.html", "/print/bingo.html" };
+    { "/print/classic-card.html", "/print/mission-pack.html", "/print/certificate.html", "/print/vaganten-urkunde.html", "/print/bingo.html", "/print/orakel.html" };
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly Dictionary<string, object> _completed = new(StringComparer.Ordinal);
     private readonly Queue<string> _recent = new();
@@ -40,7 +40,9 @@ public partial class MainWindow : Window
             if (!File.Exists(Path.Combine(root, "prototype", "index.html")))
                 throw new InvalidOperationException("Die mitgelieferten PartyPrint-HTML-Dateien fehlen.");
             string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PartyPrint", "WebView2");
-            var env = await CoreWebView2Environment.CreateAsync(userDataFolder: data);
+            // Töne im Fernseher-Fenster ohne vorherigen Klick erlauben (Countdown, Börsenalarm).
+            var options = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
+            var env = await CoreWebView2Environment.CreateAsync(null, data, options);
             _env = env;
             await AppView.EnsureCoreWebView2Async(env);
             await PrintView.EnsureCoreWebView2Async(env);

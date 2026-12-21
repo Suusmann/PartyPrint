@@ -244,8 +244,8 @@ async function checkNight(browser) {
   if (moleIndex === 0) { /* Gleichstand 9:9, dann gibt es keine Einzelurkunde */ }
   else {
   await click('print-certificate');
-  await page.frameLocator('#printFrame').locator('#world').waitFor();
-  assert.match(await page.frameLocator('#printFrame').locator('#world').textContent(), /Classic/);
+  await page.frameLocator('#printFrame').locator('#contest').waitFor();
+  assert.match(await page.frameLocator('#printFrame').locator('#contest').textContent(), /Classic/);
   await page.keyboard.press('Escape');
   }
 
@@ -276,7 +276,8 @@ async function checkNight(browser) {
   await cert.locator('#contest').waitFor();
   assert.equal(await cert.locator('#name').textContent(), 'Jonas');
   assert.equal(await cert.locator('#points').textContent(), String(maxPoints));
-  assert.ok(await cert.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth > 1000)));
+  assert.equal(await cert.locator('#card').getAttribute('data-mode'), 'vag');
+  assert.match(await cert.locator('#contest').textContent(), /Operation Mitternacht/);
   assert.equal(await page.locator('#certificateName').inputValue(), 'Jonas');
   await page.locator('#certificateName').fill('');
   assert.ok(await page.locator('[data-action="do-print"]').isDisabled());
@@ -330,7 +331,7 @@ async function checkNight(browser) {
   assert.equal(await page.locator('#cerName').textContent(), leader);
   await page.evaluate(() => { location.hash = 'templates'; });
   await route('templates');
-  assert.equal(await page.locator('.tpl').count(), 5);
+  assert.equal(await page.locator('.tpl').count(), 7);
   await page.reload();
   assert.equal((await state()).champ.history.length, 15);
   assert.deepEqual((await state()).vag.missions, packs);

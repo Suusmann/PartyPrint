@@ -142,3 +142,41 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
  for(const s of [...N.up,...N.down])assert.ok(s.includes('{n}'));
  console.log('PASS: Börse mit eindeutigen Codes, 5-Minuten-Sperre und ausgeglichenen Eilmeldungen.');
 }
+{ // Live-Aktionen und Händler (v2.1)
+ const t=Date.UTC(2026,11,31,20),min=60000,stocks=['Mara','Bea','Niels','Jonas'].map((name,i)=>({id:name.toLowerCase(),name,joined:t-60*min}));
+ const base=[{at:t-30*min,agent:'mara',pct:8},{at:t-30*min,agent:'bea',pct:-6}],at=t+min,P=(ev,id)=>E.stockPrice(stocks,ev,id,at);
+ let seed=7;const rng=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ // Duell: genau 5 % vom Verliererkurs wandern als Euro-Betrag rüber
+ const duel=E.startLive('duel',stocks,base,['Zahl raten'],t,rng);assert.notEqual(duel.a,duel.b);assert.equal(duel.end-duel.start,E.LIVE.duelMs);
+ assert.equal(E.duelResult(duel,'niemand',stocks,base,at).error,'player');
+ const r=E.duelResult(duel,duel.a,stocks,base,at),after=[...base,...r.events];
+ assert.equal(r.stake,Math.round(P(base,duel.b)*5)/100);
+ assert.ok(Math.abs(P(after,duel.a)-P(base,duel.a)-r.stake)<.006);assert.ok(Math.abs(P(base,duel.b)-P(after,duel.b)-r.stake)<.006);
+ assert.equal(r.events.filter(e=>e.lead).length,1);assert.ok(r.events.every(e=>e.grp===duel.id));
+ // Geschwänzt: beide verlieren 1 %, niemand gewinnt
+ const skip=E.duelTimeout(duel,stocks,at);assert.deepEqual(skip.map(e=>e.pct),[-1,-1]);assert.ok(skip.every(e=>e.outcome==='timeout'));
+ // Kein Duell zweimal hintereinander mit denselben zwei Personen
+ for(let i=0;i<30;i++){const d1=E.startLive('duel',stocks,after,['x'],t,rng);const pair=new Set([d1.a,d1.b]);assert.ok(!(pair.has(duel.a)&&pair.has(duel.b)));}
+ // Auktion: Gebot höchstens halber Kurs, Ergebnis genau Gebot × (Faktor − 1)
+ for(const factor of [0,1,2,3]){
+  const auc={id:'auction-'+factor,kind:'auction',start:t,end:t+E.LIVE.auctionMs,factor};
+  assert.equal(E.auctionResult(auc,'bea','0',stocks,base,at).error,'bid');
+  const max=E.auctionResult(auc,'bea',999,stocks,base,at);assert.equal(max.error,'max');assert.ok(Math.abs(max.max-P(base,'bea')/2)<.011);
+  const a=E.auctionResult(auc,'bea','5,50',stocks,base,at);assert.equal(a.net,5.5*(factor-1));
+  assert.ok(Math.abs(P([...base,a.event],'bea')-P(base,'bea')-a.net)<.006);
+ }
+ const odds={0:0,1:0,2:0,3:0};for(let i=0;i<4000;i++)odds[E.auctionFactor(rng)]++;
+ assert.ok(odds[0]>600&&odds[0]<1000&&odds[3]>600&&odds[3]<1000&&odds[1]>1000&&odds[2]>1000);
+ // Händler: kleine Schritte, gedeckelt auf ±5 % pro Person, nie zweimal dieselbe Aktie, Kennungen eindeutig, Ruhe nach Aktionen
+ assert.equal(E.marketTrade(stocks,base,at,rng,duel),null);
+ assert.equal(E.marketTrade(stocks,[...base,...r.events],at+min,rng),null);
+ const ev=[...base];let now=at;
+ for(let i=0;i<500;i++){now+=3*min;const tr=E.marketTrade(stocks,ev,now,rng);if(!tr)continue;
+  assert.ok(Math.abs(tr.pct)>=.3&&Math.abs(tr.pct)<=2);assert.match(tr.trader,/^[A-Z]{3}-\d{3}$/);ev.push(tr);}
+ const trades=ev.filter(e=>e.type==='trade');assert.ok(trades.length>300);
+ assert.equal(new Set(trades.map(e=>e.trader)).size,trades.length);
+ assert.ok(trades.every((e,i)=>!i||e.agent!==trades[i-1].agent));
+ for(const s of stocks){const net=trades.filter(e=>e.agent===s.id).reduce((v,e)=>v+e.pct,0);assert.ok(Math.abs(net)<=5.0001,s.id+' '+net);}
+ const st=E.eveningStats(stocks,after,duel.a,at);assert.equal(st.duelsWon,1);assert.equal(st.of,4);
+ console.log(`PASS: Blitz-Duell, Auktion (×0–×3, Gebotsgrenze), ${trades.length} faire Händler-Käufe, Orakel-Zahlen.`);
+}

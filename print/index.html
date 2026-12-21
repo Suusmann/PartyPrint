@@ -41,8 +41,10 @@
   document.getElementById('vag').innerHTML =
     fig(`mission-pack.html?embed=1&name=Anna&code=Nachtfalter&m=${m}`, 'Agentenkarte (Deckkarte)') +
     [0, 1, 2].map(i => fig(`mission-pack.html?embed=1&name=Anna&code=Nachtfalter&m=${m}&only=${i}`, `Missionskarte ${i + 1}`)).join('');
-  document.getElementById('cert').innerHTML = fig('certificate.html?embed=1', 'Classic-Siegerurkunde') +
-    fig('vaganten-urkunde.html?embed=1', 'Vaganten-Siegerurkunde');
+  document.getElementById('cert').innerHTML = [
+    ['classic&points=42', 'Classic-Siegerurkunde'], ['vag&points=140', 'Vaganten-Siegerurkunde'],
+    ['boerse&points=127,40', 'Börsen-Siegerurkunde'], ['bingo', 'Bingo-Siegerurkunde']
+  ].map(([q, n]) => fig(`certificate.html?embed=1&mode=${q}`, n)).join('') + fig('orakel.html?embed=1', 'Neujahrsorakel');
 </script>
 </body>
 </html>

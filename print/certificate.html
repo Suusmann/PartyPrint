@@ -3,56 +3,159 @@
 <head>
 <meta charset="utf-8"><title>PartyPrint – Siegerurkunde</title>
 <link rel="stylesheet" href="print.css">
+<!-- Eine Urkunde für alle Spiele, nur Linien und Text (Thermodruck 100 × 150 mm).
+     Parameter: mode = classic | vag | bingo | boerse, name, points, world (Wettbewerb), event, date.
+     Der Name lässt sich per postMessage {type:'partyprint-certificate-name', name} live ändern. -->
 <style>
-  .frame { position: absolute; inset: 5mm; border: .6mm solid #000; border-radius: 2mm; }
-  .frame::after { content: ""; position: absolute; inset: 1.5mm; border: .25mm solid #000; border-radius: 1mm; }
-  .orn { position: absolute; width: 9mm; height: 9mm; fill: none; stroke: #000; stroke-width: 1.2; }
-  .inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; height: 100%; padding: 5mm 4mm 3mm; }
-  .trophy { width: 30mm; height: 33mm; fill: none; stroke: #000; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-  h1 { font-size: 30pt; letter-spacing: .32em; margin: 2mm 0 0 .32em; font-weight: 700; }
-  .sub { font-size: 9pt; letter-spacing: .2em; text-transform: uppercase; }
-  .to { margin-top: 6mm; font-size: 11pt; font-style: italic; }
-  .name { font-size: 28pt; font-weight: 700; margin-top: 1mm; padding: 0 6mm 1.5mm; border-bottom: .4mm solid #000; }
-  .place { margin-top: 5mm; font-size: 15pt; font-weight: 700; letter-spacing: .1em; }
-  .pts { font-size: 12pt; margin-top: 1mm; }
-  .world { margin-top: 3mm; font-size: 9pt; }
-  .laurel { width: 46mm; height: 12mm; margin-top: 3mm; fill: none; stroke: #000; stroke-width: 1; }
-  .sign { margin-top: auto; width: 100%; display: flex; justify-content: space-between; gap: 6mm; font-size: 8pt; letter-spacing: .1em; text-transform: uppercase; }
-  .sign span { flex: 1; border-top: .3mm solid #000; padding-top: 1.5mm; }
+  .label { padding: 0; }
+  .border { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #000; stroke-linecap: round; stroke-linejoin: round; }
+  .inner { position: absolute; inset: 9mm 9.5mm 8mm; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .kicker { display: flex; align-items: center; gap: 2.5mm; width: 100%; font-size: 7pt; letter-spacing: .3em; text-transform: uppercase; white-space: nowrap; }
+  .kicker i { flex: 1; height: 0; border-top: .25mm solid #000; }
+  .emblem { width: 28mm; height: 28mm; margin-top: 2mm; fill: none; stroke: #000; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+  .title { margin-top: 1.5mm; font: 700 31pt/1 "Bahnschrift", Arial, sans-serif; letter-spacing: .22em; padding-left: .22em; color: #000; }
+  .contest { display: flex; align-items: center; gap: 2mm; margin-top: 1.8mm; font-size: 8pt; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
+  .contest::before, .contest::after { content: ''; width: 2mm; height: 2mm; border: .25mm solid #000; transform: rotate(45deg); }
+  .given { margin-top: 3.5mm; font-size: 9pt; letter-spacing: .02em; }
+  .name { width: 100%; margin-top: 1.2mm; padding-bottom: 1.4mm; font-weight: 700; font-size: 25pt; line-height: 1.04; overflow-wrap: anywhere; text-wrap: balance; white-space: pre-wrap; position: relative; }
+  .rule { display: flex; align-items: center; gap: 1.6mm; width: 86%; }
+  .rule i { flex: 1; height: 0; border-top: .35mm solid #000; }
+  .rule b { width: 1.8mm; height: 1.8mm; border: .3mm solid #000; transform: rotate(45deg); }
+  .lead { margin-top: 2mm; font-size: 9pt; }
+  .banner { width: 70mm; height: 13mm; margin-top: 1.5mm; overflow: visible; }
+  .banner path { fill: #fff; stroke: #000; stroke-width: .32; stroke-linejoin: round; }
+  .banner .fold { fill: none; }
+  .banner text { font: 700 5.6px "Bahnschrift", Arial, sans-serif; letter-spacing: .9px; fill: #000; stroke: none; }
+  .score { margin-top: 1.5mm; font-size: 10.5pt; letter-spacing: .04em; }
+  .score b { font-size: 13pt; font-variant-numeric: tabular-nums; }
+  .laud { margin-top: 2mm; max-width: 72mm; font-size: 8.5pt; line-height: 1.3; font-style: italic; text-wrap: balance; }
+  .sign { margin-top: auto; width: 100%; padding: 0 4mm; display: grid; grid-template-columns: 1fr 22mm 1fr; align-items: end; gap: 3mm; }
+  .sign div { display: grid; gap: 1.2mm; font-size: 6.5pt; letter-spacing: .2em; text-transform: uppercase; }
+  .sign .autograph { display: block; position: relative; height: 8mm; border-bottom: .3mm solid #000; text-transform: none; letter-spacing: 0; }
+  .autograph .sig { position: absolute; left: 50%; bottom: .6mm; transform: translateX(-50%) rotate(-4deg); white-space: nowrap; font: 700 12.5pt/1 "Segoe Script", "Ink Free", cursive; letter-spacing: 0; }
+  .autograph svg { position: absolute; left: 6%; right: 6%; bottom: -.4mm; width: 88%; height: 3mm; fill: none; stroke: #000; stroke-width: .9; stroke-linecap: round; }
+  .sign .sig-meta { font-size: 5pt; letter-spacing: .06em; text-align: center; white-space: nowrap; }
+  .sign div b { min-height: 4.5mm; padding-bottom: .8mm; border-bottom: .3mm solid #000; font-size: 9.5pt; font-weight: 600; letter-spacing: .04em; text-transform: none; }
+  .seal { width: 22mm; height: 22mm; fill: none; stroke: #000; overflow: visible; }
+  .seal text { font: 700 3.1px "Bahnschrift", Arial, sans-serif; letter-spacing: .55px; fill: #000; stroke: none; }
+  .stamp { position: absolute; top: 20mm; right: 8mm; padding: 1mm 2mm; border: .45mm solid #000; border-radius: 1mm; font-size: 6.5pt; font-weight: 700; letter-spacing: .18em; transform: rotate(-12deg); outline: .2mm solid #000; outline-offset: .6mm; }
+  .label:not([data-mode="vag"]) .stamp { display: none; }
 </style>
 </head>
 <body>
-<div class="label">
-  <div class="frame"></div>
-  <svg class="orn" style="left:8mm;top:8mm" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
-  <svg class="orn" style="right:8mm;top:8mm" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
+<div class="label" id="card">
+  <svg class="border" viewBox="0 0 100 150" preserveAspectRatio="none" aria-hidden="true">
+    <rect x="3" y="3" width="94" height="144" rx="3" stroke-width=".55"/>
+    <rect x="4.6" y="4.6" width="90.8" height="140.8" rx="2" stroke-width=".2"/>
+    <g stroke-width=".3" id="corner">
+      <path d="M6.5 14V8.5a2 2 0 0 1 2-2H14"/><path d="M8.3 12V10.3a2 2 0 0 1 2-2H12"/>
+      <path d="M11.6 11.6l1.1 1.1-1.1 1.1-1.1-1.1z"/>
+    </g>
+    <use href="#corner" transform="matrix(-1 0 0 1 100 0)"/>
+    <use href="#corner" transform="matrix(1 0 0 -1 0 150)"/>
+    <use href="#corner" transform="matrix(-1 0 0 -1 100 150)"/>
+    <g stroke-width=".25"><path d="M48.5 4.6l1.5-1.6 1.5 1.6M48.5 145.4l1.5 1.6 1.5-1.6"/></g>
+  </svg>
+  <div class="stamp">MISSION ERFÜLLT</div>
   <div class="inner">
-    <svg class="trophy" viewBox="0 0 200 220">
-      <path d="M52 34H26c0 30 14 46 34 48M148 34h26c0 30-14 46-34 48"/>
-      <path d="M50 20h100v50c0 34-22 58-50 58S50 104 50 70z"/>
-      <path d="M100 44l6.5 13.2 14.5 2.1-10.5 10.2 2.5 14.5L100 77.2 87 84l2.5-14.5L79 59.3l14.5-2.1z"/>
-      <path d="M90 128v28h20v-28M62 156h76l8 22H54zM46 178h108v22H46z"/>
-    </svg>
-    <h1>URKUNDE</h1>
-    <div class="sub">PartyPrint · <span id="event">Silvester 2026</span></div>
-    <div class="to">verliehen an</div>
+    <div class="kicker"><i></i><span>PartyPrint · <span id="event">Silvester 2026</span></span><i></i></div>
+    <svg class="emblem" id="emblem" viewBox="0 0 100 100" aria-hidden="true"></svg>
+    <div class="title">URKUNDE</div>
+    <div class="contest" id="contest">Classic · Meisterschaft</div>
+    <div class="given">Hiermit wird feierlich bestätigt, dass</div>
     <div class="name" id="name">Lisa</div>
-    <div class="place">1. PLATZ</div>
-    <div class="pts">mit <b id="points">42</b> Punkten</div>
-    <div class="world" id="world">PartyPrint Classic · Erklärbär</div>
-    <svg class="laurel" viewBox="0 0 120 30">
-      <path d="M60 26C40 26 20 20 8 6M60 26c20 0 40-6 52-20"/>
-      <path d="M18 14c-4-4-4-8-2-10 3 2 4 6 2 10zM30 19c-5-2-7-6-6-9 3 1 6 5 6 9zM44 23c-5-1-8-4-8-7 3 0 7 3 8 7zM102 14c4-4 4-8 2-10-3 2-4 6-2 10zM90 19c5-2 7-6 6-9-3 1-6 5-6 9zM76 23c5-1 8-4 8-7-3 0-7 3-8 7z"/>
+    <div class="rule"><i></i><b></b><i></i></div>
+    <div class="lead" id="lead">den Wettbewerb gewonnen hat und damit den</div>
+    <svg class="banner" viewBox="0 0 70 13" aria-hidden="true">
+      <path d="M1 3.5h9l-2.6 3.5 2.6 3.5H1l2.4-3.5z"/><path d="M69 3.5h-9l2.6 3.5-2.6 3.5H69l-2.4-3.5z"/>
+      <path class="fold" d="M10 10.5l3 1.5V9.5M60 10.5l-3 1.5V9.5"/>
+      <path d="M13 1.5h44v8H13z"/><path d="M14.3 2.8h41.4v5.4H14.3z" style="stroke-width:.15"/>
+      <text x="35" y="7.6" text-anchor="middle">1. PLATZ</text>
     </svg>
-    <div class="sign"><span id="date">31.12.2026</span><span>Spielleitung</span></div>
+    <div class="score" id="score"><span id="scoreLead">mit </span><b id="points">42</b> <span id="unit">Punkten</span> <span id="done">erreicht hat.</span></div>
+    <p class="laud" id="laud"></p>
+    <div class="sign">
+      <div><b id="date">31.12.2026</b><span>Datum</span></div>
+      <svg class="seal" viewBox="0 0 40 40" aria-hidden="true">
+        <defs><path id="ring" d="M20 20m-14.2 0a14.2 14.2 0 1 1 28.4 0a14.2 14.2 0 1 1-28.4 0"/></defs>
+        <circle cx="20" cy="20" r="18.6" stroke-width=".55"/><circle cx="20" cy="20" r="17.4" stroke-width=".2" stroke-dasharray=".6 .8"/>
+        <circle cx="20" cy="20" r="10.4" stroke-width=".35"/>
+        <text><textPath href="#ring" startOffset="0" id="sealText">PARTYPRINT ✦ SILVESTER 2026 ✦ </textPath></text>
+        <path d="M20 13.6l1.9 4.1 4.5.5-3.4 3 .9 4.4-3.9-2.3-3.9 2.3.9-4.4-3.4-3 4.5-.5z" stroke-width=".45"/>
+      </svg>
+      <div class="signer">
+        <div class="autograph"><span class="sig">PartyPrint</span><svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><path d="M3 7 C 25 2, 55 9, 97 3"/></svg></div>
+        <span>Spielleitung</span>
+        <span class="sig-meta">digital signiert · <span id="certNo">PP-2026-0000</span></span>
+      </div>
+    </div>
   </div>
 </div>
 <script>
+(() => {
   const q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
-  if (q.get('embed')) document.body.classList.add('embed');
-  for (const k of ['name', 'points', 'world', 'event']) if (q.get(k)) $(k).textContent = q.get(k);
+  if (q.has('embed')) document.body.classList.add('embed');
+  const mode = ['classic', 'vag', 'bingo', 'boerse'].includes(q.get('mode')) ? q.get('mode') : 'classic';
+  $('card').dataset.mode = mode;
+  /* Gemeinsamer Rahmen des Emblems: Strahlenkranz, Rosette, Bänder. Nur die Mitte wechselt je Spiel. */
+  const rays = Array.from({ length: 36 }, (_, i) => { const a = i / 36 * Math.PI * 2, r1 = 40, r2 = i % 2 ? 44 : 47.5; return `M${(50 + Math.cos(a) * r1).toFixed(2)} ${(46 + Math.sin(a) * r1).toFixed(2)}L${(50 + Math.cos(a) * r2).toFixed(2)} ${(46 + Math.sin(a) * r2).toFixed(2)}`; }).join('');
+  const petals = Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return `<circle cx="${(50 + Math.cos(a) * 29).toFixed(2)}" cy="${(46 + Math.sin(a) * 29).toFixed(2)}" r="7.4"/>`; }).join('');
+  const icons = {
+    classic: '<path d="M39 30h22v11c0 7-5 12-11 12s-11-5-11-12z"/><path d="M39 33h-5c0 6 3 9 6 9.5M61 33h5c0 6-3 9-6 9.5"/><path d="M50 53v5M44 58h12l1.5 4h-15z"/><path d="M50 36.5l1.5 3 3.3.4-2.4 2.3.6 3.2-3-1.6-3 1.6.6-3.2-2.4-2.3 3.3-.4z" stroke-width="1.1"/>',
+    vag: '<path d="M33 44c0-2 3-3 6-3.5l2-9c.5-2 2-3 4-2.4 3 .9 7 .9 10 0 2-.6 3.5.4 4 2.4l2 9c3 .5 6 1.5 6 3.5"/><path d="M31 44.5c6 2.5 32 2.5 38 0"/><path d="M41 40.5c5 1.2 13 1.2 18 0" stroke-width="1"/><path d="M35 52.5h12l-1.5 5h-9zM53 52.5h12l-1.5 5h-9zM47 54h6"/>',
+    bingo: '<rect x="35" y="31" width="30" height="30" rx="2"/><path d="M45 31v30M55 31v30M35 41h30M35 51h30"/><path d="M50 42.6l1.3 2.6 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4z" stroke-width="1"/><circle cx="40" cy="36" r="2.3" stroke-width="1"/><circle cx="60" cy="56" r="2.3" stroke-width="1"/><path d="M57.8 33.8l4.4 4.4M62.2 33.8l-4.4 4.4M37.8 53.8l4.4 4.4M42.2 53.8l-4.4 4.4" stroke-width="1"/>',
+    boerse: '<path d="M34 61h32M34 61V30" stroke-width="1.2"/><path d="M37 55l7-7 5 4 7-10 7-6" stroke-width="2"/><path d="M57.5 36h5.5v5.5" stroke-width="2"/><path d="M38 61v-3M44 61v-6M50 61v-4M56 61v-8M62 61v-11" stroke-width="1"/>'
+  };
+  $('emblem').innerHTML = `<path d="${rays}" stroke-width=".9"/><path d="M38 64l-6 24 7-4 4 7 5-25M62 64l6 24-7-4-4 7-5-25" stroke-width="1.3" fill="#fff"/>
+    <g stroke-width="1.3" fill="#fff">${petals}</g><circle cx="50" cy="46" r="24" stroke-width="1.6" fill="#fff"/><circle cx="50" cy="46" r="20.5" stroke-width=".7" stroke-dasharray="1.6 1.4"/>
+    <g stroke-width="1.6" transform="translate(0 -1)">${icons[mode]}</g>`;
+  const texts = {
+    classic: { contest: 'Classic · Meisterschaft', lead: 'im Wettbewerb den', laud: 'Für Köpfchen, Mut und den stärksten Auftritt des Abends.' },
+    vag: { contest: 'Vaganten · Operation Mitternacht', lead: 'als beste:r Agent:in den', laud: 'Für lautlos erfüllte Missionen und eine Tarnung, die bis Mitternacht hielt.' },
+    bingo: { contest: 'Party-Bingo', lead: 'mit dem schnellsten Bingo der Nacht den', laud: 'Für Adleraugen, Geduld und das schnellste „Bingo!“ der Nacht.' },
+    boerse: { contest: 'Silvester-Börse', lead: 'als wertvollste Aktie des Abends den', laud: 'Für den höchsten Kurs der Nacht. Die Aktie des Jahres.' }
+  }[mode];
+  $('contest').textContent = q.get('world') || texts.contest;
+  $('lead').textContent = texts.lead;
+  $('laud').textContent = texts.laud;
+  const event = q.get('event') || 'Silvester 2026';
+  $('event').textContent = event;
+  $('sealText').textContent = `PARTYPRINT ✦ ${event.toUpperCase()} ✦ `;
   $('date').textContent = q.get('date') || new Date().toLocaleDateString('de-DE');
-window.addEventListener('message',e=>{if(e.source===window.parent&&e.data?.type==='partyprint-print')window.print();});
+  const points = q.get('points') ?? '';
+  $('points').textContent = points;
+  if (mode === 'boerse') { $('scoreLead').textContent = 'mit '; $('unit').textContent = '€ Schlusskurs'; }
+  if (!points) { $('scoreLead').hidden = $('points').hidden = $('unit').hidden = true; }
+  /* Der Name wird so groß wie möglich, aber höchstens zwei Zeilen hoch. */
+  const nameField = $('name');
+  function setName(name) {
+    nameField.textContent = name || ' ';
+    /* Zu groß ist: mehr als zwei Zeilen, zu breit, oder die Unterschriften rücken näher als 3 mm an den Text.
+       Erst schrumpft der Name bis 16 pt. Reicht das nicht, fällt der Lobspruch weg und der Name darf wieder größer werden. */
+    const sign = document.querySelector('.sign'), laud = $('laud'), mm = 96 / 25.4;
+    let size;
+    const set = v => { size = v; nameField.style.fontSize = v + 'pt'; };
+    const tooBig = () => nameField.scrollHeight > size * 1.333 * 1.04 * 2 + 4 || nameField.scrollWidth > nameField.clientWidth + 1 || sign.getBoundingClientRect().top - (laud.hidden ? $('score') : laud).getBoundingClientRect().bottom < 3 * mm;
+    const fit = min => { set(25); while (size > min && tooBig()) set(size - .5); };
+    laud.hidden = false; fit(16);
+    if (tooBig()) { laud.hidden = true; fit(9); }
+  }
+  /* Urkundennummer: fest aus Name, Spiel und Datum gerechnet – dieselbe Urkunde bekommt immer dieselbe Nummer. */
+  const certNo = name => {
+    let h = 2166136261;
+    for (const ch of `${name}|${q.get('mode') || 'classic'}|${$('date').textContent}`) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
+    const year = ($('date').textContent.match(/\d{4}/) || [new Date().getFullYear()])[0];
+    $('certNo').textContent = `PP-${year}-${h.toString(36).toUpperCase().slice(-4).padStart(4, '0')}`;
+  };
+  setName(q.get('name') ?? 'Lisa');
+  certNo(q.get('name') ?? 'Lisa');
+  addEventListener('message', e => {
+    if (e.source !== window.parent) return;
+    if (e.data?.type !== 'partyprint-certificate-name' && e.data?.type !== 'partyprint-print') return;
+    if (typeof e.data.name === 'string') { setName(e.data.name); certNo(e.data.name); }
+    if (e.data.type === 'partyprint-print') window.print();
+  });
+})();
 </script>
 </body>
 </html>

@@ -1,56 +1,12 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="utf-8">
-<title>PartyPrint – Vaganten-Siegerurkunde</title>
-<link rel="stylesheet" href="print.css">
-<style>
-  .label { padding: 0; }
-  .art { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .entry {
-    position: absolute;
-    display: grid;
-    place-items: end center;
-    text-align: center;
-    overflow-wrap: anywhere;
-    font-weight: 600;
-    line-height: 1;
-  }
-  #name { left: 15.5%; width: 69%; bottom: 46.5%; font-size: 15pt; white-space: pre-wrap; text-wrap: balance; }
-  #name.long { font-size: 11pt; }
-  #name.very-long { font-size: 9pt; }
-  #contest { left: 15.5%; width: 69%; bottom: 36.1%; font-size: 12pt; }
-  #points { left: 40%; width: 11%; bottom: 20.7%; font-size: 10pt; }
-  #date { left: 9%; width: 27%; bottom: 8.5%; font-size: 10pt; }
-</style>
-</head>
-<body>
-<div class="label">
-  <img class="art" src="vaganten-urkunde.png" alt="PartyPrint Silvester 2026 – Urkunde für den ersten Platz">
-  <div class="entry" id="name"></div>
-  <div class="entry" id="contest">Vaganten · Operation Mitternacht</div>
-  <div class="entry" id="points"></div>
-  <div class="entry" id="date"></div>
-</div>
+<meta charset="utf-8"><title>PartyPrint – Vaganten-Siegerurkunde</title>
+<!-- Alte Adresse: Die Vaganten-Urkunde ist jetzt Teil der gemeinsamen Urkunde (certificate.html?mode=vag). -->
 <script>
-  const q = new URLSearchParams(location.search);
-  if (q.has('embed')) document.body.classList.add('embed');
-  for (const id of ['points', 'date']) {
-    document.getElementById(id).textContent = q.get(id) ?? '';
-  }
-  const nameField = document.getElementById('name');
-  function setName(name) {
-    nameField.textContent = name;
-    nameField.classList.toggle('long', name.length > 23);
-    nameField.classList.toggle('very-long', name.length > 35);
-  }
-  setName(q.get('name') ?? '');
-  window.addEventListener('message', e => {
-    if (e.source !== window.parent) return;
-    if (e.data?.type !== 'partyprint-certificate-name' && e.data?.type !== 'partyprint-print') return;
-    if (typeof e.data.name === 'string') setName(e.data.name);
-    if (e.data.type === 'partyprint-print') window.print();
-  });
+  const q = new URLSearchParams(location.search); q.set('mode', 'vag');
+  location.replace('certificate.html?' + q);
 </script>
-</body>
+</head>
+<body></body>
 </html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><title>PartyPrint – Neujahrsorakel</title>
+<link rel="stylesheet" href="print.css">
+<!-- Parameter: name, year, stats (JSON aus PP_ENGINE.eveningStats). Gleiche Werte ergeben immer dieselbe Prophezeiung. -->
+<style>
+  .label { padding: 5mm 5mm 4.5mm; }
+  .frame { position: absolute; inset: 2.2mm; border: .3mm solid #000; border-radius: 3mm; pointer-events: none; }
+  .frame::after { content: ''; position: absolute; inset: .9mm; border: .15mm solid #000; border-radius: 2.2mm; }
+  .top { text-align: center; margin-top: 1mm; }
+  .top .brand { font-size: 10pt; }
+  .kicker { margin-top: 1mm; font-size: 7.5pt; letter-spacing: .32em; text-transform: uppercase; }
+  .ball { display: block; width: 19mm; height: 19mm; margin: 1mm auto 0; }
+  .ball * { fill: none; stroke: #000; stroke-linecap: round; stroke-linejoin: round; }
+  .year { text-align: center; font: 700 26pt/1 "Bahnschrift", Arial, sans-serif; letter-spacing: .14em; color: #fff; -webkit-text-stroke: .35mm #000; margin-top: .5mm; }
+  .for { text-align: center; font-size: 7.5pt; letter-spacing: .25em; text-transform: uppercase; margin-top: 1.5mm; }
+  .name { text-align: center; font-size: 19pt; font-weight: 700; line-height: 1.05; margin-top: .6mm; overflow-wrap: anywhere; }
+  .name.long { font-size: 14pt; }
+  .name.xlong { font-size: 11.5pt; }
+  .facts { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 2.5mm; border-top: .3mm solid #000; border-bottom: .3mm solid #000; }
+  .facts div { padding: 1.3mm 1mm; text-align: center; }
+  .facts div + div { border-left: .15mm solid #000; }
+  .facts small { display: block; font-size: 6pt; letter-spacing: .16em; text-transform: uppercase; }
+  .facts b { display: block; margin-top: .6mm; font-size: 11pt; font-variant-numeric: tabular-nums; }
+  .prophecy { margin-top: 2mm; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 1.6mm; text-align: center; font-size: 9.6pt; line-height: 1.26; }
+  .prophecy p:first-child::before, .prophecy p:last-child::after { content: '✦'; display: block; font-size: 8pt; margin: .5mm 0; }
+  .prophecy p:last-child::before { content: none; }
+  .prophecy p:first-child::after { content: none; }
+  .lucky { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm; margin-top: 2mm; }
+  .lucky div { border: .3mm solid #000; border-radius: 2mm; padding: 1.2mm 2mm; text-align: center; }
+  .lucky small { display: block; font-size: 6pt; letter-spacing: .16em; text-transform: uppercase; }
+  .lucky b { font-size: 10.5pt; }
+  .motto { margin-top: 2mm; padding: 1.6mm 2mm; border: .5mm solid #000; border-radius: 2mm; text-align: center; font-size: 9.5pt; font-weight: 700; }
+  .motto small { display: block; font-size: 6pt; font-weight: 400; letter-spacing: .2em; text-transform: uppercase; margin-bottom: .5mm; }
+  .foot { margin-top: 2mm; padding-top: 1.4mm; font-size: 7pt; }
+</style>
+</head>
+<body>
+<div class="label" id="card"></div>
+<script>
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('embed')) document.body.classList.add('embed');
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const name = (q.get('name') || 'Lisa').trim(), year = q.get('year') || '2027';
+  let st; try { st = JSON.parse(q.get('stats')); } catch { st = null; }
+  st ||= { price: 127.4, change: 27.4, rank: 1, of: 6, missions: 6, risks: ['crash'], bingo: 2, classic: 7, duelsWon: 2, duelsLost: 0, duelsSkipped: 0, auctions: [3], best: 131.2 };
+  /* Fester Zufall aus Name und Zahlen: gleicher Abend, gleiches Orakel. */
+  let h = 2166136261; for (const c of name + JSON.stringify(st)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const rnd = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
+  const pick = list => list[Math.floor(rnd() * list.length)];
+  const euro = v => v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  const lines = [];
+  /* 1. Satz: wie der Kurs gelaufen ist */
+  if (st.rank === 1 && st.of > 1) lines.push(pick([`Platz 1 an der Börse. ${year} wird ein Jahr, in dem dir alle hinterherschauen.`, `Du hast den Abend gewonnen. Die Sterne sagen: ${year} machst du einfach weiter so.`]));
+  else if (st.change >= 15) lines.push(pick([`Dein Kurs kennt nur eine Richtung: nach oben. ${year} geht es genauso weiter.`, `Mit +${Math.round(st.change)} % startest du stark. ${year} wird ein gutes Investment.`]));
+  else if (st.change >= 0) lines.push(pick([`Ruhig und stabil im Plus. ${year} wird ein Jahr ohne böse Überraschungen.`, `Kleines Plus, große Wirkung. ${year} kommt das Glück in kleinen Portionen.`]));
+  else if (st.change > -15) lines.push(pick([`Ein leichtes Minus heute heißt Kaufkurs für ${year}. Jetzt geht es aufwärts.`, `Die Börse war heute streng mit dir. ${year} schuldet dir noch etwas.`]));
+  else lines.push(pick([`Wer so tief fällt, kann nur noch steigen. ${year} wird dein Comeback.`, `Tiefer geht es nicht. Die Sterne versprechen: ${year} wird die große Erholung.`]));
+  /* 2. Satz: das Auffälligste des Abends */
+  const facts = [];
+  if (st.risks.includes('crash')) facts.push(`Du hast die ganze Börse gecrasht. ${year} wirst du mutige Entscheidungen treffen, aber besser mit Plan.`);
+  if (st.risks.includes('win') || st.risks.includes('rally')) facts.push(`Dein Risiko hat sich gelohnt. ${year} solltest du öfter mal pokern.`);
+  if (st.risks.includes('fall')) facts.push(`Ein Risiko ging daneben. ${year} lernst du, wann man lieber nicht einlöst.`);
+  if (st.missions >= 5) facts.push(`${st.missions} geheime Missionen geschafft. ${year} bekommst du alles hin, was du dir vornimmst.`);
+  else if (st.missions >= 1) facts.push(`Du hast ${st.missions === 1 ? 'eine geheime Mission' : st.missions + ' geheime Missionen'} erfüllt. ${year} bleibst du unauffällig erfolgreich.`);
+  if (st.bingo === 1) facts.push(`Erstes Bingo des Abends. ${year} bist du überall der Erste.`);
+  else if (st.bingo > 1) facts.push(`Bingo auf Platz ${st.bingo}. ${year} hast du Glück, wenn du es am wenigsten erwartest.`);
+  if (st.duelsWon >= 2) facts.push(`${st.duelsWon} Duelle gewonnen. ${year} legt sich niemand mit dir an.`);
+  else if (st.duelsWon === 1) facts.push(`Ein Duell gewonnen. ${year} gewinnst du genau die Kämpfe, die wichtig sind.`);
+  if (st.duelsSkipped) facts.push(`Ein Duell geschwänzt. ${year} sagst du öfter mutig Ja.`);
+  if (st.auctions.some(f => f >= 2)) facts.push(`Der Umschlag hat sich vervielfacht. ${year} wird dein Glücksjahr bei Wetten.`);
+  if (st.auctions.includes(0)) facts.push(`Die Auktion war eine Niete. ${year} wird jeder Euro gut angelegt.`);
+  if (st.classic >= 8) facts.push(`${st.classic} Punkte bei Classic. ${year} bist du die Person, die jeder im Team haben will.`);
+  lines.push(facts.length ? pick(facts) : pick([`Heute hast du alles ganz entspannt beobachtet. ${year} kommt dein großer Auftritt.`, `Stille Wasser sind tief. ${year} überraschst du alle.`]));
+  /* 3. Satz: allgemeine Prophezeiung */
+  lines.push(pick([
+    'Im Frühling triffst du eine Entscheidung, über die du lange lachen wirst.',
+    'Eine Nachricht im Sommer bringt dich auf eine richtig gute Idee.',
+    'Jemand an diesem Tisch wird dir dieses Jahr einen großen Gefallen tun.',
+    'Du findest etwas wieder, das du schon lange vermisst hast.',
+    'Eine kleine Reise wird größer, als du denkst.',
+    'Dein Handy wird dir eine sehr wichtige Erinnerung zeigen.',
+    'Du lernst etwas Neues und wunderst dich, warum du nicht früher angefangen hast.',
+    'Ein spontaner Abend wird der beste des Jahres.',
+    'Du wirst öfter lachen als im letzten Jahr. Mindestens doppelt so oft.',
+    'Jemand wird dich um Rat fragen, und dein Rat wird Gold wert sein.'
+  ]));
+  const months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  const lucky = 1 + Math.floor(rnd() * 99), month = pick(months);
+  const motto = pick(['Mehr Risiko, weniger Reue.', 'Erst lachen, dann denken.', 'Einfach machen.', 'Kurs halten, Spaß haben.', 'Jetzt erst recht.', 'Klein anfangen, groß feiern.', 'Mut steht dir.', 'Weniger grübeln, mehr tanzen.']);
+  document.getElementById('card').innerHTML = `<div class="frame"></div>
+    <div class="top"><span class="brand">PARTY<span class="o">PRINT</span></span><div class="kicker">Neujahrsorakel</div></div>
+    <svg class="ball" viewBox="0 0 60 60" aria-hidden="true">
+      <circle cx="30" cy="27" r="19" stroke-width="1.6"/><path d="M17 17c3-4 7-6 11-6.5" stroke-width="1.4"/><path d="M15 23c.3-1.3.7-2.5 1.3-3.6" stroke-width="1.4"/>
+      <path d="M30 18l1.6 4.4 4.4 1.6-4.4 1.6L30 30l-1.6-4.4-4.4-1.6 4.4-1.6z" stroke-width="1.2"/><path d="M38 31l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" stroke-width="1"/><path d="M22 32l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z" stroke-width="1"/>
+      <path d="M18 43h24l4 9H14z" stroke-width="1.6"/><path d="M20 47.5h20" stroke-width="1"/><path d="M6 10l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1zM53 6l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8zM54 40l.7 1.7 1.7.7-1.7.7-.7 1.7-.7-1.7-1.7-.7 1.7-.7z" stroke-width=".9"/>
+    </svg>
+    <div class="year">${esc(year)}</div>
+    <div class="for">Die Sterne für</div>
+    <div class="name${name.length > 24 ? ' xlong' : name.length > 14 ? ' long' : ''}">${esc(name)}</div>
+    <div class="facts"><div><small>Schlusskurs</small><b>${euro(st.price)}</b></div><div><small>Platz</small><b>${st.rank || '–'}${st.of ? ' von ' + st.of : ''}</b></div><div><small>Höchster Kurs</small><b>${euro(Math.max(st.best || 0, st.price))}</b></div></div>
+    <div class="prophecy">${lines.map(l => `<p>${esc(l)}</p>`).join('')}</div>
+    <div class="lucky"><div><small>Glückszahl</small><b>${lucky}</b></div><div><small>Glücksmonat</small><b>${month}</b></div></div>
+    <div class="motto"><small>Dein Motto</small>${esc(motto)}</div>
+    <div class="foot"><span>Silvester-Börse</span><span>Nicht verhandelbar · gilt 365 Tage</span></div>`;
+})();
+window.addEventListener('message',e=>{if(e.source===window.parent&&e.data?.type==='partyprint-print')window.print();});
+</script>
+</body>
+</html>
