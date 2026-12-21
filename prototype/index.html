@@ -43,7 +43,7 @@
           <div class="fan-card c2"><span>★</span></div>
           <div class="fan-card c3"><span>60</span></div>
         </div>
-        <span class="world-tag">Spielwelt 01</span>
+        <span class="world-tag">Spielwelt 1</span>
         <h2>PartyPrint <strong>Classic</strong></h2>
         <p>Minispiele, Erklärspiele und Wettbewerbe – Runde für Runde, mit gedruckten Karten.</p>
         <span class="world-cta">Spielen <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
@@ -58,10 +58,26 @@
           </div>
           <div class="scan"></div>
         </div>
-        <span class="world-tag">Spielwelt 02 · Geheim</span>
+        <span class="world-tag">Spielwelt 2</span>
         <h2>PartyPrint <strong>Vaganten</strong></h2>
         <p>Geheime Missionen für den gesamten Partyabend. Niemand weiß, wer was vorhat.</p>
         <span class="world-cta">Mission starten <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </button>
+
+      <button class="world world-bingo" data-action="go" data-to="bingo">
+        <div class="world-art" aria-hidden="true"><div class="bingo-art"><i></i><i></i><i class="on"></i><i></i><i class="on joker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 13.5C7 9.5 5.5 8 2.6 11.5 2.4 5 7 3 9.6 7.2 10 5 10.8 3.8 12 2.8c1.2 1 2 2.2 2.4 4.4C17 3 21.6 5 21.4 11.5 18.5 8 17 9.5 17.5 13.5z"/><circle cx="2.6" cy="12.6" r="1.5"/><circle cx="12" cy="2.2" r="1.5"/><circle cx="21.4" cy="12.6" r="1.5"/><path class="face" d="M7 15.2c0 4.6 2.2 7.3 5 7.3s5-2.7 5-7.3"/><path class="face" d="M9.6 19.2c1.4 1.3 3.4 1.3 4.8 0"/><circle cx="10" cy="16.6" r=".9"/><circle cx="14" cy="16.6" r=".9"/></svg></i><i></i><i class="on"></i><i></i><i></i></div></div>
+        <span class="world-tag">Spielwelt 3</span>
+        <h2>PartyPrint <strong>Bingo</strong></h2>
+        <p>Was passiert heute Abend? Beobachte die Party und hol dir als Erster eine volle Reihe.</p>
+        <span class="world-cta">Karten ziehen <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </button>
+
+      <button class="world world-boerse" data-action="go" data-to="boerse">
+        <div class="world-art" aria-hidden="true"><svg class="boerse-art" viewBox="0 0 120 90"><path d="M4 76 28 58 46 66 70 34 86 44 114 10"/><path d="M96 10h18v18"/></svg></div>
+        <span class="world-tag">Spielwelt 4</span>
+        <h2>PartyPrint <strong>Börse</strong></h2>
+        <p>Jeder Mitspieler ist eine Aktie. Punkte und Missionen treiben den Kurs.</p>
+        <span class="world-cta">Kurse zeigen <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
       </button>
     </div>
 
@@ -190,6 +206,19 @@
     </div>
   </section>
 
+  <!-- ============================ CLASSIC: DER MAULWURF ============================ -->
+  <section class="view view-mole" data-view="classic-mole">
+    <div class="play-head">
+      <span class="chip chip-game"><span data-icon="mask"></span>Der Maulwurf</span>
+      <div class="round-indicator">
+        <span class="eyebrow">Runde</span>
+        <b id="moleRound">1</b><span class="muted">/ <span id="moleRounds">3</span></span>
+      </div>
+      <button class="btn btn-ghost btn-sm" data-action="go" data-to="classic-scores"><span data-icon="trophy"></span>Punktestand</button>
+    </div>
+    <div class="panel mole-stage" id="moleStage" aria-live="polite"></div>
+  </section>
+
   <!-- ============================ CLASSIC: PUNKTESTAND ============================ -->
   <section class="view" data-view="classic-scores">
     <header class="view-head">
@@ -221,6 +250,7 @@
         <h2 class="h1">Operation Mitternacht</h2>
       </div>
       <p class="lead">Gib deinen Namen ein und hole dir deine persönliche Agentenakte. Erfüllte Missionen sofort aufdecken; alle anderen bleiben geheim.</p>
+      <button class="btn btn-ghost" data-action="open-briefing"><span data-icon="question"></span>So funktioniert’s</button>
     </header>
     <div class="setup-grid">
       <div class="panel vag-config">
@@ -240,12 +270,16 @@
             <label><input type="checkbox" name="vagLevel" value="3" checked> 3</label>
             <label><input type="checkbox" name="vagLevel" value="4" checked> 4</label>
             <label><input type="checkbox" name="vagLevel" value="5" checked> 5 · Schwierig</label>
+            <label class="hardcore"><input type="checkbox" name="vagLevel" value="6"> Hardcore-Modus · 10 Punkte</label>
           </div>
+          <label class="vag-expose"><input type="checkbox" id="vagExpose" checked> <span><b>Enttarnen</b> · Wer andere erwischt, bekommt ihre Punkte</span></label>
+          <label class="vag-expose"><input type="checkbox" id="vagRisk" checked> <span><b>Börsenrisiko</b> · 2 Missionen pro Akte sind eine Wette: Kurs hoch oder Crash für alle</span></label>
           <p id="vagMix" class="muted small" aria-live="polite"></p>
         </fieldset>
         <div class="field">
           <label for="agentName">Dein Name</label>
           <input class="input" id="agentName" maxlength="32" autocomplete="off" placeholder="Namen eingeben">
+          <div class="name-picks" id="agentPicks" hidden></div>
           <button class="btn btn-violet btn-lg btn-block" data-action="generate"><span data-icon="printer"></span>Agentenakte drucken</button>
         </div>
         <div class="agent-list" id="agentList"></div>
@@ -282,6 +316,7 @@
     <div class="dash-progress"><i id="dashBar"></i></div>
     <div class="dash-roster" id="dashRoster"></div>
     <div class="dash-ticker"><span data-icon="mask"></span><span id="ticker"></span></div>
+    <button class="btn btn-ghost dash-boerse" data-action="go" data-to="boerse">Zur Börse</button>
     <div class="dash-gm">
 
       <button class="btn btn-violet" id="btnEval" data-action="go" data-to="vag-eval" disabled><span data-icon="lock"></span>Zur Auswertung</button>
@@ -303,7 +338,74 @@
     <div class="eval-grid" id="evalGrid"></div>
   </section>
 
+  <!-- ============================ PARTY-BINGO ============================ -->
+  <section class="view" data-view="bingo">
+    <header class="view-head">
+      <div>
+        <span class="eyebrow eyebrow-mint">PartyPrint Bingo</span>
+        <h2 class="h1">Party-Bingo</h2>
+      </div>
+    </header>
+    <div class="setup-grid">
+      <div class="panel vag-config">
+        <div class="field">
+          <label for="bingoName">Dein Name</label>
+          <input class="input" id="bingoName" maxlength="24" autocomplete="off" placeholder="Namen eingeben">
+          <div class="name-picks" id="bingoPicks" hidden></div>
+          <button class="btn btn-mint btn-lg btn-block" data-action="bingo-add"><span data-icon="printer"></span>Bingokarte drucken</button>
+        </div>
+        <ol class="steps">
+          <li><b>Beobachten.</b> Passiert etwas von deiner Karte, kreuzt du das Feld an. Ein Satz in „Anführungszeichen“ muss fallen, bei „Thema“ muss jemand darüber reden. Der Joker in der Mitte zählt sofort als Kreuz.</li>
+          <li><b>Nur andere zählen.</b> Was du selbst tust oder sagst, gilt nicht. Du darfst aber unauffällig nachhelfen.</li>
+          <li><b>„Bingo!“ rufen.</b> Fünf Kreuze in einer Reihe: waagerecht, senkrecht oder schräg. Dann tippst du den Code von deiner Karte in der Börse ein.</li>
+          <li><b>Kurs.</b> Das erste eingelöste Bingo bringt +7 % auf deine Aktie, das zweite +5 %, jedes weitere +3 %. Bingo ist Glück, Missionen bringen mehr.</li>
+        </ol>
+      </div>
+      <aside class="panel vag-side">
+        <div class="vag-side-head"><h3 class="h3">Mitspieler</h3><span class="chip" id="bingoCount">0 Karten</span></div>
+        <div class="envelopes bingo-list" id="bingoList"></div>
+        <button class="btn btn-ghost btn-block" data-action="bingo-reset" hidden>Neue Bingo-Runde (neue Karten)</button>
+      </aside>
+    </div>
+  </section>
+
+  <section class="view" data-view="bingo-check">
+    <header class="view-head">
+      <div>
+        <span class="eyebrow eyebrow-mint">Bingo prüfen</span>
+        <h2 class="h1" id="bingoCheckName"></h2>
+      </div>
+      <p class="lead">Tippt die Felder an, die auf der Karte angekreuzt sind.</p>
+      <div class="head-actions"><span class="muted" id="bingoState" aria-live="polite"></span><button class="btn btn-mint btn-lg" data-action="bingo-confirm" disabled><span data-icon="trophy"></span>Bingo gilt</button></div>
+    </header>
+    <div class="bingo-grid" id="bingoGrid"></div>
+  </section>
+
   <!-- ============================ SIEGEREHRUNG ============================ -->
+  <section class="view view-boerse" data-view="boerse">
+    <header class="view-head">
+      <div>
+        <span class="eyebrow eyebrow-ice" id="marketClock">PartyPrint Börse</span>
+        <h2 class="h1">Silvester-Börse</h2>
+      </div>
+      <div class="head-actions">
+      <div class="market-form" id="marketForm">
+        <label for="marketCode">Mission geschafft oder Bingo? Code von der Karte eintippen.</label>
+        <div><input class="input input-mono" id="marketCode" maxlength="6" autocomplete="off" spellcheck="false" placeholder="CODE"><button class="btn btn-ice" data-action="market-code"><span data-icon="check"></span>Einlösen</button></div>
+      </div>
+      <div class="market-buttons"><button class="btn btn-ghost" data-action="market-tv"><span data-icon="tv"></span>Fernseher-Fenster</button><button class="btn btn-gold" data-action="market-ceremony" hidden><span data-icon="trophy"></span>Siegerehrung</button></div>
+      </div>
+    </header>
+    <div class="market-news" id="marketLive"><b id="marketKind">Börse</b><span id="marketNews" aria-live="polite"></span><button class="link-btn market-undo" data-action="market-undo" hidden><span data-icon="reset"></span>Letzten Code zurücknehmen</button></div>
+    <p class="tv-hint" id="tvHint">Fenster auf den Fernseher ziehen, dann doppelklicken für Vollbild.</p>
+    <div class="market-grid" id="marketGrid"></div>
+    <div class="panel market-empty" id="marketEmpty">
+      <h3 class="h3">Noch keine Aktien</h3>
+      <p>Startet einfach ein Spiel. Wer mitspielt, bekommt hier automatisch eine Aktie, egal ob bei Classic, Vaganten oder Bingo. Ein Modus reicht.</p>
+      <div class="market-start"><button class="btn btn-gold" data-action="go" data-to="classic">Classic</button><button class="btn btn-violet" data-action="go" data-to="vag-setup">Vaganten</button><button class="btn btn-mint" data-action="go" data-to="bingo">Bingo</button></div>
+    </div>
+  </section>
+
   <section class="view view-ceremony" data-view="ceremony">
     <div class="rays" aria-hidden="true"></div>
     <div class="cer-top">
@@ -378,6 +480,26 @@
   </div>
 </div>
 
+<!-- ============================ VAGANTEN: EINWEISUNG ============================ -->
+<div class="modal" id="briefing" aria-hidden="true">
+  <div class="modal-backdrop" data-action="close-briefing"></div>
+  <div class="modal-dialog panel briefing" role="dialog" aria-modal="true" aria-labelledby="briefingTitle">
+    <div class="modal-head">
+      <div>
+        <span class="eyebrow eyebrow-violet">Einweisung · Operation Mitternacht</span>
+        <h3 class="h3" id="briefingTitle">So funktioniert’s</h3>
+      </div>
+      <button class="icon-btn" data-action="close-briefing" aria-label="Schließen"><span data-icon="x"></span></button>
+    </div>
+    <div class="briefing-body" id="briefingBody"></div>
+    <div class="modal-foot">
+      <span class="muted small" id="briefingNote"></span>
+      <button class="btn btn-ghost" data-action="close-briefing" id="briefingClose">Zurück</button>
+      <button class="btn btn-violet" data-action="confirm-agent" id="briefingConfirm"><span data-icon="printer"></span>Verstanden, drucken</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============================ EINSTELLUNGEN ============================ -->
 <aside class="drawer" id="settings" aria-hidden="true">
   <div class="drawer-backdrop" data-action="close-settings"></div>
@@ -422,7 +544,11 @@
 <iframe id="secretPrintFrame" title="Geheimer Druck" aria-hidden="true" style="position:fixed;left:-10000px;top:0;width:400px;height:600px;border:0"></iframe>
 <script src="js/data.js"></script>
 <script src="js/content.js"></script>
-<script src="js/mission-expansion.js"></script>
+<script src="js/classic-cards.js"></script>
+<script src="js/missions.js"></script>
+<script src="js/bingo.js"></script>
+<script src="js/boerse.js"></script>
+<script src="js/mole.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/app.js"></script>

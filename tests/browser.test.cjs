@@ -41,13 +41,13 @@ async function checkNight(browser) {
 
   await page.goto(app + '?motion=0#menu');
   await route('menu');
-  assert.equal(await page.locator('.world').count(), 2);
+  assert.equal(await page.locator('.world').count(), 4);
   assert.equal(await page.locator('#btnMotion').getAttribute('aria-pressed'), 'false');
   await page.locator('.world-classic').click();
   await route('classic');
   const games = await page.locator('#gameGrid .tile').evaluateAll(nodes => nodes.map(n => n.dataset.id));
-  assert.equal(games.length, 14);
-  assert.equal(await page.locator('#gameGrid .game-options').count(), 14);
+  assert.equal(games.length, 15);
+  assert.equal(await page.locator('#gameGrid .game-options').count(), 15);
   await page.getByRole('button',{name:'Einstellungen für Erklärbär'}).click();
   await route('classic-setup');
   assert.equal(await page.locator('#classicSeconds').inputValue(), '75');
@@ -80,17 +80,30 @@ async function checkNight(browser) {
   await page.locator('.world-vag').click();
   await route('vag-setup');
   if (hard) {
+    // Vorrat künstlich verkleinern: Die echten 200 je Stufe reichen auch für 5 × 25.
+    await page.evaluate(() => { const D = window.PP_DATA; D.allMissions = D.missions; D.missions = D.missions.filter(m => m.d !== 5 || m.id < 'V5-101'); });
     await page.locator('#vagMissionCount').fill('25');
     for (const level of [1,2,3,4]) await page.locator(`[name=vagLevel][value="${level}"]`).uncheck();
     assert.match(await page.locator('#vagMix').textContent(), /reicht/);
     await page.locator('#agentName').fill('Nicht zuteilbar');
     await click('generate');
     assert.equal((await state()).vag.missions, null);
+    await page.evaluate(() => { window.PP_DATA.missions = window.PP_DATA.allMissions; });
     await page.locator('#vagMissionCount').fill(String(missionCount));
   }
   for (const [i, name] of names.entries()) {
     await page.locator('#agentName').fill(name);
     await click('generate');
+    await page.locator('#briefing.open').waitFor();
+    assert.match(await page.locator('#briefingBody').textContent(), /Andere enttarnen/);
+    assert.ok((await page.locator('#briefingTitle').textContent()).startsWith(name));
+    assert.equal(((await state()).vag.missions || []).length, i);
+    if (i === 0) {
+      await page.locator('#briefingClose').click();
+      assert.equal((await state()).vag.missions, null);
+      await click('generate');
+    }
+    await click('confirm-agent');
     const pack = (await state()).vag.missions[i];
     assert.equal(pack.name, name);
     assert.deepEqual(pack.items.map(m => m.d).sort(), hard ? Array(15).fill(5) : [1,1,2,2,3,3,4,4,5,5]);
@@ -98,7 +111,7 @@ async function checkNight(browser) {
     await frame.locator('.nm').filter({ hasText: name }).waitFor();
     assert.equal(await frame.locator('.label').count(), missionCount + 1);
     assert.equal(await frame.locator('.label').first().locator('.nm').textContent(), name);
-    assert.equal(await frame.locator('.rules li').count(), 4);
+    assert.equal(await frame.locator('.rules li').count(), 5);
     assert.deepEqual(await frame.locator('.order p').allTextContents(), pack.items.map(m => m.t));
   }
   assert.equal(await page.locator('#envelopes button').count(), 0);
@@ -133,7 +146,7 @@ async function checkNight(browser) {
   await route('classic-scores');
   assert.deepEqual((await state()).champ.history[0].winners, ['p0', 'p1']);
 
-  for (const game of games.filter(id => id !== 'erklaer')) {
+  for (const game of games.filter(id => id !== 'erklaer' && id !== 'maulwurf')) {
     await page.getByRole('button', { name: 'Weitere Spiele' }).click();
     await route('classic');
     await page.locator(`[data-id="${game}"]`).click();
@@ -177,19 +190,64 @@ async function checkNight(browser) {
     console.log('Classic: vollständig gespielt: ' + game);
   }
   assert.equal((await state()).champ.history.length, 14);
+  const seen = (await state()).classic.seen;
+  assert.equal(new Set(seen).size, seen.length);
+  assert.ok(seen.length >= 70);
   assert.deepEqual((await state()).champ.history.find(r => r.label === 'Pantomime').winners, ['p0']);
   assert.equal((await state()).champ.history.filter(r => r.winners.length === 0).length, 10);
   assert.deepEqual((await state()).champ.history.find(r => r.label === 'Rückwärtscode').winners, ['p1']);
+  // Der Maulwurf: eine Runde, der Maulwurf wird erwischt.
+  await page.getByRole('button', { name: 'Weitere Spiele' }).click();
+  await page.locator('[data-id="maulwurf"]').click();
+  await route('classic-setup');
+  assert.ok(await page.locator('#classicSeconds').isHidden());
+  await click('start-classic');
+  await route('classic-mole');
+  await click('mole-start');
+  const mole = (await state()).classic.mole, moleIndex = Number(mole.moleId.slice(1));
+  for (const [i, name] of names.entries()) {
+    assert.match(await page.locator('#moleStage').textContent(), new RegExp(name + ' ist dran'));
+    assert.equal(await page.locator('.mole-word').count(), 0);
+    await click('mole-show');
+    assert.equal(await page.locator('.mole-word').textContent(), i === moleIndex ? mole.moleWord : mole.word);
+    if (i === 1) {
+      await page.reload();
+      await route('classic-mole');
+      assert.equal(await page.locator('.mole-word').count(), 0);
+      await click('mole-show');
+    }
+    await click('mole-hide');
+  }
+  await page.locator('.mole-forgot summary').click();
+  await page.locator('[data-action="mole-again"]').first().click();
+  await click('mole-show');
+  await click('mole-hide');
+  await click('mole-vote');
+  assert.ok(await page.locator('[data-action="mole-reveal"]').isDisabled());
+  await page.locator(`[data-action="mole-accuse"][data-id="${mole.moleId}"]`).click();
+  await click('mole-reveal');
+  assert.match(await page.locator('#moleStage').textContent(), new RegExp(names[moleIndex] + ' war der Maulwurf'));
+  await click('mole-next');
+  await route('classic-scores');
+  const moleRound = (await state()).champ.history.at(-1);
+  assert.equal(moleRound.label, 'Der Maulwurf');
+  assert.equal(moleRound.winners.length, 4);
+  assert.ok(!moleRound.winners.includes(mole.moleId));
+  console.log('Classic: vollständig gespielt: maulwurf');
   await page.getByRole('button', { name: 'Gesamtwertung' }).click();
   await route('classic-champ');
-  assert.deepEqual(await page.locator('#champRanking .rank-pts').allTextContents(), ['9','6','0','0','0']);
+  const champPoints = [9,6,0,0,0].map((p, i) => i === moleIndex ? p : p + 3);
+  assert.deepEqual(await page.locator('#champRanking .rank-pts').allTextContents(), [...champPoints].sort((a,b) => b - a).map(String));
   await click('finish-champ');
   await route('ceremony');
-  assert.equal(await page.locator('#cerName').textContent(), 'Niels');
+  assert.equal(await page.locator('#cerName').textContent(), names.filter((_, i) => champPoints[i] === Math.max(...champPoints)).join(' & '));
+  if (moleIndex === 0) { /* Gleichstand 9:9, dann gibt es keine Einzelurkunde */ }
+  else {
   await click('print-certificate');
   await page.frameLocator('#printFrame').locator('#world').waitFor();
   assert.match(await page.frameLocator('#printFrame').locator('#world').textContent(), /Classic/);
   await page.keyboard.press('Escape');
+  }
 
   await page.clock.setFixedTime(new Date('2027-01-01T00:01:00+01:00'));
   await page.evaluate(() => { location.hash = 'vag-dash'; });
@@ -198,6 +256,17 @@ async function checkNight(browser) {
   await route('vag-eval');
   for (let i=0; i<missionCount; i++) await page.locator(`[data-action="toggle-mission"][data-p="a2"][data-j="${i}"]`).click();
   assert.equal(await page.locator('.eval-sum').nth(2).textContent(), String(maxPoints));
+  // Enttarnen: Mara erwischt Jonas bei Mission 1, danach wird es zurückgenommen. Tim hat zwei Striche.
+  const caughtPoints = packs[2].items[0].d;
+  await page.locator('[data-caught="a2"][data-j="0"]').selectOption('a1');
+  assert.equal(await page.locator('.eval-sum').nth(2).textContent(), String(maxPoints - caughtPoints));
+  assert.equal(await page.locator('.eval-sum').nth(1).textContent(), String(caughtPoints));
+  for (let i=0; i<2; i++) await page.locator('[data-action="wrong"][data-p="a4"][data-d="1"]').click();
+  assert.equal(await page.locator('.eval-sum').nth(4).textContent(), '0');
+  assert.deepEqual((await state()).vag.wrong, { a4: 2 });
+  await page.locator('[data-action="toggle-mission"][data-p="a2"][data-j="0"] .box').click();
+  assert.equal(await page.locator('.eval-sum').nth(2).textContent(), String(maxPoints));
+  assert.equal(await page.locator('.eval-sum').nth(1).textContent(), '0');
   await click('evaluate');
   await route('ceremony');
   assert.equal(await page.locator('#cerName').textContent(), 'Jonas');
@@ -218,16 +287,60 @@ async function checkNight(browser) {
   assert.equal(await cert.locator('#name').textContent(), certificateText);
   assert.equal((await state()).ceremony.ranking[0].name, 'Jonas');
   await page.keyboard.press('Escape');
+  // Party-Bingo: zwei Karten, erst ohne, dann mit voller Reihe.
+  await page.evaluate(() => { location.hash = 'menu'; });
+  await page.locator('.world-bingo').click();
+  await route('bingo');
+  const suggested = await page.locator('#bingoPicks .name-pick').allTextContents();
+  assert.ok(packs.every(p => suggested.includes(p.name)));
+  for (const name of ['Niels', 'Mara']) {
+    await page.locator('#bingoName').fill(name);
+    await click('bingo-add');
+    const frame = await printFrame('bingo.html');
+    await frame.locator('.title span').filter({ hasText: name }).waitFor();
+    assert.equal(await frame.locator('.cell').count(), 25);
+  }
+  await page.locator('#bingoName').fill('mara');
+  await click('bingo-add');
+  const bingo = (await state()).bingo.players;
+  assert.equal(bingo.length, 2);
+  assert.notDeepEqual(bingo[0].cells, bingo[1].cells);
+  const printed = packs.flatMap(p => p.items.map(m => m.code)).concat(bingo.map(p => p.code));
+  assert.ok(bingo.every(p => /^[A-Z2-9]{4}$/.test(p.code)) && new Set(printed).size === printed.length);
+  assert.equal(await page.locator('[data-action="bingo-open"]').count(), 0);
+  assert.equal(await page.locator('[data-action="bingo-ceremony"]').count(), 0);
+  const stocksBefore = (await state()).market.stocks.length;
+  await click('bingo-reset');
+  const fresh = (await state()).bingo.players;
+  assert.equal((await state()).market.stocks.length, stocksBefore);
+  assert.ok(fresh.every((p, i) => p.code !== bingo[i].code && p.fresh));
+  assert.equal(await page.locator('#bingoList [data-action="bingo-print"]', { hasText: 'Neue Karte drucken' }).count(), 2);
+  console.log('Party-Bingo: zwei Karten mit Börsencode, neue Runde mit neuen Codes.');
+  // Börse: nach Missionsende geschlossen, alle Agenten als Aktie.
+  await page.evaluate(() => { location.hash = 'boerse'; });
+  await route('boerse');
+  assert.equal(await page.locator('.stock').count(), packs.length);
+  assert.ok(await page.locator('#marketCode').isDisabled());
+  const market = (await state()).market;
+  assert.ok(market.stocks.every(x => x.modes.includes('classic') && x.modes.includes('vag')));
+  assert.ok(market.events.some(e => e.type === 'classic' && e.pct === 1));
+  const leader = await page.locator('.stock.is-first header b').first().textContent();
+  await click('market-ceremony');
+  await route('ceremony');
+  assert.equal(await page.locator('#cerName').textContent(), leader);
   await page.evaluate(() => { location.hash = 'templates'; });
   await route('templates');
-  assert.equal(await page.locator('.tpl').count(), 4);
+  assert.equal(await page.locator('.tpl').count(), 5);
   await page.reload();
-  assert.equal((await state()).champ.history.length, 14);
+  assert.equal((await state()).champ.history.length, 15);
   assert.deepEqual((await state()).vag.missions, packs);
 
   await click('open-settings');
   await click('reset-app');
   await route('menu');
+  assert.equal((await state()).bingo.players.length, 0);
+  assert.equal((await state()).classic.seen.length, 0);
+  assert.equal((await state()).market.stocks.length, 0);
   assert.equal((await state()).vag.missions, null);
   assert.equal((await state()).champ.history.length, 0);
   await page.reload();
@@ -240,7 +353,7 @@ async function checkNight(browser) {
   assert.equal(await page.locator('#classicSeconds').inputValue(), '75');
   assert.equal(await page.locator('#classicHouseRules').inputValue(), '');
   assert.deepEqual(errors, []);
-  console.log('PASS: 1366×768, 14 Classic-Spiele × 5 Personen, Gleichstand, Nullrunden, Weltenwechsel, Reload, ' + (5 * missionCount) + ' unterschiedliche Missionen, Druckpakete, getrennte Siegerehrungen, personalisierte Urkunde und Komplett-Reset.');
+  console.log('PASS: 1366×768, 15 Classic-Spiele × 5 Personen, Gleichstand, Nullrunden, Weltenwechsel, Reload, ' + (5 * missionCount) + ' unterschiedliche Missionen, Druckpakete, getrennte Siegerehrungen, personalisierte Urkunde und Komplett-Reset.');
 }
 
 (async () => {

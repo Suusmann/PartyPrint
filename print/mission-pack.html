@@ -6,7 +6,7 @@
 <!--
   Vaganten-Druck: pro Person 1 Agentenkarte (Deckblatt) + 1 Missionskarte JE Mission,
   jede Karte ein eigenes Thermoetikett 100 × 150 mm.
-  Parameter: name, code, end (yyyy-MM-ddTHH:mm), m (JSON [{t:"Text", d:1-3}]), only (optional: Index einer einzelnen Mission)
+  Parameter: name, code, end (yyyy-MM-ddTHH:mm), m (JSON [{t:"Text", d:1-6}]), expose=1 (Enttarnen-Regeln), only (optional: Index einer einzelnen Mission)
   Missionstexte liefert später die App (Codex) – diese Vorlage ist nur das Layout.
 -->
 <style>
@@ -58,13 +58,39 @@
   .order::before { content: "AUFTRAG"; position: absolute; top: -2.3mm; left: 4mm; background: #fff; padding: 0 1.5mm; font-size: 7pt; letter-spacing: .3em; }
   .order p { font-size: 15.5pt; line-height: 1.25; font-weight: 600; }
   .order p.s { font-size: 13pt; } .order p.xs { font-size: 11pt; }
+  .risk { margin-top: 2mm; border: .6mm solid #000; border-radius: 2mm; padding: 1.4mm 2.5mm; font-size: 7.5pt; line-height: 1.3; display: grid; grid-template-columns: auto 1fr; gap: 2.5mm; align-items: center; }
+  .risk b { width: 6mm; height: 6mm; border-radius: 50%; background: #000; color: #fff; display: grid; place-items: center; font-size: 11pt; font-weight: 900; line-height: 1; }
+  .risk strong { display: block; letter-spacing: .14em; text-transform: uppercase; font-size: 7pt; }
+  .label.has-risk .order { min-height: 32mm; padding: 5mm 4mm 4mm; }
+  .expose.has-risk .order { min-height: 26mm; margin-top: 3mm; padding: 4mm 3mm 3mm; }
+  .expose.has-risk .mhead { margin-top: 2mm; }
+  .expose.has-risk .done { margin-top: 2mm; }
+  .expose .risk { margin-top: 1.5mm; padding: 1mm 2.5mm; }
   .meta { display: grid; grid-template-columns: 1fr 1fr; margin-top: 4mm; border: .3mm solid #000; border-radius: 2mm; }
+  .meta.with-code { grid-template-columns: 1fr auto auto; }
   .meta > div { padding: 1.8mm 2.5mm; } .meta > div + div { border-left: .3mm solid #000; }
   .meta small { display: block; font-size: 6.5pt; letter-spacing: .2em; text-transform: uppercase; }
   .meta b { font-size: 11pt; overflow-wrap: anywhere; }
   .done { margin-top: 3mm; display: grid; grid-template-columns: 8mm 1fr; gap: 3mm; align-items: center; }
   .done .box { width: 8mm; height: 8mm; border: .6mm solid #000; border-radius: 1.5mm; }
   .done .sig { border-bottom: .3mm solid #000; height: 8mm; display: flex; align-items: flex-end; font-size: 7pt; letter-spacing: .15em; text-transform: uppercase; padding-bottom: .8mm; }
+  .tally { margin-top: 1mm; border: .3mm solid #000; border-radius: 2mm; padding: 1.6mm 2.5mm; font-size: 7.5pt; display: flex; gap: 2mm; align-items: flex-end; height: 9mm; }
+  .expose .cover-foot { padding-top: 1.5mm; }
+  .tally i { flex: 1; border-bottom: .3mm dotted #000; }
+  .expose .rules { margin-top: 2.5mm; font-size: 8pt; line-height: 1.22; }
+  .expose .rules li { margin-bottom: .9mm; }
+  .expose .cover-title { margin-top: 3mm; }
+  .expose .idcard { margin-top: 3mm; }
+  .expose .photo { height: 22mm; }
+  .expose .photo svg { height: 19mm; }
+  .expose .idcard { padding: 2mm; }
+  .expose .idcard .nm { font-size: 15pt; } .expose .idcard .nm.long { font-size: 11pt; }
+  .expose .idcard small, .expose .idcard .cd { margin-top: .9mm; }
+  .expose .order { min-height: 34mm; margin-top: 3mm; padding: 4.5mm 4mm 4mm; }
+  .expose .meta { margin-top: 3mm; } .expose .meta > div { padding: 1.3mm 2.5mm; }
+  .expose .done { margin-top: 2.5mm; }
+  .expose .deadline { margin-top: 2mm; padding: 1.2mm; }
+  .expose .deadline b { font-size: 14pt; }
   .tiny { font-size: 7pt; letter-spacing: .12em; text-transform: uppercase; }
   .mfoot { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; padding-top: 2mm; border-top: .3mm dashed #000; }
   .eye { position: absolute; right: 7mm; bottom: 20mm; width: 16mm; height: 16mm; fill: none; stroke: #000; stroke-width: .8; opacity: .9; }
@@ -80,6 +106,7 @@
   function renderPack(name,code,m,only){
   const end = new Date(q.get('end') || '2027-01-01T00:00');
   const endD = end.toLocaleDateString('de-DE'), endT = end.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const expose = q.get('expose') === '1';
   const n = m.length, pad = x => String(x).padStart(2, '0');
   const stages = new Set(m.map(x => x.d)).size;
   const caseNo = 'VG-' + end.getFullYear() + '-' + (name.toUpperCase().replace(/[^A-ZÄÖÜ]/g, '').slice(0, 3) || 'AGT');
@@ -87,7 +114,7 @@
   const FP = '<svg viewBox="0 0 40 50"><path d="M20 4C10 4 5 12 5 22M20 8c-7 0-11 6-11 14v6M20 12c-5 0-7 4-7 10v10M20 16c-3 0-3.5 3-3.5 6v14M20 20v18M23.5 22c0-3-.5-6-3.5-6M27 22c0-6-2-10-7-10M31 24c0-8-3-16-11-16M35 22c0-10-5-18-15-18M23.5 22v12M27 26v10M31 28v6"/></svg>';
   const top = right => `<div class="frame"></div><div class="top"><span class="brand">PARTY<span class="o">PRINT</span><br><span class="tiny">Vaganten</span></span><div class="file">AKTE ${caseNo}<br>${right}</div></div>`;
 
-  const cover = `<div class="label">${top('AGENTENKARTE')}
+  const cover = `<div class="label${expose ? ' expose' : ''}">${top('AGENTENKARTE')}
     <div class="stamp cover-stamp">Streng geheim</div>
     <div class="cover-title">Operation</div>
     <div class="cover-big outline">MITTERNACHT</div>
@@ -98,25 +125,33 @@
         <small>Missionen</small><div class="cd">${n} ${n === 1 ? 'Karte' : 'Karten'} · ${stages} ${stages === 1 ? 'Stufe' : 'Stufen'}</div></div>
     </div>
     <div class="deadline"><span class="tiny">Missionsende</span><b>${endD} · ${endT} Uhr</b></div>
-    <ol class="rules">
+    <ol class="rules">${expose ? `
+      <li><b>1</b><span>Jede Karte ist ein geheimer Auftrag. Zeig sie niemandem.</span></li>
+      <li><b>2</b><span>Auftrag geschafft? Sofort Karte aufdecken, Mitspielern zeigen und ankreuzen. Erst dann zählt er.</span></li>
+      <li><b>3</b><span><strong>Enttarnen:</strong> Verhält sich jemand verdächtig? Ruf „Enttarnt!“ und sag, was die Person gerade erreichen will.</span></li>
+      <li><b>4</b><span><strong>Stimmt es,</strong> muss sie die Karte zeigen. Ihr Auftrag ist verloren, die Punkte gehören dir. <strong>Stimmt es nicht,</strong> verlierst du 1 Punkt: Mach unten einen Strich.</span></li>
+      <li><b>5</b><span>Nach Missionsende alle Karten der Spielleitung zeigen.</span></li>` : `
       <li><b>1</b><span>Jede Karte = eine geheime Mission. Bis zur Erfüllung geheim halten.</span></li>
       <li><b>2</b><span>Erfülle die Mission so, dass keiner etwas merkt.</span></li>
       <li><b>3</b><span>Erfüllt? Sofort Karte aufdecken, Mitspielern zeigen und ankreuzen.</span></li>
-      <li><b>4</b><span>Nach Missionsende alle Karten der Spielleitung zeigen.</span></li>
+      <li><b>4</b><span>Nach Missionsende alle Karten der Spielleitung zeigen.</span></li>`}
     </ol>
+    ${expose ? '<div class="tally"><span>Falsch verdächtigt (Striche)</span><i></i></div>' : ''}
     <div class="cover-foot"><div class="barcode"></div><span class="tiny">Nicht weitergeben</span></div>
   </div>`;
 
   const card = (x, i) => {
     const len = x.t.length, cls = len > 110 ? 'xs' : len > 70 ? 's' : '';
-    return `<div class="label">${top(`MISSION ${pad(i + 1)} / ${pad(n)}`)}
+    return `<div class="label${expose ? ' expose' : ''}${x.risk ? ' has-risk' : ''}">${top(`MISSION ${pad(i + 1)} / ${pad(n)}`)}
       <div class="mhead"><div><div class="mno"><span class="outline">${pad(i + 1)}</span><span>/ ${pad(n)}</span></div><div class="mlabel">Geheime Mission</div></div>
         ${EYE.replace('class="eye"', 'class="eye" style="position:static;width:14mm;height:14mm"')}
-        <div class="stamp" style="font-size:8.5pt;transform:rotate(-5deg)">Top Secret</div></div>
+        <div class="stamp" style="font-size:8.5pt;transform:rotate(-5deg)">${x.d === 6 ? 'Hardcore' : x.risk ? 'Risiko' : 'Top Secret'}</div></div>
       <div class="order"><p class="${cls}">${esc(x.t)}</p></div>
-      <div class="meta"><div><small>Schwierigkeit</small><span class="stars">${'★'.repeat(x.d)}${'☆'.repeat(5 - x.d)}</span></div><div><small>Belohnung</small><b>${x.d} ${x.d === 1 ? 'Punkt' : 'Punkte'}</b></div></div>
+      ${x.risk ? '<div class="risk"><b>!</b><span><strong>Börsenrisiko</strong>Beim Einlösen entscheidet der Zufall: Kurs hoch oder Crash für alle. Einlösen ist freiwillig.</span></div>' : ''}
+      <div class="meta${x.code ? ' with-code' : ''}"><div><small>Schwierigkeit</small>${x.d === 6 ? '<b>HARDCORE</b>' : `<span class="stars">${'★'.repeat(x.d)}${'☆'.repeat(5 - x.d)}</span>`}</div><div><small>Belohnung</small><b>${x.d === 6 ? 10 : x.d} ${x.d === 1 ? 'Punkt' : 'Punkte'}</b></div>${x.code ? `<div><small>Börsencode</small><b class="mono">${esc(x.code)}</b></div>` : ''}</div>
       <div class="meta" style="margin-top:2mm"><div><small>Agent:in</small><b>${esc(name)}</b></div><div><small>Deckname</small><b class="mono" style="font-size:9.5pt">${esc(code).toUpperCase()}</b></div></div>
       <div class="done"><div class="box"></div><div class="sig">Erfüllt · Uhrzeit: ________</div></div>
+      ${expose ? '<div class="done" style="margin-top:1.5mm"><div class="box"></div><div class="sig">Enttarnt von:</div></div>' : ''}
       <div class="mfoot"><span class="tiny">Gültig bis ${endD} · ${endT}</span><span class="tiny">Geheim bis erfüllt</span></div>
     </div>`;
   };

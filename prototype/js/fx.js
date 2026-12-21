@@ -145,9 +145,50 @@ window.PPFX = (() => {
   function setDensity(level) { density = DENSITY[level] ?? 1; seedAmbient(); }
   function setTone(t) { if (PALETTES[t] && t !== tone) { tone = t; for (const m of ambient) m.c = pick(PALETTES[t]); } }
 
+  /** Lässt ein Element vom Klickpunkt aus in Dreiecke zerspringen. Die Splitter sind nur Bild, nicht bedienbar. */
+  function shatter(el, at, { cols = 3, rows = 4, force = 260, ms = 850, hide = false } = {}) {
+    if (!enabled || document.hidden) return;
+    const box = el.getBoundingClientRect(), w = box.width, h = box.height;
+    if (!w || !h) return;
+    /* Tastatur-Klicks haben keine Mausposition: dann aus der Mitte. */
+    const fromKeys = !at?.clientX && !at?.clientY;
+    const cx = fromKeys ? w / 2 : at.clientX - box.left, cy = fromKeys ? h / 2 : at.clientY - box.top;
+    const layer = document.createElement('div');
+    layer.className = 'shards'; layer.inert = true; layer.setAttribute('aria-hidden', 'true');
+    layer.style.cssText = `left:${box.left}px;top:${box.top}px;width:${w}px;height:${h}px`;
+    const model = el.cloneNode(true);
+    for (const n of [model, ...model.querySelectorAll('*')]) for (const a of [...n.attributes]) if (a.name === 'id' || a.name.startsWith('data-')) n.removeAttribute(a.name);
+    model.querySelector('.scan')?.remove();
+    const grid = Array.from({ length: rows + 1 }, (_, r) => Array.from({ length: cols + 1 }, (_, c) => [
+      (c + (c && c < cols ? rand(-.28, .28) : 0)) * w / cols,
+      (r + (r && r < rows ? rand(-.28, .28) : 0)) * h / rows
+    ]));
+    const pieces = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const a = grid[r][c], b = grid[r][c + 1], d = grid[r + 1][c], e = grid[r + 1][c + 1];
+      pieces.push(...(Math.random() < .5 ? [[a, b, d], [b, e, d]] : [[a, b, e], [a, e, d]]));
+    }
+    for (const p of pieces) {
+      const mx = (p[0][0] + p[1][0] + p[2][0]) / 3, my = (p[0][1] + p[1][1] + p[2][1]) / 3;
+      const piece = model.cloneNode(true), ang = Math.atan2(my - cy, mx - cx), far = force * rand(.55, 1.2);
+      piece.style.clipPath = `polygon(${p.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(',')})`;
+      piece.style.transformOrigin = `${mx.toFixed(1)}px ${my.toFixed(1)}px`;
+      layer.append(piece);
+      piece.animate([
+        { transform: 'none', opacity: 1 },
+        { transform: `translate(${Math.cos(ang) * far * .7}px, ${Math.sin(ang) * far * .7}px) rotate(${rand(-70, 70)}deg) scale(.9)`, opacity: 1, offset: .45, easing: 'ease-in' },
+        { transform: `translate(${Math.cos(ang) * far}px, ${Math.sin(ang) * far + force * .9}px) rotate(${rand(-200, 200)}deg) scale(.45)`, opacity: 0 }
+      ], { duration: ms * rand(.8, 1), easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' });
+    }
+    document.body.append(layer);
+    if (hide) { el.style.visibility = 'hidden'; setTimeout(() => { el.style.visibility = ''; }, 320); }
+    setTimeout(() => layer.remove(), ms + 50);
+    burst(box.left + cx, box.top + cy, { n: hide ? 60 : 24, speed: hide ? 6 : 3.5 });
+  }
+
   document.addEventListener('visibilitychange', () => (document.hidden ? halt() : start()));
   window.addEventListener('resize', resize);
   resize();
 
-  return { setEnabled, setDensity, setTone, burst, show, stopShow, start };
+  return { setEnabled, setDensity, setTone, burst, shatter, show, stopShow, start };
 })();

@@ -9,18 +9,27 @@ public partial class MainWindow : Window
 {
     private static readonly Uri Home = new("https://partyprint.local/prototype/index.html");
     private static readonly HashSet<string> Templates = new(StringComparer.Ordinal)
-    { "/print/classic-card.html", "/print/mission-pack.html", "/print/certificate.html", "/print/vaganten-urkunde.html" };
+    { "/print/classic-card.html", "/print/mission-pack.html", "/print/certificate.html", "/print/vaganten-urkunde.html", "/print/bingo.html" };
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly Dictionary<string, object> _completed = new(StringComparer.Ordinal);
     private readonly Queue<string> _recent = new();
     private bool _printing;
     private string? _activeRequestId;
     private string? _selectedPrinter;
+    private CoreWebView2Environment? _env;
+    private Window? _tv;
 
     public MainWindow()
     {
         InitializeComponent();
+        // Nie höher oder breiter als der Platz über der Taskleiste; sonst verschwindet die untere Knopfreihe.
+        var work = SystemParameters.WorkArea;
+        Width = Math.Min(Width, work.Width);
+        Height = Math.Min(Height, work.Height);
+        Left = work.Left + (work.Width - Width) / 2;
+        Top = work.Top + (work.Height - Height) / 2;
         Loaded += async (_, _) => await InitializeAsync();
+        Closed += (_, _) => _tv?.Close();
     }
 
     private async Task InitializeAsync()
@@ -32,6 +41,7 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("Die mitgelieferten PartyPrint-HTML-Dateien fehlen.");
             string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PartyPrint", "WebView2");
             var env = await CoreWebView2Environment.CreateAsync(userDataFolder: data);
+            _env = env;
             await AppView.EnsureCoreWebView2Async(env);
             await PrintView.EnsureCoreWebView2Async(env);
             Configure(AppView.CoreWebView2, root, false);
@@ -105,6 +115,48 @@ public partial class MainWindow : Window
     private static object PrintResult(string requestId, bool ok, string status, string message) =>
         new { type = "printResult", requestId, ok, status, message };
 
+    // Zweites Fenster nur mit der Börse, zum Rüberziehen auf den Fernseher. Es teilt den Spielstand über denselben Speicher.
+    private async Task OpenTvAsync()
+    {
+        if (_env is null) return;
+        if (_tv is not null) { if (_tv.WindowState == WindowState.Minimized) _tv.WindowState = WindowState.Normal; _tv.Activate(); return; }
+        var view = new Microsoft.Web.WebView2.Wpf.WebView2();
+        var tv = new Window { Title = "PartyPrint · Börse", Icon = Icon, Width = 1280, Height = 720, MinWidth = 640, MinHeight = 400,
+            Background = Background, Content = view, WindowStartupLocation = WindowStartupLocation.Manual };
+        var work = SystemParameters.WorkArea;
+        tv.Left = work.Left + 60; tv.Top = work.Top + 60;
+        tv.Width = Math.Min(tv.Width, work.Width - 120); tv.Height = Math.Min(tv.Height, work.Height - 120);
+        tv.Closed += (_, _) => { if (ReferenceEquals(_tv, tv)) _tv = null; view.Dispose(); };
+        _tv = tv;
+        tv.Show();
+        await view.EnsureCoreWebView2Async(_env);
+        Configure(view.CoreWebView2, AppContext.BaseDirectory, false);
+        // Doppelklick in der Seite schaltet Vollbild: das Fenster füllt dann den Bildschirm, auf dem es gerade steht.
+        bool full = false;
+        void SetFull(bool on)
+        {
+            full = on;
+            tv.WindowState = WindowState.Normal;
+            tv.WindowStyle = on ? WindowStyle.None : WindowStyle.SingleBorderWindow;
+            tv.ResizeMode = on ? ResizeMode.NoResize : ResizeMode.CanResize;
+            if (on) tv.WindowState = WindowState.Maximized;
+            view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "tvFullResult", full = on }, JsonOptions));
+        }
+        view.CoreWebView2.WebMessageReceived += (_, e) =>
+        {
+            if (!IsUiSource(e.Source) || e.WebMessageAsJson.Length > 200) return;
+            try
+            {
+                using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object || Value(doc.RootElement, "type") != "tvFull") return;
+                bool? wanted = doc.RootElement.TryGetProperty("on", out var on) && on.ValueKind is JsonValueKind.True or JsonValueKind.False ? on.GetBoolean() : null;
+                SetFull(wanted ?? !full);
+            }
+            catch (JsonException) { }
+        };
+        view.CoreWebView2.Navigate(Home.AbsoluteUri + "?tv=1#boerse");
+    }
+
     private async void ReceiveMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         if (!IsUiSource(e.Source) || e.WebMessageAsJson.Length > 300_000) return;
@@ -118,6 +170,7 @@ public partial class MainWindow : Window
             if (id is null || id.Length == 0 || id.Length > 100) return;
             var printer = Value(obj,"printerName");
             if (printer is not null && printer.Length > 256) return;
+            if (type == "openTv") { await OpenTvAsync(); return; }
             if (type == "printerStatus")
             {
                 var snapshot = await Task.Run(() => PrinterService.GetSnapshot(printer ?? _selectedPrinter));

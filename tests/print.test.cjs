@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
-const ctx=vm.createContext({window:{}}),dir=path.join(__dirname,'../prototype/js');for(const f of ['data.js','content.js','mission-expansion.js'])vm.runInContext(fs.readFileSync(path.join(dir,f),'utf8'),ctx);
+const ctx=vm.createContext({window:{}}),dir=path.join(__dirname,'../prototype/js');for(const f of ['data.js','content.js','classic-cards.js','missions.js'])vm.runInContext(fs.readFileSync(path.join(dir,f),'utf8'),ctx);
 const D=ctx.window.PP_DATA,E=require('../prototype/js/engine.js');
 function render(file,params){
  const html=fs.readFileSync(path.join(__dirname,'../print',file+'.html'),'utf8'),script=html.match(/<script>([\s\S]*?)<\/script>/)[1],nodes={};
@@ -36,4 +36,20 @@ assert.ok(reverse.includes('Mara buchstabiert'));
 const memory=render('classic-card',{type:'merkduell',reader:'Mara',term:'Zitrone · Wolke · Koffer · Hafen · Pinguin'});
 assert.match(memory, /Mara liest vor/);
 assert.equal((memory.match(/<li>/g)||[]).length,5);
-console.log('PASS: 631 Classic-Druckinhalte, Standardpaket mit 11 und Stufe-5-Paket mit 16 Etiketten.');
+console.log('PASS: '+Object.values(D.cards).flat().length+' Classic-Druckinhalte, Standardpaket mit 11 und Stufe-5-Paket mit 16 Etiketten.');
+
+const bingo=render('bingo',{name:'Mara & Co',code:'K7QM',cells:JSON.stringify(Array.from({length:25},(_,i)=>i===12?null:'Feld '+i))});
+assert.equal((bingo.match(/class="cell/g)||[]).length,25);
+assert.ok(bingo.includes('Mara &amp; Co')&&bingo.includes('JOKER')&&bingo.includes('K7QM')&&bingo.includes('Feld 24'));
+for(const file of fs.readdirSync(path.join(__dirname,'../print')).filter(f=>f.endsWith('.html')&&f!=='index.html'))
+ assert.ok(fs.readFileSync(path.join(__dirname,'../WindowsHost/MainWindow.xaml.cs'),'utf8').includes('"/print/'+file+'"'),file+' fehlt in der Druckfreigabe');
+
+assert.ok(!one.includes('Enttarnt'));
+const exposed=render('mission-pack',{name:'Mara',code:'Phantom',expose:'1',m:JSON.stringify([{t:'Test',d:6},{t:'Leicht',d:1}])});
+assert.ok(exposed.includes('Enttarnen:')&&exposed.includes('Falsch verdächtigt')&&exposed.includes('Sofort Karte aufdecken'));
+assert.equal((exposed.match(/Enttarnt von:/g)||[]).length,2);
+assert.ok(exposed.includes('<b>HARDCORE</b>')&&exposed.includes('10 Punkte')&&exposed.includes('★☆☆☆☆'));
+console.log('PASS: Enttarnen-Regeln auf der Agentenkarte, Hardcore-Karte mit 10 Punkten.');
+
+const coded=render('mission-pack',{name:'Mara',code:'Phantom',m:JSON.stringify([{t:'Test',d:5,code:'K7PX'}])});
+assert.ok(coded.includes('Börsencode')&&coded.includes('K7PX'));assert.ok(!one.includes('Börsencode'));
