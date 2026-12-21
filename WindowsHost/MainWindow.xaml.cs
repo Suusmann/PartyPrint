@@ -173,6 +173,28 @@ public partial class MainWindow : Window
             var printer = Value(obj,"printerName");
             if (printer is not null && printer.Length > 256) return;
             if (type == "openTv") { await OpenTvAsync(); return; }
+            if (type == "printQueue" || type == "cancelJob")
+            {
+                var name = printer ?? _selectedPrinter;
+                if (string.IsNullOrWhiteSpace(name)) { Reply(new { type = "printQueueResult", requestId = id, ok = false, printer = (string?)null, jobs = Array.Empty<object>(), message = "Kein Drucker ausgewählt." }); return; }
+                string? note = null;
+                if (type == "cancelJob")
+                {
+                    int jobId = obj.TryGetProperty("jobId", out var j) && j.ValueKind == JsonValueKind.Number && j.TryGetInt32(out var n) ? n : -1;
+                    try { if (jobId < 0) throw new ArgumentException(); await Task.Run(() => PrinterService.CancelJob(name, jobId)); note = "Auftrag wird gelöscht."; }
+                    catch (Exception) { note = "Auftrag konnte nicht gelöscht werden. Ggf. über Windows-Einstellungen › Drucker löschen."; }
+                }
+                try
+                {
+                    var jobs = await Task.Run(() => PrinterService.GetJobs(name));
+                    var snap = await Task.Run(() => PrinterService.GetSnapshot(name));
+                    Reply(new { type = "printQueueResult", requestId = id, ok = true, printer = name, status = snap.Status,
+                        jobs = jobs.Select(x => new { id = x.Id, name = x.Name, state = x.State, detail = x.Detail, pages = x.Pages, pagesPrinted = x.PagesPrinted, submitted = x.Submitted.ToString("o") }),
+                        message = note });
+                }
+                catch (Exception) { Reply(new { type = "printQueueResult", requestId = id, ok = false, printer = name, jobs = Array.Empty<object>(), message = "Windows-Warteschlange konnte nicht gelesen werden." }); }
+                return;
+            }
             if (type == "printerStatus")
             {
                 var snapshot = await Task.Run(() => PrinterService.GetSnapshot(printer ?? _selectedPrinter));

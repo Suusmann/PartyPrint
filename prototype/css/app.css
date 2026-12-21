@@ -833,12 +833,12 @@ body.tv .ticker-track { font-size: clamp(15px, 1.3vw, 26px); }
 .cd-label { font-size: clamp(20px, 3vw, 40px); letter-spacing: .3em; text-transform: uppercase; color: var(--gold); }
 .countdown.party { pointer-events: auto; cursor: pointer; background: radial-gradient(circle at 50% 45%, rgba(60, 30, 110, .82), rgba(5, 3, 14, .95) 70%); backdrop-filter: blur(8px); }
 body.cd-party #fx { z-index: 91; }
-.cd-party { display: grid; justify-items: center; gap: 6px; text-align: center; animation: cdparty 1.2s cubic-bezier(.2, .8, .2, 1) both; }
-.cd-party small { font-size: clamp(22px, 3.2vw, 48px); letter-spacing: .28em; text-transform: uppercase; color: var(--gold); }
-.cd-party b { font-size: clamp(110px, 22vw, 340px); line-height: .9; font-weight: 800; background: linear-gradient(180deg, #fff 20%, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 40px rgba(247, 197, 72, .6)); }
-.cd-party span { font-size: clamp(16px, 1.6vw, 26px); color: var(--text-2); letter-spacing: .1em; }
+.countdown .cd-party { display: grid; justify-items: center; gap: 6px; text-align: center; animation: cdparty 1.2s cubic-bezier(.2, .8, .2, 1) both; }
+.countdown .cd-party small { font-size: clamp(22px, 3.2vw, 48px); letter-spacing: .28em; text-transform: uppercase; color: var(--gold); }
+.countdown .cd-party b { font-size: clamp(110px, 22vw, 340px); line-height: .9; font-weight: 800; background: linear-gradient(180deg, #fff 20%, var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 40px rgba(247, 197, 72, .6)); }
+.countdown .cd-party span { font-size: clamp(16px, 1.6vw, 26px); color: var(--text-2); letter-spacing: .1em; }
 @keyframes cdparty { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.06); opacity: 1; } 100% { transform: none; } }
-.no-motion .countdown, .no-motion .cd-ring b, .no-motion .cd-party { animation: none !important; }
+.no-motion .countdown, .no-motion .cd-ring b, .no-motion .countdown .cd-party { animation: none !important; }
 
 /* 9 ─ Einheitliches Layout (v2.1) ─────────────────────────────────────────
    Ein Raster für alle Ansichten: flachere Kopfzeile, Überschrift mit Status-Chip
@@ -925,3 +925,46 @@ a.btn:hover { color: var(--text); }
 .tpl h3 { font-size: 19px; }
 .tpl .muted { font-size: 13px; text-align: center; }
 .template-row { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 28px 16px; }
+/* Neujahrsorakel gesperrt: Knopf bleibt sichtbar, zeigt Schloss und Restzeit */
+.btn.is-locked { opacity: .62; border-style: dashed; font-variant-numeric: tabular-nums; }
+.btn.is-locked:hover { opacity: .85; }
+.oracle-from { display: grid; gap: 8px; padding: 6px 0; }
+.oracle-from b { display: block; font: 600 16px/1.2 var(--font-display); }
+.oracle-from small { color: var(--text-3); font-size: 12.5px; }
+/* Spielanleitung (Classic): Info-Knopf neben dem Zahnrad, Anleitung als Fenster */
+.game-info { position: absolute; top: 10px; right: 50px; z-index: 1; width: 34px; height: 34px; }
+.game-info .ic { width: 19px; height: 19px; }
+.tile .tile-kind, .tile h3 { margin-right: 76px; }
+.guide { width: min(720px, 94vw); max-height: 90vh; }
+.guide-body { overflow: auto; display: grid; gap: 16px; padding-right: 4px; }
+.guide-body h4 { font: 600 12px/1 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); margin-bottom: 8px; }
+.guide-body p, .guide-body li { color: var(--text-2); line-height: 1.5; font-size: 15.5px; }
+.guide-body ul { display: grid; gap: 4px; padding-left: 20px; }
+.guide-goal { font-size: 18px !important; color: var(--text) !important; font-weight: 600; }
+.guide .steps > li::before { color: var(--gold); border-color: rgba(247, 197, 72, .5); }
+.guide-foul { padding: 12px 16px; border-radius: var(--r-sm); background: rgba(255, 90, 120, .08); border: 1px solid rgba(255, 90, 120, .25); }
+.guide-foul h4 { color: var(--bad); }
+.guide-house { padding: 12px 16px; border-radius: var(--r-sm); background: rgba(0, 0, 0, .25); }
+.guide-own { color: var(--text) !important; margin: 8px 0; }
+.guide-link { display: inline-flex; align-items: center; gap: 6px; margin: 2px 0 8px; color: var(--gold); }
+.guide-link .ic { width: 16px; height: 16px; }
+/* Druckaufträge: Warteschlange des Druckers und von PartyPrint gesendete Etiketten */
+button.chip-printer { cursor: pointer; font: inherit; position: relative; }
+button.chip-printer:hover { border-color: var(--gold); }
+.queue-badge { margin-left: 6px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: inline-grid; place-items: center; background: var(--gold); color: #1a1205; font: 700 11px/1 var(--font-mono); }
+.queue-badge.bad { background: var(--bad); color: #fff; }
+.queue-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.queue-list { display: grid; gap: 8px; margin-top: 6px; }
+.queue-row { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: var(--r-sm); background: rgba(0, 0, 0, .22); border: 1px solid rgba(255, 255, 255, .06); }
+.queue-row > .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text-3); }
+.queue-row.ok > .dot { background: var(--ok); }
+.queue-row.busy > .dot { background: var(--gold); animation: queuePulse 1.2s ease-in-out infinite; }
+.queue-row.bad { border-color: rgba(255, 90, 120, .35); }
+.queue-row.bad > .dot { background: var(--bad); }
+.queue-row b { display: block; font-size: 14.5px; }
+.queue-row small { color: var(--text-3); font-size: 12.5px; line-height: 1.35; }
+.queue-row .btn-sm { white-space: nowrap; }
+.queue-empty { padding: 12px; border-radius: var(--r-sm); background: rgba(0, 0, 0, .18); color: var(--text-3); font-size: 14px; }
+.queue-empty.ok { color: var(--ok); }
+@keyframes queuePulse { 50% { opacity: .35; } }
+.no-motion .queue-row.busy > .dot { animation: none; }

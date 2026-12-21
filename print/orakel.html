@@ -54,7 +54,7 @@
   const lines = [];
   /* 1. Satz: wie der Kurs gelaufen ist */
   if (st.rank === 1 && st.of > 1) lines.push(pick([`Platz 1 an der Börse. ${year} wird ein Jahr, in dem dir alle hinterherschauen.`, `Du hast den Abend gewonnen. Die Sterne sagen: ${year} machst du einfach weiter so.`]));
-  else if (st.change >= 15) lines.push(pick([`Dein Kurs kennt nur eine Richtung: nach oben. ${year} geht es genauso weiter.`, `Mit +${Math.round(st.change)} % startest du stark. ${year} wird ein gutes Investment.`]));
+  else if (st.change >= 15) lines.push(pick([`Dein Kurs kennt nur eine Richtung: nach oben. ${year} geht es genauso weiter.`, `Mit +${Math.round(st.change)} € Plus startest du stark. ${year} wird ein gutes Investment.`]));
   else if (st.change >= 0) lines.push(pick([`Ruhig und stabil im Plus. ${year} wird ein Jahr ohne böse Überraschungen.`, `Kleines Plus, große Wirkung. ${year} kommt das Glück in kleinen Portionen.`]));
   else if (st.change > -15) lines.push(pick([`Ein leichtes Minus heute heißt Kaufkurs für ${year}. Jetzt geht es aufwärts.`, `Die Börse war heute streng mit dir. ${year} schuldet dir noch etwas.`]));
   else lines.push(pick([`Wer so tief fällt, kann nur noch steigen. ${year} wird dein Comeback.`, `Tiefer geht es nicht. Die Sterne versprechen: ${year} wird die große Erholung.`]));

@@ -115,17 +115,20 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
  {const items=[{d:1},{d:2},{d:3},{d:6},{d:5}],marked=E.markRisk(items);assert.equal(marked.filter(m=>m.risk).length,2);assert.ok(!marked[3].risk);
   const seen=new Set(),rp={name:'Rita',items:[{d:3,code:'RRRR',risk:true}]};
   for(let i=0;i<400;i++){const r=E.redeemCode([rp],[],'RRRR',t,Math.random);seen.add(r.risk);assert.equal(r.event.type,'risk');assert.equal(r.event.agent,'rita');
-   assert.ok(r.extra.every(e=>e.agent===null&&e.risk==='RRRR'&&!e.code));const own=E.marketPrice('rita',[...r.extra,r.event],t+1),other=E.marketPrice('zz',[...r.extra,r.event],t+1);
-   if(r.risk==='crash')assert.ok(own<100&&other<100);if(r.risk==='fall')assert.ok(own<other);if(r.risk==='win'||r.risk==='rally')assert.ok(own>other);}
+   assert.ok(r.extra.every(e=>e.agent===null&&e.risk==='RRRR'&&!e.code));const cap={at:t-min,agent:null,pct:50},own=E.marketPrice('rita',[cap,...r.extra,r.event],t+1),other=E.marketPrice('zz',[cap,...r.extra,r.event],t+1);
+   if(r.risk==='crash')assert.ok(own<50&&other<50);if(r.risk==='fall')assert.ok(own<other);if(r.risk==='win'||r.risk==='rally')assert.ok(own>other);}
   assert.equal(seen.size,4,'alle vier Ausgänge kommen vor');
   const r=E.redeemCode([rp],[],'RRRR',t);assert.equal(E.redeemCode([rp],[r.event,...r.extra],'RRRR',t+20*min).error,'used');}
  const viaBingo=[E.redeemCode([bingoPack(false)],[],'BBBB',t).event];
  assert.equal(E.redeemCode(packs,viaBingo,x.code,t+4*min).error,'wait');
  assert.equal(E.redeemCode([bingoPack(false)],viaBingo,'BBBB',t+20*min).error,'used');
  assert.ok(E.marketPrice('na0',ev,t)>E.marketPrice('na0',[],t));assert.equal(E.marketPrice('a1',ev,t),E.marketPrice('a1',[],t));
- for(let i=0;i<5000;i++)assert.ok(Math.abs(E.marketPrice('a'+i%12,[],t+i*7777)-100)<=3.01);
- const crash=[{at:t,agent:null,pct:-30}];
- assert.ok(E.marketPrice('a2',crash,t)<73);assert.ok(E.marketPrice('a2',crash,t+1,t+1)>96);
+ // Start bei 0 € ohne Schwankung; mit Kapital schwankt der Kurs höchstens ±3 €
+ for(let i=0;i<5000;i++)assert.equal(E.marketPrice('a'+i%12,[],t+i*7777),0);
+ const cap=[{at:t-min,agent:null,pct:100}];
+ for(let i=0;i<5000;i++)assert.ok(Math.abs(E.marketPrice('a'+i%12,cap,t+i*7777)-100)<=3.01);
+ const crash=[...cap,{at:t,agent:null,pct:-30}];
+ assert.ok(E.marketPrice('a2',crash,t)<73.01);assert.equal(E.marketPrice('a2',crash,t+1,t+1),0);
  for(let round=0;round<200;round++){
   const news=[];for(let i=0;i<24;i++)news.push(E.marketNews(packs,news,N,t+i*20*min));
   assert.equal(news.filter(e=>e.agent===null).length,8);
@@ -144,30 +147,30 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
 }
 { // Live-Aktionen und Händler (v2.1)
  const t=Date.UTC(2026,11,31,20),min=60000,stocks=['Mara','Bea','Niels','Jonas'].map((name,i)=>({id:name.toLowerCase(),name,joined:t-60*min}));
- const base=[{at:t-30*min,agent:'mara',pct:8},{at:t-30*min,agent:'bea',pct:-6}],at=t+min,P=(ev,id)=>E.stockPrice(stocks,ev,id,at);
+ const base=[{at:t-40*min,agent:null,pct:100},{at:t-30*min,agent:'mara',pct:8},{at:t-30*min,agent:'bea',pct:-6}],at=t+min,P=(ev,id)=>E.stockPrice(stocks,ev,id,at);
  let seed=7;const rng=()=>(seed=(seed*16807)%2147483647)/2147483647;
- // Duell: genau 5 % vom Verliererkurs wandern als Euro-Betrag rüber
+ // Duell: feste 5 € wandern vom Verlierer zum Sieger
  const duel=E.startLive('duel',stocks,base,['Zahl raten'],t,rng);assert.notEqual(duel.a,duel.b);assert.equal(duel.end-duel.start,E.LIVE.duelMs);
  assert.equal(E.duelResult(duel,'niemand',stocks,base,at).error,'player');
  const r=E.duelResult(duel,duel.a,stocks,base,at),after=[...base,...r.events];
- assert.equal(r.stake,Math.round(P(base,duel.b)*5)/100);
+ assert.equal(r.stake,E.LIVE.duelStake);
  assert.ok(Math.abs(P(after,duel.a)-P(base,duel.a)-r.stake)<.006);assert.ok(Math.abs(P(base,duel.b)-P(after,duel.b)-r.stake)<.006);
  assert.equal(r.events.filter(e=>e.lead).length,1);assert.ok(r.events.every(e=>e.grp===duel.id));
- // Geschwänzt: beide verlieren 1 %, niemand gewinnt
+ // Geschwänzt: beide verlieren 1 €, niemand gewinnt
  const skip=E.duelTimeout(duel,stocks,at);assert.deepEqual(skip.map(e=>e.pct),[-1,-1]);assert.ok(skip.every(e=>e.outcome==='timeout'));
  // Kein Duell zweimal hintereinander mit denselben zwei Personen
  for(let i=0;i<30;i++){const d1=E.startLive('duel',stocks,after,['x'],t,rng);const pair=new Set([d1.a,d1.b]);assert.ok(!(pair.has(duel.a)&&pair.has(duel.b)));}
- // Auktion: Gebot höchstens halber Kurs, Ergebnis genau Gebot × (Faktor − 1)
+ // Auktion: Gebot höchstens 50 € für alle, Ergebnis genau Gebot × (Faktor − 1)
  for(const factor of [0,1,2,3]){
   const auc={id:'auction-'+factor,kind:'auction',start:t,end:t+E.LIVE.auctionMs,factor};
   assert.equal(E.auctionResult(auc,'bea','0',stocks,base,at).error,'bid');
-  const max=E.auctionResult(auc,'bea',999,stocks,base,at);assert.equal(max.error,'max');assert.ok(Math.abs(max.max-P(base,'bea')/2)<.011);
+  const max=E.auctionResult(auc,'bea',999,stocks,base,at);assert.equal(max.error,'max');assert.equal(max.max,E.LIVE.maxBid);
   const a=E.auctionResult(auc,'bea','5,50',stocks,base,at);assert.equal(a.net,5.5*(factor-1));
   assert.ok(Math.abs(P([...base,a.event],'bea')-P(base,'bea')-a.net)<.006);
  }
  const odds={0:0,1:0,2:0,3:0};for(let i=0;i<4000;i++)odds[E.auctionFactor(rng)]++;
  assert.ok(odds[0]>600&&odds[0]<1000&&odds[3]>600&&odds[3]<1000&&odds[1]>1000&&odds[2]>1000);
- // Händler: kleine Schritte, gedeckelt auf ±5 % pro Person, nie zweimal dieselbe Aktie, Kennungen eindeutig, Ruhe nach Aktionen
+ // Händler: kleine Schritte, gedeckelt auf ±5 € pro Person, nie zweimal dieselbe Aktie, Kennungen eindeutig, Ruhe nach Aktionen
  assert.equal(E.marketTrade(stocks,base,at,rng,duel),null);
  assert.equal(E.marketTrade(stocks,[...base,...r.events],at+min,rng),null);
  const ev=[...base];let now=at;
@@ -177,6 +180,13 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
  assert.equal(new Set(trades.map(e=>e.trader)).size,trades.length);
  assert.ok(trades.every((e,i)=>!i||e.agent!==trades[i-1].agent));
  for(const s of stocks){const net=trades.filter(e=>e.agent===s.id).reduce((v,e)=>v+e.pct,0);assert.ok(Math.abs(net)<=5.0001,s.id+' '+net);}
+ // Euro statt Prozent: dieselbe Mission bringt jedem gleich viel, egal wie hoch der Kurs ist; nie unter 10 €
+ {const rich=[{at:t-40*min,agent:'mara',pct:100}],gain=ev0=>P([...ev0,{at:t,agent:'mara',pct:16}],'mara')-P(ev0,'mara');
+  assert.ok(Math.abs(gain(rich)-16)<.001&&Math.abs(gain([])-16)<3.01);
+  const crash=[{at:t-40*min,agent:'jonas',pct:-500}];assert.ok(P(crash,'jonas')>=E.MARKET.floor);
+  {const up=P([...crash,{at:t,agent:'jonas',pct:5}],'jonas');assert.ok(up>=4&&up<=6,'nach +5 € vom Boden: '+up);assert.equal(P([],'jonas'),0);}
+  const poor=[{at:t-40*min,agent:'niels',pct:-88}],d2={...duel,a:'mara',b:'niels'};assert.ok(E.duelResult(d2,'mara',stocks,poor,at).stake===0);
+  const auc={id:'auction-x',kind:'auction',start:t,end:t+1,factor:2};assert.equal(E.auctionResult(auc,'niels',999,stocks,poor,at).max,0);}
  const st=E.eveningStats(stocks,after,duel.a,at);assert.equal(st.duelsWon,1);assert.equal(st.of,4);
- console.log(`PASS: Blitz-Duell, Auktion (×0–×3, Gebotsgrenze), ${trades.length} faire Händler-Käufe, Orakel-Zahlen.`);
+ console.log(`PASS: Euro-Börse (Start 0 €, gleich viel für alle, nie unter 0 €), Blitz-Duell, Auktion (×0–×3, Gebotsgrenze), ${trades.length} faire Händler-Käufe, Orakel-Zahlen.`);
 }

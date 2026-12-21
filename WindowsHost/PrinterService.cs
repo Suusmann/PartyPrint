@@ -4,6 +4,7 @@ using System.IO;
 namespace PartyPrint.Windows;
 
 internal sealed record PrinterInfo(string Name, string PortName, bool IsUsb, string Status, int QueueJobs, string Detail);
+internal sealed record PrintJobEntry(int Id, string Name, string State, string Detail, int Pages, int PagesPrinted, DateTime Submitted);
 internal sealed record PrinterSnapshot(IReadOnlyList<PrinterInfo> Printers, PrinterInfo? Selected, string Status, string Message);
 internal static class PrinterService
 {
@@ -65,6 +66,50 @@ internal static class PrinterService
         {
             return new(Array.Empty<PrinterInfo>(), null, "unknown", "Windows-Druckdienst oder Warteschlange derzeit nicht verfügbar.");
         }
+    }
+
+    /* Aufträge der Windows-Warteschlange eines Druckers (nur lesen). State: sending, waiting, printing,
+       paused, error, offline, deleting, done. */
+    public static IReadOnlyList<PrintJobEntry> GetJobs(string name)
+    {
+        var list = new List<PrintJobEntry>();
+        using var server = new LocalPrintServer();
+        using var q = server.GetPrintQueue(name);
+        q.Refresh();
+        foreach (var job in q.GetPrintJobInfoCollection())
+        {
+            using (job)
+            {
+                try
+                {
+                    job.Refresh();
+                    var s = job.JobStatus;
+                    string state = (s & (PrintJobStatus.Deleting | PrintJobStatus.Deleted)) != 0 ? "deleting"
+                        : (s & PrintJobStatus.Offline) != 0 ? "offline"
+                        : (s & (PrintJobStatus.Error | PrintJobStatus.Blocked | PrintJobStatus.UserIntervention | PrintJobStatus.PaperOut)) != 0 ? "error"
+                        : (s & PrintJobStatus.Paused) != 0 ? "paused"
+                        : (s & (PrintJobStatus.Printed | PrintJobStatus.Completed)) != 0 ? "done"
+                        : (s & PrintJobStatus.Printing) != 0 ? "printing"
+                        : (s & PrintJobStatus.Spooling) != 0 ? "sending"
+                        : "waiting";
+                    list.Add(new(job.JobIdentifier, job.Name ?? "Druckauftrag", state, s.ToString(),
+                        job.NumberOfPages, job.NumberOfPagesPrinted, DateTime.SpecifyKind(job.TimeJobSubmitted, DateTimeKind.Utc)));
+                }
+                catch (Exception ex) when (ex is PrintSystemException or InvalidOperationException) { }
+            }
+        }
+        list.Sort((a, b) => a.Submitted.CompareTo(b.Submitted));
+        return list;
+    }
+
+    /* Einen hängenden Auftrag aus der Windows-Warteschlange löschen. */
+    public static bool CancelJob(string name, int jobId)
+    {
+        using var server = new LocalPrintServer();
+        using var q = server.GetPrintQueue(name);
+        using var job = q.GetJob(jobId);
+        job.Cancel();
+        return true;
     }
 
     public static bool ConfirmMedia(string name)

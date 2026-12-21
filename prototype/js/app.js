@@ -24,7 +24,7 @@
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const defaultState = () => ({
-    settings: { motion: !reduced, particles: 'mid', fireworks: true, liveAuto: true, trades: true, tradePace: 'normal', sound: true, volume: 'mid', countdown: true, eventTitle: 'Silvester 2026' },
+    settings: { motion: !reduced, particles: 'mid', fireworks: true, liveAuto: true, trades: true, tradePace: 'normal', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
     classic: {
       gameId: 'erklaer', mode: 'single',
       players: D.classicPlayers.map((n, i) => ({ id: 'p' + i, name: n, tone: TONES[i % 6] })),
@@ -184,6 +184,7 @@
         <span class="tile-meta"><span>${icon('users')}${esc(g.players)}</span><span>${icon('clock')}${g.untimed || options.untimed ? 'Ohne Limit' : (options.time ?? defaultClassicTime(g.id)) + ' s'}</span></span>
         ${g.id === S.classic.gameId ? '<span class="tile-sel">Zuletzt</span>' : ''}
       </button>
+      <button class="icon-btn game-info" data-action="open-guide" data-game="${g.id}" aria-label="Anleitung für ${esc(g.name)}" title="Anleitung lesen">${icon('info')}</button>
       <button class="icon-btn game-options" data-action="configure-game" data-game="${g.id}" aria-label="Einstellungen für ${esc(g.name)}" title="Einstellungen für ${esc(g.name)}">${icon('gear')}</button>
       </div>`;
     }).join('');
@@ -630,6 +631,32 @@
     $('#briefing').classList.add('open'); $('#briefing').setAttribute('aria-hidden', 'false');
     (name ? $('#briefingConfirm') : $('#briefingClose')).focus();
   }
+  /* Ausführliche Spielanleitung (guides.js). Ohne data-game gilt das gerade gewählte Spiel. */
+  let guideGame = null;
+  function openGuide(id) {
+    const g = D.games.find(x => x.id === id) || game(), G = D.guides?.[g.id], C = D.guideCommon || {};
+    if (!G) return;
+    guideGame = g.id;
+    const opt = classicOptions(g.id), list = a => `<ul>${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    const time = g.untimed || opt.untimed ? 'ohne Zeitlimit' : `${opt.time ?? defaultClassicTime(g.id)} Sekunden pro Zug`;
+    $('#guideKind').textContent = `${g.kind} · ${g.players} Personen`;
+    $('#guideTitle').textContent = g.name;
+    $('#guideMeta').textContent = `Eingestellt: ${opt.rounds ?? 3} Runden · ${time}`;
+    $('#guideBody').innerHTML = `
+      <p class="guide-goal">${esc(G.goal)}</p>
+      <section><h4>So läuft ein Zug</h4><ol class="steps">${G.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></section>
+      <section class="guide-foul"><h4>Das gilt nicht</h4><p>${esc(G.fouls)}</p></section>
+      <section><h4>Punkte</h4><p>${esc(G.points || C.points)}</p></section>
+      ${G.tips?.length ? `<section><h4>Tipps</h4>${list(G.tips)}</section>` : ''}
+      <section class="guide-house"><h4>Hausregeln (optional)</h4><p>${esc(C.house)}</p>
+        ${opt.rules ? `<p class="guide-own"><b>Eure Hausregeln:</b> ${esc(opt.rules)}</p>` : ''}
+        ${G.house?.length ? `<p class="muted small">Beliebte Beispiele:</p>${list(G.house)}` : ''}</section>
+      <p class="muted small">${esc(C.settings)}</p>`;
+    $('#guidePlay').hidden = current === 'classic-setup' || current === 'classic-play';
+    $('#guide').classList.add('open'); $('#guide').setAttribute('aria-hidden', 'false');
+    $('#guideBody').scrollTop = 0;
+  }
+  function closeGuide() { $('#guide').classList.remove('open'); $('#guide').setAttribute('aria-hidden', 'true'); }
   function closeBriefing() { $('#briefing').classList.remove('open'); $('#briefing').setAttribute('aria-hidden', 'true'); }
   /* Erst prüfen, dann erklären. Zugeteilt und gedruckt wird nach „Verstanden“. */
   function generate() { const draft = draftAgent(); if (draft) briefing(draft.pack.name); }
@@ -743,7 +770,7 @@
     const players = S.bingo.players;
     $('#bingoCount').textContent = players.length + (players.length === 1 ? ' Karte' : ' Karten');
     $('#bingoList').innerHTML = players.map((p, i) => `<div class="envelope bingo-player${p.place ? ' won' : ''}" style="--i:${i}">
-      <b>${esc(p.name)}</b><small>${p.place ? `${p.place}. Bingo um ${p.time} Uhr · +${E.bingoPct(p.place)} % an der Börse` : 'spielt mit'}</small>
+      <b>${esc(p.name)}</b><small>${p.place ? `${p.place}. Bingo um ${p.time} Uhr · +${E.bingoPct(p.place)} € an der Börse` : 'spielt mit'}</small>
       <div class="bingo-actions">${p.place || p.code ? '' : `<button class="btn btn-mint btn-sm" data-action="bingo-open" data-id="${p.id}">${icon('check')}Bingo prüfen</button>`}<button class="btn btn-ghost btn-sm" data-action="bingo-print" data-id="${p.id}" aria-label="Karte von ${esc(p.name)} drucken">${icon('printer')}${p.fresh ? 'Neue Karte drucken' : 'Nochmal drucken'}</button></div></div>`).join('');
     $('[data-action="bingo-reset"]').hidden = !players.length;
     namePicks($('#bingoPicks'), players.map(p => p.name), 'bingoName');
@@ -794,7 +821,9 @@
   }
   const marketClassic = (p, points) => moveMarket(marketNames([p]), 'classic', points * E.MARKET.classicPoint, `${p.name} punktet bei ${game().name}.`);
   const clock = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  const signed = v => (Math.round(v) > 0 ? '+' : Math.round(v) < 0 ? '−' : '±') + Math.abs(Math.round(v)) + ' %';
+  /* Börsenbeträge sind Euro. Ganze Beträge ohne Nachkommastellen, sonst mit zwei. */
+  const signed = v => { const r = Math.round(v * 100) / 100, a = Math.abs(r); return (r > 0 ? '+' : r < 0 ? '−' : '±') + (Number.isInteger(a) ? String(a) : a.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + ' €'; };
+  const signedRound = v => signed(Math.round(v));
   function tickMarket() {
     if (TV) { loadSession(); if (current === 'boerse') renderMarket(); return; }
     const stocks = S.market.stocks, now = Date.now();
@@ -855,7 +884,7 @@
     const r = E.auctionResult(L, who, bid, S.market.stocks, S.market.events, Date.now());
     if (r.error) {
       const name = S.market.stocks.find(s => s.id === who)?.name || '';
-      toast(r.error === 'max' ? `${name} kann höchstens ${E.euro(r.max)} bieten (die Hälfte des Kurses)` : r.error === 'bid' ? 'Bitte das Gebot in Euro eintragen' : 'Bitte auswählen, wer geboten hat', 'x');
+      toast(r.error === 'max' ? `${name} kann höchstens ${E.euro(r.max)} bieten` : r.error === 'bid' ? 'Bitte das Gebot in Euro eintragen' : 'Bitte auswählen, wer geboten hat', 'x');
       $('#auctionBid')?.focus(); return;
     }
     S.market.events.push(r.event); S.market.live = null; persist(); renderMarket(); flash(r.net < 0 ? 'bad' : 'ok');
@@ -872,10 +901,10 @@
       const body = (game, note) => `<div class="arena-body"><p class="arena-game">${game}</p><div class="arena-meter"><div class="arena-bar"><i></i></div><span class="arena-time"></span></div><p class="arena-note">${note}</p></div>`;
       box.innerHTML = L.kind === 'duel'
         ? `<div class="arena-head"><span class="arena-badge">${icon('users')}Blitz-Duell</span><div class="arena-vs"><b>${name(L.a)}</b><span>gegen</span><b>${name(L.b)}</b></div></div>
-          ${body(esc(L.game), 'Sieger bekommt 5 % vom Kurs des Verlierers. Wird nicht gespielt, verlieren beide 1 %.')}
+          ${body(esc(L.game), `Sieger bekommt ${E.euro(E.LIVE.duelStake)} vom Verlierer. Wird nicht gespielt, verlieren beide ${E.euro(E.LIVE.duelPenalty)}.`)}
           <div class="arena-controls"><button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.a)}">${name(L.a)} gewinnt</button><button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.b)}">${name(L.b)} gewinnt</button><button class="link-btn" data-action="live-cancel">Abbrechen</button></div>`
         : `<div class="arena-head"><span class="arena-badge">${icon('envelope')}Auktion</span><div class="arena-vs"><b>Geheimer Umschlag</b></div></div>
-          ${body('Bietet laut in Euro von eurem Kurs. Wer am meisten bietet, zahlt sein Gebot und bekommt es ×0, ×1, ×2 oder ×3 zurück.', 'Höchstens die Hälfte vom eigenen Kurs. Was im Umschlag steckt, weiß niemand.')}
+          ${body('Bietet laut in Euro von eurem Kurs. Wer am meisten bietet, zahlt sein Gebot und bekommt es ×0, ×1, ×2 oder ×3 zurück.', `Höchstens ${E.euro(E.LIVE.maxBid)}, für alle gleich. Was im Umschlag steckt, weiß niemand.`)}
           <div class="arena-controls"><select class="input" id="auctionWho" aria-label="Wer hat am meisten geboten?">${stocks.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select><input class="input" id="auctionBid" inputmode="decimal" autocomplete="off" placeholder="Gebot in €" aria-label="Gebot in Euro"><button class="btn btn-gold" data-action="auction-win">Zuschlag</button><button class="link-btn" data-action="live-cancel">Keiner hat geboten</button></div>`;
       fillIcons(box);
     }
@@ -892,6 +921,7 @@
     $('[data-action="market-ceremony"]').hidden = stocks.length < 2;
     $('[data-action="market-undo"]').hidden = !open || !events.some(e => e.code || e.grp);
     $('[data-action="oracle-open"]').hidden = TV || !stocks.length;
+    renderOracleLock();
     renderArena(Math.min(Date.now(), marketEnd()), open);
     if (!stocks.length) { $('#marketClock').textContent = 'PartyPrint Börse'; $('#marketGrid').replaceChildren(); return; }
     const left = !vag ? 0 : Math.max(0, Math.floor((marketEnd() - Date.now()) / 1000));
@@ -915,7 +945,7 @@
       const points = times.map(t => [t, E.marketPrice(p.id, events, t, p.joined)]);
       return { p, points, price: points[points.length - 1][1] };
     });
-    const all = rows.flatMap(r => r.points.map(x => x[1])), lo = Math.min(90, ...all) * .97, hi = Math.max(110, ...all) * 1.03;
+    const all = rows.flatMap(r => r.points.map(x => x[1])), lo = Math.min(0, ...all), hi = Math.max(20, ...all) * 1.08;
     const x = t => (t - t0) / (now - t0) * W, y = v => H - (v - lo) / (hi - lo) * H;
     const ranks = E.ranked(rows.map(r => ({ id: r.p.id, points: Math.round(r.price * 100) })));
     const grid = $('#marketGrid');
@@ -930,7 +960,7 @@
         .map(e => `<i class="mark ${e.type}${e.type === 'risk' ? ' ' + (e.outcome === 'crash' || e.outcome === 'fall' ? 'down' : 'up') : ''}" style="${pos(e.at, E.marketPrice(p.id, events, e.at, p.joined))}" title="${clock(e.at)} Uhr"></i>`).join('');
       const rankMove = trackRank(p.id, rank);
       return `<article class="stock ${dir}${rank === 1 ? ' is-first' : ''}${moveClass(p.id)}" data-id="${p.id}">
-        <header><span class="stock-rank${rankMove ? ' moved ' + rankMove.dir : ''}"${rankMove ? ` style="animation-delay:-${rankMove.age}ms"` : ''}>${rank}.</span><b>${esc(p.name)}</b><span class="stock-change">${dir === 'up' ? '▲' : dir === 'down' ? '▼' : '■'} ${signed(change)}</span></header>
+        <header><span class="stock-rank${rankMove ? ' moved ' + rankMove.dir : ''}"${rankMove ? ` style="animation-delay:-${rankMove.age}ms"` : ''}>${rank}.</span><b>${esc(p.name)}</b><span class="stock-change">${dir === 'up' ? '▲' : dir === 'down' ? '▼' : '■'} ${signedRound(change)}</span></header>
         <div class="stock-price"${moveStyle(p.id)}>${money(shownPrice(p.id, price))}</div>
         <div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Kursverlauf von ${esc(p.name)}"><defs><linearGradient id="g-${p.id.replace(/[^a-z0-9]/gi, '_')}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="g0"/><stop offset="1" class="g1"/></linearGradient></defs><path class="area" fill="url(#g-${p.id.replace(/[^a-z0-9]/gi, '_')})" d="${area}"/><line x1="0" x2="${W}" y1="${y(100).toFixed(1)}" y2="${y(100).toFixed(1)}"/><path class="curve" d="${path}"/></svg>${marks}<i class="now" style="${pos(now, price)}"></i></div>
         ${wait ? `<div class="cooldown" role="progressbar" aria-label="Sperre bis zum nächsten Code" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(100 - (next - now) / E.MARKET.cooldown * 100)}"><i style="width:${(100 - (next - now) / E.MARKET.cooldown * 100).toFixed(1)}%"></i></div>` : ''}
@@ -1010,7 +1040,7 @@
       liveSeen = L.id;
       if (Date.now() - L.start < 20000) {
         const name = id => S.market.stocks.find(s => s.id === id)?.name || '';
-        L.kind === 'duel' ? showAlert('gold', '⚔', 'BLITZ-DUELL', `${name(L.a)} gegen ${name(L.b)}`, 'Jetzt spielen, sonst verlieren beide 1 %')
+        L.kind === 'duel' ? showAlert('gold', '⚔', 'BLITZ-DUELL', `${name(L.a)} gegen ${name(L.b)}`, `Jetzt spielen, sonst verlieren beide ${E.euro(E.LIVE.duelPenalty)}`)
           : showAlert('gold', '✉', 'AUKTION', 'Der geheime Umschlag', 'Bietet laut in Euro');
       }
     }
@@ -1025,7 +1055,7 @@
       showAlert(bad ? 'bad' : 'good', bad ? '▼' : '▲', kind[0], kind[1], last.text.replace(/^.*?\(/, '').replace(/\)$/, ''));
     } else if (last.type === 'duel') {
       const pair = events.filter(e => e.grp === last.grp);
-      if (last.outcome === 'timeout') showAlert('bad', '▼', 'GESCHWÄNZT', `${pair.map(e => name(e.agent)).join(' und ')} haben nicht gespielt`, `Beide −${E.LIVE.duelPenalty} %`);
+      if (last.outcome === 'timeout') showAlert('bad', '▼', 'GESCHWÄNZT', `${pair.map(e => name(e.agent)).join(' und ')} haben nicht gespielt`, `Beide −${E.euro(E.LIVE.duelPenalty)}`);
       else { const loser = pair.find(e => e !== last); showAlert('good', '▲', 'DUELL-SIEG', `${name(last.agent)} schlägt ${name(loser?.agent)}`, `${E.euro(last.euro)} wandern zu ${name(last.agent)}`); }
     } else {
       const f = last.factor, title = ['NIETE', 'GELD ZURÜCK', 'DOPPELT!', 'DREIFACH!'][f] || 'AUKTION';
@@ -1138,7 +1168,7 @@
       const p = S.vag.missions[i];
       return '../print/mission-pack.html?' + new URLSearchParams({ embed: 1, name: p.name, code: p.codename, end: S.vag.end, expose: S.vag.expose ? 1 : 0, m: JSON.stringify(p.items) });
     },
-    oracle: s => '../print/orakel.html?' + new URLSearchParams({ embed: 1, name: s.name, year: new Date().getFullYear() + (new Date().getMonth() === 11 ? 1 : 0), stats: JSON.stringify(E.eveningStats(S.market.stocks, S.market.events, s.id, Math.min(Date.now(), marketEnd()))) }),
+    oracle: s => '../print/orakel.html?' + new URLSearchParams({ embed: 1, name: s.name, year: new Date(oracleFrom()).getFullYear(), stats: JSON.stringify(E.eveningStats(S.market.stocks, S.market.events, s.id, Math.min(Date.now(), marketEnd()))) }),
     bingo: p => '../print/bingo.html?' + new URLSearchParams({ embed: 1, name: p.name, event: S.settings.eventTitle, cells: JSON.stringify(p.cells), ...(p.code && { code: p.code }) }),
     cert() {
       const rk = S.ceremony.ranking || [], src = S.ceremony.source;
@@ -1176,9 +1206,10 @@
     if(!nativePrinter)return false;
     if(printRequest){toast('Ein Druckauftrag läuft. Warte auf die Rückmeldung.','printer');return true;}
     const id=newRequestId();printRequest={id,title,onResult};
+    logPrint(id,url,title,'sending');
     nativePrinter.postMessage({type:'print',requestId:id,url,printerName:S.settings.printerName||undefined});
     toast(title+' · an Windows übergeben','printer');
-    setTimeout(()=>{if(printRequest?.id===id){printRequest=null;onResult?.({status:'unknown'});toast('Druckstatus unklar. Warteschlange und Etiketten prüfen.','x');refreshPrinter();}},90000);
+    setTimeout(()=>{if(printRequest?.id===id){printRequest=null;logPrint(id,url,title,'unknown');onResult?.({status:'unknown'});toast('Druckstatus unklar. Warteschlange und Etiketten prüfen.','x');refreshPrinter();}},90000);
     return true;
   }
   if(nativePrinter){
@@ -1191,16 +1222,70 @@
         select.value=r.selectedPrinter||'';select.disabled=false;
       }
       if(r.type==='printResult'&&r.requestId===printRequest?.id){
-        const {title,onResult}=printRequest;printRequest=null;
+        const {id,title,onResult}=printRequest;printRequest=null;
+        logPrint(id,null,title,r.ok?'submitted':(r.status||'error'),r.message);
         onResult?.(r);
         toast(title+' · '+(r.message||(r.ok?'Druckauftrag angenommen – Ausdruck prüfen':'Druck fehlgeschlagen')),r.ok?'printer':'x');
         refreshPrinter();
       }
+      if(r.type==='printQueueResult'&&r.requestId===queueRequest){queueRequest=null;renderQueue(r);}
     });
     $('#printerSelect').addEventListener('change',e=>{S.settings.printerName=e.target.value;store.save(S.settings);refreshPrinter();});
   }
+  /* Druckaufträge: eigene Liste (was PartyPrint gesendet hat) + echte Windows-Warteschlange des Druckers. */
+  const PRINTLOG_KEY='pp.printlog';
+  let printLog=(()=>{try{const v=JSON.parse(localStorage.getItem(PRINTLOG_KEY));return Array.isArray(v)?v:[];}catch{return[];}})();
+  let queueRequest=null,queueTimer=0,lastQueue=null;
+  function logPrint(id,url,title,state,message){
+    let e=printLog.find(x=>x.id===id);
+    if(!e){e={id,url,title,at:Date.now()};printLog.unshift(e);printLog=printLog.slice(0,30);}
+    if(url)e.url=url;e.state=state;e.message=message||'';
+    if(!TV)try{localStorage.setItem(PRINTLOG_KEY,JSON.stringify(printLog));}catch{}
+    if(queueOpen())renderSent();
+    updateQueueBadge();
+  }
+  const queueOpen=()=>$('#queue').classList.contains('open');
+  const jobLabels={sending:'Wird gesendet',waiting:'Wartet',printing:'Druckt',paused:'Angehalten',error:'Fehler',offline:'Drucker offline',deleting:'Wird gelöscht',done:'Fertig'};
+  const sentLabels={sending:'Wird gesendet …',submitted:'An Drucker übergeben',unknown:'Unklar – Warteschlange prüfen',error:'Fehlgeschlagen',busy:'Abgelehnt (Drucker belegt)',printerUnavailable:'Drucker nicht erreichbar',offline:'Drucker offline',notConfigured:'Kein Drucker gewählt',invalidRequest:'Ungültig',dialog:'Druckdialog geöffnet'};
+  const sentTone=s=>s==='submitted'||s==='dialog'?'ok':s==='sending'?'busy':'bad';
+  const clockS=t=>{const d=new Date(t);return [d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');};
+  function updateQueueBadge(){
+    const jobs=(lastQueue?.jobs||[]).filter(j=>j.state!=='done'),bad=printLog.slice(0,5).some(e=>sentTone(e.state)==='bad'&&Date.now()-e.at<600000);
+    const b=$('#queueBadge');b.hidden=!jobs.length&&!bad;b.textContent=jobs.length?String(jobs.length):'!';
+    b.classList.toggle('bad',bad||jobs.some(j=>j.state==='error'||j.state==='offline'||j.state==='paused'));
+  }
+  function renderSent(){
+    const box=$('#queueSent');
+    if(!printLog.length){box.innerHTML='<div class="queue-empty">Noch nichts gesendet.</div>';return;}
+    box.innerHTML=printLog.map(e=>{const tone=sentTone(e.state);
+      return `<div class="queue-row ${tone}"><i class="dot"></i><div><b>${esc(e.title||'Druck')}</b><small>${clockS(e.at)} · ${esc(sentLabels[e.state]||e.state)}${e.message&&tone==='bad'?' – '+esc(e.message):''}</small></div>${e.url&&e.state!=='sending'?`<button class="btn btn-ghost btn-sm" data-action="queue-resend" data-id="${esc(e.id)}"${printRequest?' disabled':''}>Nochmal senden</button>`:''}</div>`;}).join('');
+  }
+  function renderQueue(r){
+    lastQueue=r;
+    const chip=$('#queuePrinter');chip.dataset.status=r.ok?(r.status||'ready'):'unknown';chip.lastElementChild.textContent=r.printer||'Kein Drucker';
+    $('#queueNote').textContent=r.message||(r.ok?'Was gerade beim Drucker liegt. Aktualisiert sich alle 2 Sekunden.':'Warteschlange nicht lesbar.');
+    const jobs=r.jobs||[];
+    $('#queueJobs').innerHTML=!r.ok?'<div class="queue-empty">Keine Verbindung zur Windows-Warteschlange.</div>':!jobs.length?'<div class="queue-empty ok">Leer – alles ist beim Drucker angekommen.</div>':jobs.map(j=>{
+      const tone=j.state==='error'||j.state==='offline'||j.state==='paused'?'bad':j.state==='done'?'ok':'busy';
+      const pages=j.pages>0?` · Seite ${Math.min(j.pagesPrinted,j.pages)}/${j.pages}`:'';
+      return `<div class="queue-row ${tone}"><i class="dot"></i><div><b>${esc(j.name)}</b><small>${clockS(j.submitted)} · ${esc(jobLabels[j.state]||j.state)}${pages}</small></div>${j.state!=='deleting'&&j.state!=='done'?`<button class="btn btn-ghost btn-sm" data-action="queue-cancel" data-id="${Number(j.id)}">Löschen</button>`:''}</div>`;}).join('');
+    updateQueueBadge();
+  }
+  function pollQueue(){
+    if(!nativePrinter){renderQueue({ok:false,printer:'Browser-Druck',jobs:[],message:'Im Browser gibt es keine Windows-Warteschlange. Den Druck im Druckdialog prüfen.'});return;}
+    if(queueRequest)return;
+    const id=queueRequest=newRequestId();
+    nativePrinter.postMessage({type:'printQueue',requestId:id,printerName:S.settings.printerName||undefined});
+    setTimeout(()=>{if(queueRequest===id)queueRequest=null;},4000);
+  }
+  function openQueue(on){
+    $('#queue').classList.toggle('open',on);$('#queue').setAttribute('aria-hidden',!on);
+    clearInterval(queueTimer);
+    if(on){openDrawer(false);renderSent();pollQueue();queueTimer=setInterval(()=>{pollQueue();renderSent();},2000);}
+  }
   function secretPrint(url,title,onResult){
     if(nativePrint(url,title,onResult))return;
+    logPrint(newRequestId(),url,title,'dialog');
     const frame=$('#secretPrintFrame');frame.onload=()=>{frame.contentWindow.postMessage({type:'partyprint-print'},'*');};
     frame.src=url;toast(title+' · Druckdialog angefordert (Drucker auswählen)','printer');
   }
@@ -1263,8 +1348,31 @@
   }
 
   /* ---------- Einstellungen ---------- */
+  /* Neujahrsorakel: gesperrt bis zur eingestellten Zeit (Standard: nächster 1. Januar, 0 Uhr, nach der Laptop-Uhr). */
+  const pad2 = n => String(n).padStart(2, '0');
+  function defaultOracleFrom(now = new Date()) {
+    const year = now.getFullYear() + (now.getMonth() === 11 ? 1 : 0);
+    return `${year}-01-01T00:00`;
+  }
+  const oracleFrom = () => { const t = new Date(S.settings.oracleFrom || defaultOracleFrom()).getTime(); return Number.isFinite(t) ? t : new Date(defaultOracleFrom()).getTime(); };
+  const oracleOpen = () => Date.now() >= oracleFrom();
+  const oracleWhen = () => { const d = new Date(oracleFrom()); return `${pad2(d.getDate())}.${pad2(d.getMonth() + 1)}.${d.getFullYear()} um ${pad2(d.getHours())}:${pad2(d.getMinutes())} Uhr`; };
+  function oracleWait() {
+    let s = Math.max(0, Math.ceil((oracleFrom() - Date.now()) / 1000));
+    const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); s %= 60;
+    return d ? `${d} ${d === 1 ? 'Tag' : 'Tage'} ${h} Std` : h ? `${h} Std ${m} Min` : `${m}:${pad2(s)} Min`;
+  }
+  function renderOracleLock() {
+    const btn = $('[data-action="oracle-open"]'), open = oracleOpen();
+    btn.classList.toggle('is-locked', !open);
+    btn.title = open ? 'Persönliches Neujahrsorakel drucken' : `Gesperrt bis ${oracleWhen()}`;
+    $('#oracleLabel').textContent = open ? 'Neujahrsorakel' : `Orakel · noch ${oracleWait()}`;
+    btn.querySelector('[data-icon]').innerHTML = icon(open ? 'sparkle' : 'lock');
+    if (!open) $('#oraclePick').hidden = true;
+  }
   function applySettings() {
     const st = S.settings;
+    if (!st.oracleFrom || Number.isNaN(new Date(st.oracleFrom).getTime())) st.oracleFrom = defaultOracleFrom();
     document.documentElement.classList.toggle('no-motion', !st.motion);
     FX.setEnabled(st.motion); FX.setDensity(st.particles);
     $('#btnMotion').setAttribute('aria-pressed', st.motion);
@@ -1339,6 +1447,9 @@
     'countdown-test': () => { S.market.countdownTest = Date.now() + 15000; persist(); openDrawer(false); toast('Test-Countdown: 15 Sekunden bis zum Jahreswechsel', 'clock'); },
     'pick-game': el => pickClassic(el.dataset.id),
     'configure-game': el => pickClassic(el.dataset.game, true),
+    'open-guide': el => openGuide(el.dataset.game || (current === 'classic-play' && activeGame()?.id) || S.classic.gameId),
+    'close-guide': closeGuide,
+    'guide-play': () => { const id = guideGame; closeGuide(); if (id) pickClassic(id); },
     'move-seat': moveClassicSeat,
     mode: el => { if(S.champ.roster.length)return; S.classic.mode = el.dataset.mode; renderSetup(); },
     step: el => {
@@ -1381,8 +1492,8 @@
     'duel-win': el => finishDuel(el.dataset.id),
     'auction-win': finishAuction,
     'live-cancel': () => { if (!S.market.live) return; if (!confirm(S.market.live.kind === 'duel' ? 'Duell abbrechen? Niemand gewinnt oder verliert.' : 'Auktion ohne Zuschlag beenden?')) return; S.market.live = null; persist(); renderMarket(); },
-    'oracle-open': () => { const box = $('#oraclePick'); if (!box.hidden) { box.hidden = true; return; } box.innerHTML = `<span>Neujahrsorakel drucken für:</span>${S.market.stocks.map(s => `<button class="chip" data-action="oracle-print" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}<button class="link-btn" data-action="oracle-open">Schließen</button>`; box.hidden = false; },
-    'oracle-print': el => { const s = S.market.stocks.find(x => x.id === el.dataset.id); if (s) secretPrint(PRINT.oracle(s), 'Neujahrsorakel · ' + s.name); },
+    'oracle-open': () => { if (!oracleOpen()) { toast(`Das Neujahrsorakel öffnet am ${oracleWhen()}. Noch ${oracleWait()}.`, 'lock'); return; } const box = $('#oraclePick'); if (!box.hidden) { box.hidden = true; return; } box.innerHTML = `<span>Neujahrsorakel drucken für:</span>${S.market.stocks.map(s => `<button class="chip" data-action="oracle-print" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}<button class="link-btn" data-action="oracle-open">Schließen</button>`; box.hidden = false; },
+    'oracle-print': el => { if (!oracleOpen()) { toast(`Das Neujahrsorakel öffnet am ${oracleWhen()}.`, 'lock'); return; } const s = S.market.stocks.find(x => x.id === el.dataset.id); if (s) secretPrint(PRINT.oracle(s), 'Neujahrsorakel · ' + s.name); },
     'market-tv': () => {
       if (nativePrinter) { nativePrinter.postMessage({ type: 'openTv', requestId: newRequestId() }); toast('Börse öffnet sich im eigenen Fenster', 'check'); return; }
       const w = window.open(location.pathname + '?tv=1' + (S.settings.motion ? '' : '&motion=0') + '#boerse', 'partyprint-tv', 'popup,width=1280,height=720');
@@ -1401,6 +1512,9 @@
     'replay-ceremony': () => { renderCeremony(); playCeremony(); },
     'open-tpl': el => openPrint(el.dataset.u + '?embed=1', el.dataset.t),
     'refresh-printer':refreshPrinter,
+    'open-queue':()=>openQueue(!queueOpen()),'close-queue':()=>openQueue(false),
+    'queue-resend':el=>{const e=printLog.find(x=>x.id===el.dataset.id);if(!e?.url)return;if(printRequest){toast('Ein Druckauftrag läuft noch. Kurz warten.','printer');return;}if(!confirm(`„${e.title}“ nochmal drucken?\n\nNur bestätigen, wenn das Etikett wirklich nicht herausgekommen ist.`))return;secretPrint(e.url,e.title);renderSent();},
+    'queue-cancel':el=>{if(!nativePrinter||!confirm('Diesen Auftrag aus der Windows-Warteschlange löschen?'))return;queueRequest=newRequestId();nativePrinter.postMessage({type:'cancelJob',requestId:queueRequest,jobId:Number(el.dataset.id),printerName:S.settings.printerName||undefined});},
     'test-print': () => { openDrawer(false); openPrint('../print/classic-card.html?embed=1', 'Testetikett'); },
     'close-print': closePrint,
     'do-print': printPreview
@@ -1457,7 +1571,7 @@
   document.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.id === 'bingoName') { addBingo(); persist(); }
     if (e.key === 'Enter' && e.target.id === 'marketCode') redeemMarket();
-    if (e.key === 'Escape') { closePrint(); closeBriefing(); openDrawer(false); }
+    if (e.key === 'Escape') { closePrint(); closeBriefing(); closeGuide(); openDrawer(false); openQueue(false); }
     if (current === 'classic-play' && !$('#printModal').classList.contains('open') && !['INPUT','BUTTON','TEXTAREA'].includes(e.target.tagName)) {
       if (e.key === ' ') { e.preventDefault(); toggleTimer(); }
       else if (e.key === 'ArrowRight' || e.key === 'r') answer('ok');

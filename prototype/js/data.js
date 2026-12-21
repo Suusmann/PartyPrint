@@ -31,6 +31,7 @@ window.PP_DATA = {
     clock: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2',
     envelope: 'M3 6h18v12H3zM3 6l9 7 9-7',
     lock: 'M6 11h12v10H6zM8 11V7a4 4 0 018 0v4',
+    info: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 11v6M12 7.5v.5',
     play: 'M7 4l13 8-13 8z',
     pause: 'M7 4h4v16H7zM13 4h4v16h-4z',
     reset: 'M4 4v6h6M4.5 15a8 8 0 102-8.5L4 10',

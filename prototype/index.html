@@ -18,7 +18,7 @@
   <button class="brand-mini" data-action="home" aria-label="Zum Hauptmenü">PARTY<b>PRINT</b></button>
   <div class="crumb" id="crumb"></div>
   <div class="topbar-right">
-    <span class="chip chip-printer" id="printerChip" title="Druckerstatus"><i class="dot"></i><span id="printerName">PR40_W</span> · <span id="printerStatus">Nicht geprüft</span></span>
+    <button class="chip chip-printer" id="printerChip" data-action="open-queue" title="Druckaufträge anzeigen"><i class="dot"></i><span id="printerName">PR40_W</span> · <span id="printerStatus">Nicht geprüft</span><b class="queue-badge" id="queueBadge" hidden>0</b></button>
     <button class="icon-btn" id="btnMotion" data-action="toggle-motion" aria-pressed="true" title="Animationen an/aus"></button>
     <button class="icon-btn" id="btnSettings" data-action="open-settings" title="Einstellungen"></button>
   </div>
@@ -118,6 +118,7 @@
       <aside class="panel setup-side">
         <h3 class="h3">Spielregeln</h3>
         <p id="classicDefaultRules" class="muted small"></p>
+        <button class="link-btn guide-link" data-action="open-guide"><span data-icon="info"></span>Ganze Anleitung lesen</button>
         <div class="field">
           <label>Runden</label>
           <div class="stepper" data-step="rounds" data-min="1" data-max="10" data-inc="1"></div>
@@ -151,6 +152,7 @@
         <div class="panel classic-rule-popover">
           <p id="classicTurnRules"></p>
           <p id="classicTurnHouseRules" hidden></p>
+          <button class="link-btn guide-link" data-action="open-guide"><span data-icon="info"></span>Ganze Anleitung</button>
         </div>
       </details>
       <button class="btn btn-ghost btn-sm" data-action="go" data-to="classic-scores"><span data-icon="trophy"></span>Punktestand</button>
@@ -358,7 +360,7 @@
           <li><b>Beobachten.</b> Passiert etwas von deiner Karte, kreuzt du das Feld an. Ein Satz in „Anführungszeichen“ muss fallen, bei „Thema“ muss jemand darüber reden. Der Joker in der Mitte zählt sofort als Kreuz.</li>
           <li><b>Nur andere zählen.</b> Was du selbst tust oder sagst, gilt nicht. Du darfst aber unauffällig nachhelfen.</li>
           <li><b>„Bingo!“ rufen.</b> Fünf Kreuze in einer Reihe: waagerecht, senkrecht oder schräg. Dann tippst du den Code von deiner Karte in der Börse ein.</li>
-          <li><b>Kurs.</b> Das erste eingelöste Bingo bringt +7 % auf deine Aktie, das zweite +5 %, jedes weitere +3 %. Bingo ist Glück, Missionen bringen mehr.</li>
+          <li><b>Kurs.</b> Das erste eingelöste Bingo bringt +7 € auf deine Aktie, das zweite +5 €, jedes weitere +3 €. Bingo ist Glück, Missionen bringen mehr.</li>
         </ol>
       </div>
       <aside class="panel vag-side">
@@ -393,7 +395,7 @@
         <label for="marketCode">Mission geschafft oder Bingo? Code von der Karte eintippen.</label>
         <div><input class="input input-mono" id="marketCode" maxlength="6" autocomplete="off" spellcheck="false" placeholder="CODE"><button class="btn btn-ice" data-action="market-code"><span data-icon="check"></span>Einlösen</button></div>
       </div>
-      <div class="market-buttons"><button class="btn btn-ghost" data-action="market-tv"><span data-icon="tv"></span>Fernseher-Fenster</button><button class="btn btn-ghost" data-action="oracle-open" hidden><span data-icon="sparkle"></span>Neujahrsorakel</button><button class="btn btn-gold" data-action="market-ceremony" hidden><span data-icon="trophy"></span>Siegerehrung</button></div>
+      <div class="market-buttons"><button class="btn btn-ghost" data-action="market-tv"><span data-icon="tv"></span>Fernseher-Fenster</button><button class="btn btn-ghost" data-action="oracle-open" hidden><span data-icon="sparkle"></span><span id="oracleLabel">Neujahrsorakel</span></button><button class="btn btn-gold" data-action="market-ceremony" hidden><span data-icon="trophy"></span>Siegerehrung</button></div>
       </div>
     </header>
     <div class="market-news" id="marketLive"><b id="marketKind">Börse</b><span id="marketNews" aria-live="polite"></span><button class="link-btn market-undo" data-action="market-undo" hidden><span data-icon="reset"></span>Letzte Buchung zurücknehmen</button></div>
@@ -485,6 +487,24 @@
 </div>
 
 <!-- ============================ VAGANTEN: EINWEISUNG ============================ -->
+<div class="modal" id="guide" aria-hidden="true">
+  <div class="modal-backdrop" data-action="close-guide"></div>
+  <div class="modal-dialog panel guide" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <div class="modal-head">
+      <div>
+        <span class="eyebrow eyebrow-gold" id="guideKind">Spielanleitung</span>
+        <h3 class="h3" id="guideTitle">So geht’s</h3>
+      </div>
+      <button class="icon-btn" data-action="close-guide" aria-label="Schließen"><span data-icon="x"></span></button>
+    </div>
+    <div class="guide-body" id="guideBody"></div>
+    <div class="modal-foot">
+      <span class="muted small" id="guideMeta"></span>
+      <button class="btn btn-ghost" data-action="close-guide">Schließen</button>
+      <button class="btn btn-gold" data-action="guide-play" id="guidePlay"><span data-icon="play"></span>Dieses Spiel wählen</button>
+    </div>
+  </div>
+</div>
 <div class="modal" id="briefing" aria-hidden="true">
   <div class="modal-backdrop" data-action="close-briefing"></div>
   <div class="modal-dialog panel briefing" role="dialog" aria-modal="true" aria-labelledby="briefingTitle">
@@ -505,6 +525,25 @@
 </div>
 
 <!-- ============================ EINSTELLUNGEN ============================ -->
+<aside class="drawer" id="queue" aria-hidden="true">
+  <div class="drawer-backdrop" data-action="close-queue"></div>
+  <div class="drawer-panel panel">
+    <div class="modal-head">
+      <h3 class="h3">Druckaufträge</h3>
+      <button class="icon-btn" data-action="close-queue" aria-label="Schließen"><span data-icon="x"></span></button>
+    </div>
+    <div class="set-group">
+      <div class="queue-title"><span class="label-sm">Windows-Warteschlange</span><span class="chip" id="queuePrinter"><i class="dot"></i><span>–</span></span></div>
+      <p class="muted small" id="queueNote">Was gerade beim Drucker liegt. Aktualisiert sich alle 2 Sekunden.</p>
+      <div class="queue-list" id="queueJobs"></div>
+    </div>
+    <div class="set-group">
+      <span class="label-sm">Von PartyPrint gesendet</span>
+      <p class="muted small">Ist ein Etikett nicht herausgekommen, hier nochmal senden.</p>
+      <div class="queue-list" id="queueSent"></div>
+    </div>
+  </div>
+</aside>
 <aside class="drawer" id="settings" aria-hidden="true">
   <div class="drawer-backdrop" data-action="close-settings"></div>
   <div class="drawer-panel panel">
@@ -532,6 +571,8 @@
       </div>
       <label class="switch-row"><span><b>Mitternachts-Countdown</b><small>Letzte Minute groß auf Laptop und Fernseher, dann Feuerwerk</small></span><input type="checkbox" class="switch" data-set="countdown"></label>
       <button class="btn btn-ghost btn-block" data-action="countdown-test"><span data-icon="clock"></span>Countdown testen (15 Sekunden)</button>
+      <label class="field oracle-from"><span><b>Neujahrsorakel freischalten ab</b><small id="oracleFromNote">Nach der Uhr dieses Laptops. Bis dahin ist der Orakel-Druck gesperrt.</small></span>
+        <input class="input input-mono" type="datetime-local" data-set="oracleFrom" id="oracleFrom"></label>
     </div>
     <div class="set-group">
       <span class="label-sm">Börse</span>
@@ -555,6 +596,7 @@
         <span class="chip" id="printerSettingsStatus"><i class="dot"></i>Nicht geprüft</span>
       </div>
       <label class="field"><span class="muted small">Windows-Drucker</span><select class="input" id="printerSelect" disabled><option value="">Nicht verbunden</option></select></label><button class="btn btn-ghost btn-block" data-action="refresh-printer">Druckerstatus aktualisieren</button>
+      <button class="btn btn-ghost btn-block" data-action="open-queue"><span data-icon="printer"></span>Druckaufträge anzeigen</button>
       <button class="btn btn-ghost btn-block" data-action="test-print"><span data-icon="file"></span>Testetikett anzeigen</button>
     </div>
     <div class="set-group">
@@ -574,6 +616,7 @@
 <script src="js/bingo.js"></script>
 <script src="js/boerse.js"></script>
 <script src="js/mole.js"></script>
+<script src="js/guides.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/sound.js"></script>
