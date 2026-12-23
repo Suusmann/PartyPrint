@@ -41,6 +41,7 @@
     bingo: { players: [], open: null },
     market: { stocks: [], events: [], nextNews: 0 },
     customGame: null,
+    guests: [], guestsAsked: false,
     ceremony: { source: 'classic', ranking: null }
   });
   const S = defaultState();
@@ -64,11 +65,11 @@
   /* Gespeichert wird nur, wenn sich wirklich etwas geändert hat. Das spart auch dem Fernseher-Fenster Arbeit. */
   let savedRaw='';
   function persist(){if(TV)return;try{
-    const {classic,vag,champ,bingo,market,customGame,ceremony}=S;
-    const raw=JSON.stringify({classic:{...classic,timer:{...classic.timer,running:false,raf:0}},vag:{...vag,interval:0,tick:0},champ,bingo,market,customGame,ceremony});
+    const {classic,vag,champ,bingo,market,customGame,ceremony,guests,guestsAsked}=S;
+    const raw=JSON.stringify({classic:{...classic,timer:{...classic.timer,running:false,raf:0}},vag:{...vag,interval:0,tick:0},champ,bingo,market,customGame,ceremony,guests,guestsAsked});
     if(raw!==savedRaw){localStorage.setItem(SESSION_KEY,raw);savedRaw=raw;}
   }catch(e){console.warn('Session konnte nicht gespeichert werden',e);}}
-  function loadSession(){try {const saved=JSON.parse(localStorage.getItem(SESSION_KEY));if(saved?.classic?.players?.length&&saved?.vag){Object.assign(S.classic,saved.classic);Object.assign(S.vag,saved.vag);if(saved.vag.missions&&!('expose' in saved.vag))S.vag.expose=false;if(S.classic.mole)S.classic.mole.shown=false;S.ceremony=saved.ceremony||S.ceremony; if(saved.champ)Object.assign(S.champ,saved.champ);if(saved.bingo)Object.assign(S.bingo,saved.bingo);if(saved.market)Object.assign(S.market,saved.market);S.customGame=saved.customGame||null;S.classic.timer.running=false;}}catch{}}
+  function loadSession(){try {const saved=JSON.parse(localStorage.getItem(SESSION_KEY));if(saved?.classic?.players?.length&&saved?.vag){Object.assign(S.classic,saved.classic);Object.assign(S.vag,saved.vag);if(saved.vag.missions&&!('expose' in saved.vag))S.vag.expose=false;if(S.classic.mole)S.classic.mole.shown=false;S.ceremony=saved.ceremony||S.ceremony; if(saved.champ)Object.assign(S.champ,saved.champ);if(saved.bingo)Object.assign(S.bingo,saved.bingo);if(saved.market)Object.assign(S.market,saved.market);S.customGame=saved.customGame||null;S.guests=saved.guests||[];S.guestsAsked=!!saved.guestsAsked;S.classic.timer.running=false;}}catch{}}
   loadSession();
   /* Version 1.9.0 kannte nur Vaganten-Aktien und führte sie unter der Agenten-Nummer. */
   if (S.vag.missions?.length && !S.market.stocks.length) {
@@ -312,10 +313,71 @@
   const nameKey = n => String(n || '').trim().toLocaleLowerCase('de');
   const isPlaceholder = n => !n.trim() || n === 'Neu' || /^Spieler \d+$/.test(n) || D.classicPlayers.includes(n) || D.classicTeams.some(t => t.members.includes(n));
   function knownNames() {
-    const c = S.classic, all = [...S.market.stocks.map(s => s.name), ...vagPacks().map(p => p.name), ...S.bingo.players.map(p => p.name)];
+    const c = S.classic, all = [...S.guests, ...S.market.stocks.map(s => s.name), ...vagPacks().map(p => p.name), ...S.bingo.players.map(p => p.name)];
     if (c.started) all.push(...(c.mode === 'teams' ? c.teams.flatMap(t => t.members) : c.players.map(p => p.name)));
     const seen = new Set();
     return all.map(n => String(n).trim()).filter(n => n && !seen.has(nameKey(n)) && seen.add(nameKey(n)));
+  }
+  /* ---------- Wer spielt mit? Einmal eintragen, dann stehen die Namen in allen Spielen ---------- */
+  const GUEST_MAX = 20, VAG_MAX = 12;
+  let guestDraft = [];
+  const sameGuest = (a, b) => E.stockId(a) === E.stockId(b);
+  /* Fragt nur bei einem leeren Abend: erster Start oder zurückgesetzt. */
+  function askGuests() {
+    if (TV || S.guestsAsked || S.guests.length || S.market.stocks.length || S.bingo.players.length || S.vag.missions || S.vag.roster.length || S.classic.started || S.champ.roster.length || S.customGame) return;
+    openGuests();
+  }
+  function openGuests() {
+    guestDraft = [...S.guests]; renderGuests();
+    $('#guestName').value = '';
+    $('#guests').classList.add('open'); $('#guests').setAttribute('aria-hidden', 'false');
+    setTimeout(() => { if ($('#guests').classList.contains('open')) $('#guestName').focus(); }, 60);
+  }
+  function closeGuests() {
+    if (!$('#guests').classList.contains('open')) return;
+    $('#guests').classList.remove('open'); $('#guests').setAttribute('aria-hidden', 'true');
+    S.guestsAsked = true; persist();
+  }
+  function renderGuests() {
+    const n = guestDraft.length;
+    $('#guestList').innerHTML = guestDraft.map((name, i) => `<li><span class="seat-number">${i + 1}.</span><span class="avatar tone-${TONES[i % 6]}">${initial(name)}</span><b>${esc(name)}</b><button class="icon-btn" data-action="guest-del" data-i="${i}" aria-label="${esc(name)} entfernen">${icon('x')}</button></li>`).join('') || '<li class="empty">Noch niemand. Tippe den ersten Namen ein und drücke Enter.</li>';
+    $('#guestSave').disabled = n < 2;
+    $('#guestSaveText').textContent = n < 2 ? 'Mindestens 2 Namen' : `Mit ${n} Spielern los`;
+    $('#guestLater').textContent = S.guests.length ? 'Abbrechen' : 'Später';
+  }
+  /* Mehrere Namen auf einmal gehen auch, mit Komma getrennt. */
+  function addGuest() {
+    const field = $('#guestName'), names = field.value.split(/[,;\n]+/).map(n => n.trim().slice(0, 24)).filter(Boolean);
+    field.value = '';
+    for (const name of names) {
+      if (guestDraft.some(n => sameGuest(n, name))) { toast(`${name} steht schon in der Liste`, 'x'); continue; }
+      if (guestDraft.length >= GUEST_MAX) { toast(`Höchstens ${GUEST_MAX} Spieler`, 'x'); break; }
+      guestDraft.push(name);
+    }
+    renderGuests(); field.focus(); $('#guestList').lastElementChild?.scrollIntoView({ block: 'nearest' });
+    return names.length;
+  }
+  function saveGuests() {
+    if ($('#guestName').value.trim()) addGuest();
+    if (guestDraft.length < 2) { $('#guestName').focus(); return; }
+    const c = S.classic, names = [...guestDraft], gone = S.guests.filter(n => !names.some(x => sameGuest(x, n)));
+    S.guests = names;
+    /* Laufende Spiele behalten ihre Liste. */
+    const busy = [];
+    if (S.champ.roster.length || (c.started && !c.finished)) busy.push('Classic');
+    else {
+      c.players = names.map((name, i) => ({ id: 'p' + i, name, tone: TONES[i % 6] }));
+      const teams = c.teams.slice(0, Math.max(2, Math.min(c.teams.length, Math.floor(names.length / 2))));
+      c.teams = teams.map((t, k) => ({ ...t, members: names.filter((_, i) => i % teams.length === k) }));
+    }
+    if (S.vag.missions) busy.push('Vaganten');
+    else { S.vag.roster = names.length <= VAG_MAX ? [...names] : []; S.vag.targetCount = Math.min(VAG_MAX, names.length); }
+    /* Wer gestrichen wurde und noch nichts gebucht hat, verschwindet auch von der Börse. */
+    const drop = s => gone.some(n => E.stockId(n) === s.id) && (s.modes || []).every(m => m === 'guest') && !S.market.events.some(e => e.agent === s.id);
+    S.market.stocks = S.market.stocks.filter(s => !drop(s));
+    joinMarket(names, 'guest');
+    closeGuests(); persist(); show(current);
+    toast(busy.length ? `Gespeichert. ${busy.join(' und ')} läuft schon und behält die alte Liste.` : `${names.length} Spieler sind in allen Spielen eingetragen`, 'check');
   }
   /* Knöpfe mit Namen, die in diesem Spiel noch fehlen. */
   function namePicks(box, taken, target) {
@@ -872,15 +934,32 @@
       <b>${esc(p.name)}</b><small>${p.place ? `${p.place}. Bingo um ${p.time} Uhr · +${E.bingoPct(p.place)} € an der Börse` : S.settings.bingoVerify && p.checked ? 'Reihe bestätigt · Code kann eingelöst werden' : 'spielt mit'}</small>
       <div class="bingo-actions">${p.place || p.checked || (p.code && !S.settings.bingoVerify) ? '' : `<button class="btn btn-mint btn-sm" data-action="bingo-open" data-id="${p.id}">${icon('check')}Bingo prüfen</button>`}<button class="btn btn-ghost btn-sm" data-action="bingo-print" data-id="${p.id}" aria-label="Karte von ${esc(p.name)} ${S.settings.previewOnly ? 'anzeigen' : 'drucken'}">${icon(S.settings.previewOnly ? 'eye' : 'printer')}${S.settings.previewOnly ? 'Karte anzeigen' : p.fresh ? 'Neue Karte drucken' : 'Nochmal drucken'}</button></div></div>`).join('');
     $('[data-action="bingo-reset"]').hidden = !players.length;
+    const open = bingoMissing().length;
+    $('#bingoAll').hidden = !open;
+    $('#bingoAllText').textContent = `${S.settings.previewOnly ? 'Karten erstellen' : 'Karten drucken'} für alle (${open})`;
     namePicks($('#bingoPicks'), players.map(p => p.name), 'bingoName');
+  }
+  /* Karte anlegen, noch ohne Druck. */
+  function newBingo(name) {
+    const players = S.bingo.players;
+    const player = { id: 'b' + players.length + '-' + Date.now(), name, tone: TONES[players.length % 6], cells: E.bingoCard(D.bingo, Math.random, players.flatMap(x => x.cells)), marked: [], place: 0, time: '', code: E.missionCodes([{}], codePacks(true))[0].code };
+    players.push(player); return player;
+  }
+  const bingoMissing = () => S.guests.filter(n => !S.bingo.players.some(p => sameGuest(p.name, n)));
+  /* Alle eingetragenen Spieler bekommen ihre Karte in einem Druckauftrag. */
+  function bingoAll() {
+    if (printRequest) { toast('Bitte warte auf den aktuellen Druckauftrag.', 'printer'); return; }
+    const names = bingoMissing(); if (!names.length) return;
+    const cards = names.map(newBingo);
+    joinMarket(names, 'bingo'); persist(); renderBingo();
+    secretPrint(PRINT.bingoAll(cards), `${cards.length} Bingokarten`);
   }
   function addBingo() {
     if (printRequest) { toast('Bitte warte auf den aktuellen Druckauftrag.', 'printer'); return; }
     const input = $('#bingoName'), name = input.value.trim(), players = S.bingo.players;
     if (!name) { input.focus(); toast('Bitte einen Namen eingeben', 'x'); return; }
     if (players.some(p => p.name.toLowerCase() === name.toLowerCase())) { toast('Diesen Namen gibt es schon', 'x'); return; }
-    const player = { id: 'b' + players.length + '-' + Date.now(), name, tone: TONES[players.length % 6], cells: E.bingoCard(D.bingo, Math.random, players.flatMap(x => x.cells)), marked: [], place: 0, time: '', code: E.missionCodes([{}], codePacks(true))[0].code };
-    players.push(player); joinMarket([name], 'bingo'); input.value = ''; persist(); renderBingo(); printBingo(player); input.focus();
+    const player = newBingo(name); joinMarket([name], 'bingo'); input.value = ''; persist(); renderBingo(); printBingo(player); input.focus();
   }
   const printBingo = p => { p.fresh = false; renderBingo(); secretPrint(PRINT.bingo(p), 'Bingokarte · ' + p.name); };
   const JOKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 13.5C7 9.5 5.5 8 2.6 11.5 2.4 5 7 3 9.6 7.2 10 5 10.8 3.8 12 2.8c1.2 1 2 2.2 2.4 4.4C17 3 21.6 5 21.4 11.5 18.5 8 17 9.5 17.5 13.5z"/><circle cx="2.6" cy="12.6" r="1.5"/><circle cx="12" cy="2.2" r="1.5"/><circle cx="21.4" cy="12.6" r="1.5"/><path class="face" d="M7 15.2c0 4.6 2.2 7.3 5 7.3s5-2.7 5-7.3"/><path class="face" d="M9.6 19.2c1.4 1.3 3.4 1.3 4.8 0"/><circle cx="10" cy="16.6" r=".9"/><circle cx="14" cy="16.6" r=".9"/></svg>';
@@ -915,6 +994,7 @@
     S.market = E.joinMarket(S.market, names, mode, at);
     S.market = E.joinMarket(S.market, vagPacks().map(p => p.name), 'vag', at);
     S.market = E.joinMarket(S.market, S.bingo.players.map(p => p.name), 'bingo', at);
+    S.market = E.joinMarket(S.market, S.guests, 'guest', at);
   }
   function updateCustomMarketStatus() {
     const closed = Date.now() >= marketEnd();
@@ -1472,6 +1552,8 @@
     if (!confirm(`${a.name} in ${b.name} zusammenlegen? Alle Buchungen gehen an ${b.name}. Das lässt sich nicht zurücknehmen.`)) return;
     S.market = E.mergeStock(S.market, from, to);
     for (const p of c.players) if (E.stockId(p.name) === from) p.name = b.name;
+    S.guests = S.guests.map(n => E.stockId(n) === from ? b.name : n).filter((n, i, l) => l.findIndex(x => E.stockId(x) === E.stockId(n)) === i);
+    S.vag.roster = S.vag.roster.map(n => E.stockId(n) === from ? b.name : n).filter((n, i, l) => l.findIndex(x => E.stockId(x) === E.stockId(n)) === i);
     for (const t of c.teams) if (t.members) t.members = t.members.map(n => E.stockId(n) === from ? b.name : n);
     $('#mergePick').hidden = true; persist(); renderMarket(); toast(`${a.name} gehört jetzt zu ${b.name}`, 'check');
   }
@@ -1592,6 +1674,7 @@
       return '../print/mission-pack.html?' + new URLSearchParams({ embed: 1, name: p.name, code: p.codename, end: S.vag.end, expose: S.vag.expose ? 1 : 0, ...(!S.settings.vagWrong && { wrong: 0 }), ...(!S.settings.riskLoss && { loss: 0 }), m: JSON.stringify(p.items.slice(p.printFrom || 0)), ...(p.printFrom && { nocover: 1 }) });
     },
     oracle: s => '../print/orakel.html?' + new URLSearchParams({ embed: 1, name: s.name, year: new Date(oracleFrom()).getFullYear(), stats: JSON.stringify(E.eveningStats(S.market.stocks, S.market.events, s.id, Math.min(Date.now(), marketEnd()))) }),
+    bingoAll: list => '../print/bingo.html?' + new URLSearchParams({ embed: 1, event: S.settings.eventTitle, cards: JSON.stringify(list.map(p => ({ name: p.name, cells: p.cells, code: p.code }))) }),
     bingo: p => '../print/bingo.html?' + new URLSearchParams({ embed: 1, name: p.name, event: S.settings.eventTitle, cells: JSON.stringify(p.cells), ...(p.code && { code: p.code }) }),
     cert() {
       const rk = S.ceremony.ranking || [], src = S.ceremony.source;
@@ -1908,6 +1991,7 @@
     statusRequest = null;
     refreshPrinter();
     persist();
+    askGuests();
   }
 
   /* ---------- Lebenszyklus je Ansicht ---------- */
@@ -1933,6 +2017,7 @@
     if (box.innerHTML !== html) box.innerHTML = html;
   }
   function renderHome() {
+    $('#homeGuests').textContent = S.guests.length ? `${S.guests.length} Spieler` : 'Spieler eintragen';
     homeCountdown();
     const rank = S.market.stocks.length ? marketRanking().slice(0, 3) : [];
     $('#homeLive').innerHTML = '<header><span class="live-dot"></span>Börse live</header>' + (rank.length
@@ -2061,7 +2146,9 @@
       if (!w) toast('Das Fenster wurde blockiert. Pop-ups erlauben.', 'x'); else w.focus();
     },
     'market-ceremony': () => { S.ceremony = { source: 'boerse', ranking: marketRanking() }; go('ceremony'); },
-    'bingo-add': addBingo, 'bingo-reset': resetBingo, 'bingo-confirm': confirmBingo,
+    'guests-open': openGuests, 'guests-later': closeGuests, 'guest-add': addGuest, 'guests-save': saveGuests,
+    'guest-del': el => { guestDraft.splice(Number(el.dataset.i), 1); renderGuests(); $('#guestName').focus(); },
+    'bingo-all': bingoAll, 'bingo-add': addBingo, 'bingo-reset': resetBingo, 'bingo-confirm': confirmBingo,
     'bingo-print': el => printBingo(S.bingo.players.find(p => p.id === el.dataset.id)),
     'bingo-open': el => { S.bingo.open = el.dataset.id; go('bingo-check'); },
     'bingo-mark': el => {
@@ -2144,11 +2231,12 @@
     setCaught(el.dataset.caught, Number(el.dataset.j), el.value); persist(); renderEval();
   });
   document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.id === 'guestName') { e.preventDefault(); if (!addGuest() && guestDraft.length >= 2) saveGuests(); return; }
     if (e.key === 'Enter' && e.target.id === 'agentName') { e.preventDefault(); addVagAgent(); }
     if (e.key === 'Enter' && e.target.id === 'bingoName') { addBingo(); persist(); }
     if (e.key === 'Enter' && e.target.id === 'marketCode') redeemMarket();
     if (e.key === 'Enter' && e.target.id === 'sealedBid') { e.preventDefault(); sealedSubmit(); return; }
-    if (e.key === 'Escape') { closePrint(); closeBriefing(); closeGuide(); openDrawer(false); openQueue(false); }
+    if (e.key === 'Escape') { closePrint(); closeBriefing(); closeGuide(); closeGuests(); openDrawer(false); openQueue(false); }
     if (current === 'classic-play' && !$('#printModal').classList.contains('open') && !['INPUT','BUTTON','TEXTAREA'].includes(e.target.tagName)) {
       if (e.key === ' ') { e.preventDefault(); toggleTimer(); }
       else if (e.key === 'ArrowRight' || e.key === 'r') answer('ok');
@@ -2189,6 +2277,7 @@
     setTimeout(countdownLoop, cdShown || S.market.countdownTest || left < 65000 ? 200 : 1000);
   })();
   show(location.hash.slice(1) || 'menu');
+  askGuests();
   new MutationObserver(list => {
     for (const m of list) for (const n of m.addedNodes) {
       if (n.nodeType !== 1 || n.namespaceURI === 'http://www.w3.org/2000/svg') continue;

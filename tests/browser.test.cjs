@@ -1,4 +1,6 @@
 const { chromium } = require('playwright');
+/* Die Namensabfrage beim leeren Start stört die anderen Abläufe nicht: „Später“. */
+const skipGuests = page => page.addLocatorHandler(page.locator('#guests.open'), () => page.locator('[data-action="guests-later"]').click());
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -11,6 +13,7 @@ const maxPoints = hard ? 75 : 30;
 
 async function checkNight(browser) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, timezoneId: 'Europe/Berlin' });
+  await skipGuests(page);
   page.setDefaultTimeout(7000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -372,6 +375,8 @@ async function checkMarketControls(browser) {
   const context = await browser.newContext();
   try {
     const page = await context.newPage(), tv = await context.newPage();
+    await skipGuests(page);
+    await skipGuests(page);
     const now = new Date('2026-12-31T21:00:00Z');
     await page.clock.install({ time: now });
     await tv.clock.install({ time: now });
@@ -476,6 +481,7 @@ async function checkMarketControls(browser) {
 
 async function checkCustomGame(browser) {
   const page = await browser.newPage();
+  await skipGuests(page);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('dialog', dialog => dialog.accept());
@@ -527,6 +533,7 @@ async function checkCustomGame(browser) {
 
 async function checkPreviewBingo(browser) {
   const page = await browser.newPage();
+  await skipGuests(page);
   const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('pp.session.v3')));
   const go = async route => {
     await page.evaluate(route => { location.hash = route; }, route);
@@ -621,6 +628,7 @@ async function checkPreviewBingo(browser) {
 async function checkSettings(browser) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'Europe/Berlin' });
   const page = await context.newPage();
+  await skipGuests(page);
   page.setDefaultTimeout(7000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -708,6 +716,7 @@ async function checkSettings(browser) {
 async function checkOptional(browser) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'Europe/Berlin' });
   const page = await context.newPage();
+  await skipGuests(page);
   page.setDefaultTimeout(7000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -799,8 +808,63 @@ async function checkOptional(browser) {
   } finally { await context.close(); }
 }
 
-/* PARTYPRINT_ONLY=night|bingo|custom|market|optional|settings startet nur einen Teil, damit die Teile gleichzeitig laufen können. */
-const PARTS = { bingo: checkPreviewBingo, custom: checkCustomGame, market: checkMarketControls, optional: checkOptional, settings: checkSettings, night: checkNight };
+/* Wer spielt mit? Fragt beim leeren Start einmal nach allen Namen und trägt sie überall ein. */
+async function checkGuests(browser) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'Europe/Berlin' });
+  try {
+    const page = await context.newPage(), errors = [], shot = async n => process.env.PARTYPRINT_SHOTS && page.screenshot({ path: path.join(process.env.PARTYPRINT_SHOTS, n + '.png') });
+    page.setDefaultTimeout(8000); page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
+    const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('pp.session.v3')));
+    const click = a => page.locator(`[data-action="${a}"]:visible`).first().click();
+    const isOpen = () => page.locator('#guests.open').count();
+    await page.clock.install({ time: new Date('2026-12-31T19:00:00+01:00') });
+    await page.goto(app + '?motion=0#menu');
+    await page.locator('#guests.open').waitFor();
+    assert.ok(await page.locator('#guestSave').isDisabled());
+    const field = page.locator('#guestName');
+    for (const n of names) { await field.fill(n); await field.press('Enter'); }
+    await field.fill('mara'); await field.press('Enter'); assert.equal(await page.locator('#guestList li b').count(), 5, 'kein Name doppelt');
+    await field.fill('Ben, Lisa'); await field.press('Enter'); assert.equal(await page.locator('#guestList li b').count(), 7);
+    await page.locator('[data-action="guest-del"]').last().click(); await shot('guests');
+    await click('guests-save');
+    const all = [...names, 'Ben']; let s = await state();
+    assert.deepEqual(s.guests, all); assert.deepEqual(s.classic.players.map(p => p.name), all); assert.deepEqual(s.vag.roster, all); assert.equal(s.vag.targetCount, 6);
+    assert.deepEqual(s.classic.teams.flatMap(t => t.members).sort(), [...all].sort()); assert.deepEqual(s.market.stocks.map(x => x.name), all);
+    await shot('guests-home');
+    await page.reload(); await page.waitForTimeout(300); assert.equal(await isOpen(), 0, 'fragt nicht noch einmal');
+    /* Später ändern: Ben geht, Eva kommt */
+    await click('guests-open'); await page.locator('[data-action="guest-del"]').last().click(); await field.fill('Eva'); await click('guests-save');
+    s = await state(); assert.deepEqual(s.guests, [...names, 'Eva']); assert.deepEqual(s.market.stocks.map(x => x.name), [...names, 'Eva']);
+    /* Bingo: alle Karten in einem Druck, danach ist der Knopf weg */
+    await page.locator('.home-extras label', { hasText: 'Vaganten' }).click();
+    await page.evaluate(() => { const v = JSON.parse(localStorage.getItem('pp.settings') || '{}'); localStorage.setItem('pp.settings', JSON.stringify({ ...v, previewOnly: true })); });
+    await page.goto(app + '?motion=0#bingo'); await page.reload();
+    await shot('guests-bingo'); await click('bingo-all');
+    s = await state(); assert.deepEqual(s.bingo.players.map(p => p.name), [...names, 'Eva']); assert.equal(new Set(s.bingo.players.map(p => p.code)).size, 6);
+    const frame = page.frameLocator('#printModal iframe'); assert.equal(await frame.locator('.label').count(), 6);
+    for (const p of s.bingo.players) assert.ok((await frame.locator('.label', { hasText: p.code }).textContent()).includes(p.name));
+    await page.keyboard.press('Escape'); assert.ok(await page.locator('#bingoAll').isHidden());
+    /* Vaganten: Liste steht, Start ist frei */
+    await page.evaluate(() => { location.hash = 'vag-setup'; }); await page.locator('#agentList .agent-roster-row').first().waitFor();
+    assert.equal(await page.locator('#agentList .agent-roster-row').count(), 6); assert.ok(await page.locator('[data-action="prepare-vag-start"]').isEnabled()); await shot('guests-vag');
+    /* Laufende Spiele behalten ihre Liste */
+    await click('prepare-vag-start'); await click('confirm-agent'); const packs = (await state()).vag.missions.map(p => p.name);
+    await page.evaluate(() => { location.hash = 'menu'; }); await click('guests-open'); await field.fill('Zoe'); await click('guests-save');
+    s = await state(); assert.deepEqual(s.vag.missions.map(p => p.name), packs); assert.equal(s.guests.length, 7);
+    /* Zurücksetzen: fragt wieder, „Später“ merkt sich das */
+    await click('open-settings'); await page.locator('#settings [data-tab="abend"]').click(); await click('reset-app');
+    await page.locator('#guests.open').waitFor(); assert.equal(await page.locator('#guestList li b').count(), 0);
+    await click('guests-later'); await page.reload(); await page.waitForTimeout(300); assert.equal(await isOpen(), 0);
+    s = await state(); assert.deepEqual(s.guests, []); assert.equal(s.market.stocks.length, 0);
+    /* Der Fernseher fragt nie */
+    const tv = await context.newPage(); await tv.goto(app + '?tv=1#boerse'); await tv.waitForTimeout(300); assert.equal(await tv.locator('#guests.open').count(), 0);
+    assert.deepEqual(errors, []);
+    console.log('PASS: Namensabfrage beim Start und nach dem Zurücksetzen, Namen in Classic, Teams, Vaganten, Bingo und Börse, alle Bingokarten in einem Druck.');
+  } finally { await context.close(); }
+}
+
+/* PARTYPRINT_ONLY=night|bingo|custom|market|optional|settings|guests startet nur einen Teil, damit die Teile gleichzeitig laufen können. */
+const PARTS = { bingo: checkPreviewBingo, custom: checkCustomGame, market: checkMarketControls, optional: checkOptional, settings: checkSettings, guests: checkGuests, night: checkNight };
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, headless: true });
   try {

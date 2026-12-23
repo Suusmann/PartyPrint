@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><title>PartyPrint – Party-Bingo</title>
 <link rel="stylesheet" href="print.css">
-<!-- Parameter: name, event, code (Börsencode), cells (JSON mit 25 Feldern, Mitte = null) -->
+<!-- Parameter: name, event, code (Börsencode), cells (JSON mit 25 Feldern, Mitte = null); cards = JSON-Liste [{name, code, cells}] für mehrere Karten in einem Druck -->
 <style>
   .label { padding: 5mm 4.5mm; }
   .title { display: flex; justify-content: space-between; align-items: baseline; gap: 3mm; margin: 2.5mm 0 2mm; }
@@ -22,23 +22,24 @@
 </style>
 </head>
 <body>
-<div class="label" id="card"></div>
+<div id="cards"></div>
 <script>
 (() => {
   const q = new URLSearchParams(location.search);
   if (q.get('embed')) document.body.classList.add('embed');
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const demo = ['Jemand singt laut mit', 'Jemand tanzt allein', 'Ein Korken knallt', 'Alle lachen gleichzeitig', 'Jemand sucht sein Glas', 'Jemand macht ein Selfie'];
-  const cells = JSON.parse(q.get('cells') || 'null') || Array.from({ length: 25 }, (_, i) => i === 12 ? null : demo[i % 6]);
-  document.getElementById('card').innerHTML = `
+  const sample = Array.from({ length: 25 }, (_, i) => i === 12 ? null : demo[i % 6]);
+  const list = JSON.parse(q.get('cards') || 'null') || [{ name: q.get('name'), code: q.get('code'), cells: JSON.parse(q.get('cells') || 'null') }];
+  document.getElementById('cards').innerHTML = list.map(card => { const cells = card.cells || sample; return `<div class="label">
     <div class="head"><span class="brand">PARTY<span class="o">PRINT</span></span><span class="tag">Party-Bingo</span></div>
-    <div class="title"><b>BINGO</b><span>${esc(q.get('name') || 'Lisa')}</span></div>
+    <div class="title"><b>BINGO</b><span>${esc(card.name || 'Lisa')}</span></div>
     <div class="grid">${cells.map(text => text === null
       ? '<div class="cell free"><p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 13.5C7 9.5 5.5 8 2.6 11.5 2.4 5 7 3 9.6 7.2 10 5 10.8 3.8 12 2.8c1.2 1 2 2.2 2.4 4.4C17 3 21.6 5 21.4 11.5 18.5 8 17 9.5 17.5 13.5z"/><circle cx="2.6" cy="12.6" r="1.5"/><circle cx="12" cy="2.2" r="1.5"/><circle cx="21.4" cy="12.6" r="1.5"/><path class="face" d="M7 15.2c0 4.6 2.2 7.3 5 7.3s5-2.7 5-7.3"/><path class="face" d="M9.6 19.2c1.4 1.3 3.4 1.3 4.8 0"/><circle cx="10" cy="16.6" r=".9"/><circle cx="14" cy="16.6" r=".9"/></svg>JOKER</p></div>'
       : `<div class="cell"><p>${esc(text)}</p></div>`).join('')}</div>
     <div class="rule">Fünf in einer Reihe? Ruf „Bingo!“ Der Joker zählt sofort.<br>Nur was andere tun oder sagen, zählt. Nachhelfen erlaubt.</div>
-    ${q.get('code') ? `<div class="code"><span>Börsencode · bei Bingo in der Börse einlösen</span><b>${esc(q.get('code'))}</b></div>` : ''}
-    <div class="foot"><span>${esc(q.get('name') || 'Lisa')}</span><span>${esc(q.get('event') || 'Silvester 2026')}</span></div>`;
+    ${card.code ? `<div class="code"><span>Börsencode · bei Bingo in der Börse einlösen</span><b>${esc(card.code)}</b></div>` : ''}
+    <div class="foot"><span>${esc(card.name || 'Lisa')}</span><span>${esc(q.get('event') || 'Silvester 2026')}</span></div></div>`; }).join('');
 })();
 window.addEventListener('message',e=>{if(e.source===window.parent&&e.data?.type==='partyprint-print')window.print();});
 </script>

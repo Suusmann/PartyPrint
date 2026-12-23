@@ -101,6 +101,7 @@
     </div>
 
     <div class="home-extras">
+      <button class="btn btn-ghost btn-sm home-guests" data-action="guests-open"><span data-icon="users"></span><span id="homeGuests">Spieler eintragen</span></button>
       <span class="label-sm">Dazuschalten</span>
       <label class="switch-row"><span><b>Vaganten</b><small>Geheime Missionen</small></span><input type="checkbox" class="switch" data-set="vaganten"></label>
       <label class="switch-row"><span><b>Börsen-Extras</b><small>Duell, Auktion, Eilmeldungen</small></span><input type="checkbox" class="switch" data-set="extras"></label>
@@ -372,7 +373,10 @@
           <label for="bingoName">Dein Name</label>
           <input class="input" id="bingoName" maxlength="24" autocomplete="off" placeholder="Namen eingeben">
           <div class="name-picks" id="bingoPicks" hidden></div>
-          <button class="btn btn-mint btn-lg btn-block" data-action="bingo-add"><span data-icon="printer"></span><span data-preview-label="Bingokarte erstellen">Bingokarte drucken</span></button>
+          <div class="bingo-print">
+          <button class="btn btn-mint btn-lg" data-action="bingo-add"><span data-icon="printer"></span><span data-preview-label="Bingokarte erstellen">Bingokarte drucken</span></button>
+          <button class="btn btn-gold btn-lg" id="bingoAll" data-action="bingo-all" hidden><span data-icon="printer"></span><span id="bingoAllText">Karten für alle drucken</span></button>
+          </div>
         </div>
         <ol class="steps">
           <li><b>Beobachten.</b> Passiert etwas von deiner Karte, kreuzt du das Feld an. Ein Satz in „Anführungszeichen“ muss fallen, bei „Thema“ muss jemand darüber reden. Der Joker in der Mitte zählt sofort als Kreuz.</li>
@@ -570,6 +574,27 @@
     </div>
   </div>
 </div>
+<!-- Beim ersten Start und nach dem Zurücksetzen: Namen einmal für alle Spiele -->
+<div class="modal" id="guests" aria-hidden="true">
+  <div class="modal-backdrop"></div>
+  <div class="modal-dialog panel guests" role="dialog" aria-modal="true" aria-labelledby="guestsTitle">
+    <div class="modal-head">
+      <div>
+        <span class="eyebrow eyebrow-gold">Bevor es losgeht</span>
+        <h3 class="h2" id="guestsTitle">Wer spielt mit?</h3>
+        <p class="muted small">Einmal eintragen, dann stehen alle in jedem Spiel und an der Börse. Am besten so, wie ihr im Uhrzeigersinn sitzt.</p>
+      </div>
+    </div>
+    <div class="input-row"><input class="input" id="guestName" autocomplete="off" placeholder="Name, dann Enter" aria-label="Name"><button class="btn btn-ghost" data-action="guest-add"><span data-icon="plus"></span>Dazu</button></div>
+    <ol class="guest-list" id="guestList"></ol>
+    <div class="modal-foot">
+      <span class="muted small">Ändern geht später auf der Startseite.</span>
+      <button class="btn btn-ghost" data-action="guests-later" id="guestLater">Später</button>
+      <button class="btn btn-gold" data-action="guests-save" id="guestSave"><span data-icon="check"></span><span id="guestSaveText">Los</span></button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="briefing" aria-hidden="true">
   <div class="modal-backdrop" data-action="close-briefing"></div>
   <div class="modal-dialog panel briefing" role="dialog" aria-modal="true" aria-labelledby="briefingTitle">

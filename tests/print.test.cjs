@@ -41,6 +41,7 @@ console.log('PASS: '+Object.values(D.cards).flat().length+' Classic-Druckinhalte
 const bingo=render('bingo',{name:'Mara & Co',code:'K7QM',cells:JSON.stringify(Array.from({length:25},(_,i)=>i===12?null:'Feld '+i))});
 assert.equal((bingo.match(/class="cell/g)||[]).length,25);
 assert.ok(bingo.includes('Mara &amp; Co')&&bingo.includes('JOKER')&&bingo.includes('K7QM')&&bingo.includes('Feld 24'));
+{const cells=Array.from({length:25},(_,i)=>i===12?null:'Feld '+i),three=render('bingo',{cards:JSON.stringify(['Mara','Tim','Eva'].map((name,i)=>({name,code:'AAA'+i,cells})))});assert.equal((three.match(/class="label"/g)||[]).length,3);assert.ok(['Mara','Tim','Eva','AAA0','AAA2'].every(x=>three.includes(x)));}
 for(const file of fs.readdirSync(path.join(__dirname,'../print')).filter(f=>f.endsWith('.html')&&f!=='index.html'))
  assert.ok(fs.readFileSync(path.join(__dirname,'../WindowsHost/MainWindow.xaml.cs'),'utf8').includes('"/print/'+file+'"'),file+' fehlt in der Druckfreigabe');
 
