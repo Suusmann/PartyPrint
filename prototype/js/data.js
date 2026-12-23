@@ -4,7 +4,7 @@
    ========================================================================== */
 window.PP_DATA = {
   /* Dieselbe Nummer wie in WindowsHost/PartyPrint.Windows.csproj (tests/browser.test.cjs prüft das). */
-  version: '3.7.0',
+  version: '3.7.1',
   icons: {
     speech: 'M4 5h16v10H9l-5 4z',
     note: 'M9 18V6l11-2v12M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z',
@@ -55,8 +55,8 @@ window.PP_DATA = {
       desc: 'Eine Person liest die Frage vor, die andere antwortet auf Zeit.' },
     { id: 'summ',     name: 'Summ den Hit',       kind: 'Musik',       icon: 'music',    tone: 'ice',    players: 'ab 3', time: 45,
       desc: 'Melodie summen, die anderen erraten den Titel.' },
-    { id: 'werbin',   name: 'Wer bin ich?',       kind: 'Raten',       icon: 'question', tone: 'violet', players: 'ab 3', time: 120,
-      desc: 'Karte an die Stirn, nur Ja/Nein-Fragen erlaubt.' },
+    { id: 'werbin',   name: 'Wer bin ich?',       kind: 'Raten',       icon: 'question', tone: 'violet', players: 'ab 3', time: 120, untimed: true,
+      desc: 'Jeder hat eine Karte an der Stirn. Alle raten gemeinsam mit Ja/Nein-Fragen.' },
     { id: 'challenge',name: 'Silvester-Challenge',kind: 'Wettbewerb',  icon: 'trophy',   tone: 'gold',   players: 'ab 2', time: 60,
       desc: 'Kurze Kreativ- und Denkaufgaben, die die anderen bewerten.' },
     { id: 'reim',     name: 'Reimkette',          kind: 'Wortspiel',   icon: 'link',     tone: 'ice',    players: 'ab 3', time: 45,

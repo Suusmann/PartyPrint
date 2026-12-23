@@ -756,6 +756,7 @@ body.quake .app, body.quake .view-boerse { animation: quake .8s cubic-bezier(.36
 .mole-order { list-style: none; counter-reset: o; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; font-size: 18px; }
 .mole-order li { counter-increment: o; } .mole-order li::before { content: counter(o) ". "; color: var(--text-3); }
 .mole-forgot summary { cursor: pointer; color: var(--text-2); } .mole-forgot[open] { display: grid; gap: 10px; }
+.who-printer { color: var(--gold); } .who-target { color: #b892ff; }
 .mole-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
 .mole-words div { padding: 14px 28px; border-radius: var(--r-md); background: rgba(0, 0, 0, .25); border: 1px solid var(--line-strong); }
 .mole-words small { display: block; color: var(--text-3); margin-bottom: 4px; } .mole-words b { font: 700 28px/1.1 var(--font-display); }

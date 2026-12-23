@@ -93,7 +93,7 @@
     classic: { crumb: 'Classic · Spielauswahl', back: 'menu', world: 'classic' },
     'classic-setup': { crumb: 'Classic · Spieler & Regeln', back: 'classic', world: 'classic' },
     'classic-play': { crumb: 'Classic · Spiel läuft', back: 'classic', world: 'classic' },
-    'classic-mole': { crumb: 'Classic · Der Maulwurf', back: 'classic', world: 'classic' },
+    'classic-mole': { crumb: 'Classic · Runde am Tisch', back: 'classic', world: 'classic' },
     'classic-scores': { crumb: 'Classic · Punktestand', back: 'classic-play', world: 'classic' },
     'classic-champ': { crumb: 'Classic · Meisterschaft', back: 'classic', world: 'classic' },
     'vag-setup': { crumb: 'Vaganten · Vorbereitung', back: 'menu', world: 'vag' },
@@ -114,8 +114,8 @@
     if (!VIEWS[v]) v = 'menu';
     if (TV) v = 'boerse';
     if(v==='classic-setup'&&S.classic.started&&!S.classic.finished)v='classic-play';
-    if(v==='classic-play'&&isMole())v='classic-mole';
-    else if(v==='classic-mole'&&!isMole())v='classic-play';
+    if(v==='classic-play'&&isTable())v='classic-mole';
+    else if(v==='classic-mole'&&!isTable())v='classic-play';
     if (modeOff(v)) v = 'menu';
     if ((v==='vag-dash'||v==='vag-eval')&&(!S.vag.missions||S.vag.missions.length<2)) v='vag-setup';
     if(v==='vag-eval'&&Date.now()<new Date(S.vag.end).getTime())v='vag-dash';
@@ -171,6 +171,9 @@
   /* ---------- Classic ---------- */
   const game = () => D.games.find(g => g.id === S.classic.gameId) || D.games[0];
   const isMole = () => S.classic.gameId === 'maulwurf';
+  /* „Wer bin ich?“ als eigenes Spiel: Alle am Tisch raten gleichzeitig. Im Zufallschaos bleibt es ein einzelner Zug mit Countdown. */
+  const isWho = () => S.classic.gameId === 'werbin';
+  const isTable = () => isMole() || isWho();
   const activeGame=()=>D.games.find(g=>g.id===S.classic.card?.gameId)||game();
   const classicRules = {
     erklaer: 'Erkläre den Begriff ohne Tabuwörter oder Wortteile. Ein richtiger Treffer der Mitspieler zählt.',
@@ -249,10 +252,12 @@
       if (S.champ.roster.length && S.champ.mode === 'teams') { toast('Der Maulwurf geht nur mit Einzelspielern. Eure Meisterschaft läuft in Teams.', 'users'); return; }
       c.mode = 'single';
     }
-    const options = classicOptions(id);
+    const options = classicOptions(id), before = c.gameId;
     c.gameId = id;
     c.turnTime = options.time ?? defaultClassicTime(id);
-    c.rounds = options.rounds ?? c.rounds;
+    /* „Wer bin ich?“ dauert länger: ab Werk eine Runde. Danach gilt wieder die Rundenzahl von vorher. */
+    if (id === 'werbin' && before !== 'werbin') c.roundsBefore = c.rounds;
+    c.rounds = options.rounds ?? (id === 'werbin' ? 1 : before === 'werbin' ? c.roundsBefore ?? c.rounds : c.rounds);
     c.untimed = game().untimed || (options.untimed ?? false);
     c.houseRules = options.rules ?? '';
     focusClassicOptions = configure;
@@ -447,9 +452,9 @@
     else namePicks($('#classicPicks'), c.mode === 'teams' ? c.teams.flatMap(t => t.members) : c.players.map(p => p.name), 'classic');
     if(S.champ.roster.length){$$('#setupMain input,#setupMain button,[data-action="mode"]').forEach(el=>el.disabled=true);}
     else $$('[data-action="mode"]').forEach(el=>el.disabled=isMole());
-    $('#classicSeconds').closest('.field').hidden = $('.classic-untimed').hidden = isMole();
+    $('#classicSeconds').closest('.field').hidden = $('.classic-untimed').hidden = isTable();
     renderSteppers($('.setup-side'));
-    $('#classicDefaultRules').textContent = classicRules[c.gameId];
+    $('#classicDefaultRules').textContent = isWho() ? 'Jeder bekommt eine Karte an die Stirn. Reihum druckt immer die nächste Person für die vorige. Dann raten alle gemeinsam mit Ja/Nein-Fragen. Erster 3 Punkte, Zweiter 2, alle weiteren 1.' : classicRules[c.gameId];
     $('#classicSeconds').value = c.turnTime;
     $('#classicSeconds').disabled = !!c.untimed;
     $('#classicUntimed').checked = c.untimed ?? false;
@@ -479,7 +484,7 @@
     ensureChamp();
     c.gameSerial='G'+(++S.champ.gameSerial);c.roundScores={};
     saveClassicOptions();
-    Object.assign(c, { round: 1, turnIdx: 0, scores: {}, turnPoints: 0, card: null, cardNo: 0, lastRandomGame: null, finished: false, started:true, mole:null });
+    Object.assign(c, { round: 1, turnIdx: 0, scores: {}, turnPoints: 0, card: null, cardNo: 0, lastRandomGame: null, finished: false, started:true, mole:null, who:null });
     c.deck = deck;
     joinMarket(marketNames(participants()), 'classic');
     resetTimer();
@@ -650,6 +655,68 @@
     };
     $('#moleStage').innerHTML = phases[m.phase]();
   }
+  /* Wer bin ich?: Reihum druckt immer die nächste Person die Karte (deal), dann raten alle gemeinsam (play), dann wird gewertet (result). */
+  const whoPoints = place => Math.max(1, 3 - place);
+  function renderWho() {
+    const c = S.classic, all = participants();
+    if (!c.who) {
+      const cards = all.map(() => c.deck.pop());
+      for (const card of cards) c.seen = E.markSeen(D, c.seen, card);
+      c.card = null; c.turnIdx = 0;
+      c.who = { phase: 'deal', i: 0, cards, solved: [] };
+      persist();
+    }
+    const w = c.who, voice = i => esc(participantVoice(all[i % all.length])), team = i => c.mode === 'teams' ? ` <small class="muted">(${esc(all[i].name)})</small>` : '';
+    $('#moleRound').textContent = c.round; $('#moleRounds').textContent = c.rounds;
+    const btn = (action, label, ic, cls = 'btn-gold') => `<button class="btn ${cls} btn-lg" data-action="${action}">${icon(ic)}${label}</button>`;
+    const house = c.houseRules ? `<p class="muted small">Hausregeln: ${esc(c.houseRules)}</p>` : '';
+    const reprint = list => `<details class="mole-forgot"><summary>Karte verloren?</summary><p class="muted small">Für wen neu drucken? Diese Person schaut weg.</p><div class="mole-chips">${list.map(i => `<button class="mole-chip" data-action="who-reprint" data-i="${i}">${voice(i)}</button>`).join('')}</div></details>`;
+    const phases = {
+      deal: () => `<span class="eyebrow">Karte ${w.i + 1} von ${all.length}</span>
+        <h2 class="h1"><span class="who-printer">${voice(w.i + 1)}</span> druckt für <span class="who-target">${voice(w.i)}</span></h2>${team(w.i)}
+        <p class="lead">${voice(w.i)} schaut weg. ${voice(w.i + 1)} nimmt die Karte und klebt sie ${voice(w.i)} an die Stirn.</p>
+        ${btn('who-deal', `Karte für ${voice(w.i)} ${S.settings.previewOnly ? 'zeigen' : 'drucken'}`, 'printer')}${w.i ? reprint([...Array(w.i).keys()]) : house}`,
+      play: () => `<h2 class="h1">Wer bin ich?</h2>
+        <p class="lead">${voice(c.round - 1)} fängt an. Stellt reihum Ja/Nein-Fragen. Bei „Ja“ fragst du weiter, bei „Nein“ ist der Nächste dran.</p>
+        <p class="muted">Wer es weiß, wird hier angetippt. Erster 3 Punkte, Zweiter 2, alle weiteren 1.</p>
+        <div class="mole-chips">${all.map((p, i) => { const place = w.solved.indexOf(p.id); return `<button class="mole-chip${place >= 0 ? ' on' : ''}" data-action="who-solved" data-id="${esc(p.id)}" aria-pressed="${place >= 0}">${voice(i)}${place >= 0 ? ` · ${place + 1}. · +${whoPoints(place)}` : ''}</button>`; }).join('')}</div>
+        ${btn('who-finish', 'Runde beenden', 'flag', w.solved.length >= all.length - 1 ? 'btn-gold' : 'btn-ghost')}${house}${reprint(all.map((_, i) => i))}`,
+      result: () => `<h2 class="h1">Das wart ihr</h2>
+        <div class="mole-words">${all.map((p, i) => { const place = w.solved.indexOf(p.id); return `<div><small>${voice(i)}${place >= 0 ? ` · +${whoPoints(place)}` : ''}</small><b>${esc(w.cards[i].term)}</b></div>`; }).join('')}</div>
+        ${btn('who-next', c.round < c.rounds ? 'Nächste Runde' : 'Zum Endstand', 'arrow')}`
+    };
+    $('#moleStage').innerHTML = phases[w.phase]();
+  }
+  function renderTable() {
+    $('#moleGame').innerHTML = icon(game().icon) + esc(game().name);
+    if (isWho()) renderWho(); else renderMole();
+  }
+  function whoPrint(i) {
+    const c = S.classic, all = participants(), solver = all[i], reader = all[(i + 1) % all.length];
+    secretPrint(PRINT.card(c.who.cards[i], { solver, reader }, i + 1), 'Karte für ' + participantVoice(solver));
+  }
+  function whoDeal() {
+    const c = S.classic, w = c.who; if (w?.phase !== 'deal' || c.finished) return;
+    const i = w.i; w.i++;
+    if (w.i >= participants().length) w.phase = 'play';
+    persist(); renderWho(); whoPrint(i);
+  }
+  function whoSolved(id) {
+    const c = S.classic, w = c.who; if (w?.phase !== 'play' || c.finished) return;
+    if (w.solved.includes(id)) w.solved = w.solved.filter(x => x !== id); else { w.solved.push(id); PP_SOUND.play('pop'); }
+    persist(); renderWho();
+  }
+  function whoFinish() {
+    const c = S.classic, w = c.who; if (w?.phase !== 'play' || c.finished) return;
+    if (!w.solved.length && !confirm('Noch hat niemand richtig geraten. Runde trotzdem beenden?')) return;
+    const id = 'c' + Date.now(); c.roundScores = {};
+    w.solved.forEach((pid, place) => { const p = participants().find(x => x.id === pid), n = whoPoints(place); c.roundScores[pid] = n; c.scores[pid] = score(pid) + n; marketClassic(p, n, id); });
+    w.phase = 'result'; persist(); renderWho(); if (w.solved.length) flash('ok');
+  }
+  function whoNext() {
+    const c = S.classic; if (c.who?.phase !== 'result') return;
+    c.who = null; if (!finishRound()) renderWho();
+  }
   const moleStep = change => { const m = S.classic.mole; if (!m || S.classic.finished) return; change(m); renderMole(); };
   function moleHide(m) {
     m.shown = false;
@@ -796,7 +863,7 @@
     const time = g.untimed || opt.untimed ? 'ohne Zeitlimit' : `${opt.time ?? defaultClassicTime(g.id)} Sekunden pro Zug`;
     $('#guideKind').textContent = `${g.kind} · ${g.players} Personen`;
     $('#guideTitle').textContent = g.name;
-    $('#guideMeta').textContent = `Eingestellt: ${opt.rounds ?? 3} Runden · ${time}`;
+    $('#guideMeta').textContent = `Eingestellt: ${opt.rounds ?? (g.id === 'werbin' ? 1 : 3)} ${(opt.rounds ?? (g.id === 'werbin' ? 1 : 3)) === 1 ? 'Runde' : 'Runden'} · ${time}`;
     $('#guideBody').innerHTML = `
       <p class="guide-goal">${esc(G.goal)}</p>
       <section><h4>So läuft ein Zug</h4><ol class="steps">${G.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol></section>
@@ -1775,10 +1842,10 @@
 
   /* ---------- Druck (Vorschau via iframe, Vorlagen in /print) ---------- */
   const PRINT = {
-    card() {
-      const c=S.classic,card=c.card;if(!card)throw Error('Keine Karte gezogen');
-      const {solver, reader} = classicTurn();
-      return '../print/classic-card.html?' + new URLSearchParams({ embed: 1, type: card.gameId, game: activeGame().name, term: card.term, answer: card.answer||'', event:S.settings.eventTitle, taboo: (card.taboo || []).join('|'), hint: card.hint || '', player: reader ? participantVoice(solver) : solver.name, reader: reader ? participantVoice(reader) : '', round: c.round, no: pad(Math.max(1, c.cardNo)) });
+    card(card = S.classic.card, turn = null, no = S.classic.cardNo) {
+      const c=S.classic;if(!card)throw Error('Keine Karte gezogen');
+      const {solver, reader} = turn || classicTurn();
+      return '../print/classic-card.html?' + new URLSearchParams({ embed: 1, type: card.gameId, game: (turn ? game() : activeGame()).name, term: card.term, answer: card.answer||'', event:S.settings.eventTitle, taboo: (card.taboo || []).join('|'), hint: card.hint || '', player: reader ? participantVoice(solver) : solver.name, reader: reader ? participantVoice(reader) : '', round: c.round, no: pad(Math.max(1, no)) });
     },
     pack(i) {
       const p = S.vag.missions[i];
@@ -2126,7 +2193,7 @@
   /* ---------- Lebenszyklus je Ansicht ---------- */
   const RENDER = {
     classic: renderGameGrid, 'classic-setup': renderSetup,
-    'classic-play': renderPlay, 'classic-mole': renderMole,
+    'classic-play': renderPlay, 'classic-mole': renderTable,
     'classic-scores': renderScores, 'classic-champ':renderChamp, 'vag-setup': renderVagSetup,
     'vag-dash': renderDash, 'vag-eval': renderEval,
     boerse: renderMarket, 'custom-game': renderCustomGame,
@@ -2237,6 +2304,7 @@
     'remove-vag-agent': el => { S.vag.roster.splice(Number(el.dataset.i), 1); renderVagRoster(); renderPlan(); renderEnvelopes(); },
     'prepare-vag-start': prepareVagStart, 'confirm-agent': startVagGroup,
     'close-briefing': closeBriefing, 'open-briefing': () => briefing(),
+    'who-deal': whoDeal, 'who-reprint': el => { if (S.classic.who) whoPrint(Number(el.dataset.i)); }, 'who-solved': el => whoSolved(el.dataset.id), 'who-finish': whoFinish, 'who-next': whoNext,
     'mole-start': () => moleStep(m => { m.phase = 'pass'; }),
     'mole-show': () => moleStep(m => { m.shown = true; }),
     'mole-hide': () => moleStep(moleHide),
@@ -2311,7 +2379,7 @@
   };
   document.addEventListener('click', e => { const el = e.target.closest('[data-action]');
     /* Doppelklick: Im Spiel wechselt der große Knopf, der zweite Klick darf nicht schon den nächsten Schritt auslösen. */
-    if (el && e.detail > 1 && el.closest('#playBar')) return;
+    if (el && e.detail > 1 && el.closest('#playBar, #moleStage [data-action^="who-"]')) return;
     if (el && A[el.dataset.action]) { e.preventDefault(); if(!el.disabled){A[el.dataset.action](el,e);persist();} } });
   $('#customSetup').addEventListener('submit', e => { e.preventDefault(); createCustomGame(); });
   $('#customResult').addEventListener('submit', e => { e.preventDefault(); finishCustomGame(); });

@@ -66,10 +66,11 @@
     werbin: {
       goal: 'Finde heraus, wer oder was auf deiner Stirn steht.',
       steps: [
-        'Die nächste Person im Uhrzeigersinn zieht die Karte und klebt sie der aktiven Person ungesehen an die Stirn.',
-        'Countdown starten. Die aktive Person stellt nur Fragen, die man mit Ja oder Nein beantworten kann.',
-        'Die Runde antwortet ehrlich mit Ja, Nein oder „Weiß nicht“.',
-        'Richtig erraten: „Richtig“.'
+        'Jeder bekommt eine Karte. Auf dem Bildschirm steht, wer für wen druckt, zum Beispiel „Paul druckt für Nils“. Nils schaut dabei weg.',
+        'Paul klebt Nils die Karte an die Stirn. So geht es reihum, bis alle eine Karte haben.',
+        'Stellt reihum Fragen, die man mit Ja oder Nein beantworten kann. Bei „Ja“ fragst du weiter, bei „Nein“ ist der Nächste dran.',
+        'Wer es weiß, wird am Bildschirm angetippt: Der Erste bekommt 3 Punkte, der Zweite 2, alle weiteren 1.',
+        'Keine Lust mehr? „Runde beenden“ geht jederzeit.'
       ],
       fouls: 'Offene Fragen („Wie alt bin ich?“) werden nicht beantwortet. Spiegel und Handykamera sind tabu.',
       tips: ['Erst grob eingrenzen: echt oder erfunden? Mensch, Tier oder Ding?'],

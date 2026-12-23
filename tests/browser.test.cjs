@@ -173,10 +173,30 @@ async function checkNight(browser) {
     if (game === 'quiz') await page.locator('#classicUntimed').check();
     if (game === 'random') await page.locator('#classicSeconds').fill('95');
     await click('start-classic');
-    await route('classic-play');
+    await route(game === 'werbin' ? 'classic-mole' : 'classic-play');
     if (game === 'quiz') {
       assert.equal(await page.locator('#timerNum').textContent(), '∞');
       assert.ok(await page.locator('#btnTimer').isDisabled());
+    }
+    /* Wer bin ich?: Alle am Tisch spielen zugleich. Reihum druckt die nächste Person, dann wird gemeinsam geraten. */
+    if (game === 'werbin') {
+      await route('classic-mole'); assert.equal(await page.locator('#moleRounds').textContent(), '1');
+      for (const [i, name] of names.entries()) {
+        const next = names[(i + 1) % names.length];
+        assert.equal(await page.locator('#moleStage h2').textContent(), next + ' druckt für ' + name);
+        await click('who-deal'); const term = (await state()).classic.who.cards[i].term, label = await printFrame('classic-card.html');
+        await label.locator('.forehead').filter({ hasText: term }).waitFor(); await label.locator('.hint').filter({ hasText: name + ' schaut nicht hin' }).waitFor();
+        await page.keyboard.press('Escape');
+        assert.ok(!(await page.locator('#moleStage').textContent()).includes(term), 'Begriff steht nie auf der Seite');
+        if (i === 1) { await page.reload(); await route('classic-mole'); assert.equal((await state()).classic.who.i, 2); }
+      }
+      let who = (await state()).classic.who; assert.equal(who.phase, 'play'); assert.equal(new Set(who.cards.map(c => c.term)).size, names.length);
+      const tap = n => page.locator('#moleStage [data-action="who-solved"]').filter({ hasText: n }).click(), before = (await state()).market.events.length;
+      await tap(names[2]); await tap(names[0]); await tap(names[2]); await tap(names[1]);
+      assert.match(await page.locator('#moleStage [data-action="who-solved"].on').first().textContent(), /1\. · \+3/); await click('who-finish');
+      let c = (await state()).classic; assert.deepEqual(c.scores, { p0: 3, p1: 2 }); assert.equal((await state()).market.events.length, before + 2);
+      assert.ok((await page.locator('#moleStage').textContent()).includes(who.cards[0].term)); await click('who-next'); await route('classic-scores');
+      console.log('Classic: vollständig gespielt: ' + game); continue;
     }
     let lastRandom;
     for (const [i, name] of names.entries()) {
@@ -188,10 +208,10 @@ async function checkNight(browser) {
         assert.equal(await page.locator('#curSub').textContent(), name + ' zieht die Karte und liest vor');
       }
       /* Wer rät, antwortet oder sich Wörter merkt, darf die Karte nicht sehen: Die nächste Person zieht sie. */
-      const holds = { merkduell: 'Merkt sich die Wörter', quiz: 'Antwortet', werbin: 'Rät' }[game], next = names[(i + 1) % names.length];
+      const holds = { merkduell: 'Merkt sich die Wörter', quiz: 'Antwortet' }[game], next = names[(i + 1) % names.length];
       if (holds) {
         assert.equal(await page.locator('#curRole').textContent(), holds);
-        assert.equal(await page.locator('#curSub').textContent(), next + (game === 'werbin' ? ' zieht die Karte. Nicht hinschauen!' : ' zieht die Karte und liest vor'));
+        assert.equal(await page.locator('#curSub').textContent(), next + ' zieht die Karte und liest vor');
       }
       const card = await playTurn(['panto','quiz','rueckwaerts'].includes(game) && i === 0 ? 'ok' : 'skip', expectedPlayer, game);
       if (game === 'quiz') await (await printFrame('classic-card.html')).locator('.spelling-steps').filter({ hasText: next + ' liest vor' }).filter({ hasText: 'Nur ' + name + ' antwortet' }).waitFor();
@@ -214,7 +234,7 @@ async function checkNight(browser) {
   assert.equal(new Set(seen).size, seen.length);
   assert.ok(seen.length >= 70);
   assert.deepEqual((await state()).champ.history.find(r => r.label === 'Pantomime').winners, ['p0']);
-  assert.equal((await state()).champ.history.filter(r => r.winners.length === 0).length, 10);
+  assert.equal((await state()).champ.history.filter(r => r.winners.length === 0).length, 9);
   assert.deepEqual((await state()).champ.history.find(r => r.label === 'Rückwärtscode').winners, ['p1']);
   // Der Maulwurf: eine Runde, der Maulwurf wird erwischt.
   await page.getByRole('button', { name: 'Weitere Spiele' }).click();
@@ -256,7 +276,7 @@ async function checkNight(browser) {
   console.log('Classic: vollständig gespielt: maulwurf');
   await page.getByRole('button', { name: 'Gesamtwertung' }).click();
   await route('classic-champ');
-  const champPoints = [9,6,0,0,0].map((p, i) => i === moleIndex ? p : p + 3);
+  const champPoints = [12,6,0,0,0].map((p, i) => i === moleIndex ? p : p + 3);
   assert.deepEqual(await page.locator('#champRanking .rank-pts').allTextContents(), [...champPoints].sort((a,b) => b - a).map(String));
   await click('finish-champ');
   await route('ceremony');

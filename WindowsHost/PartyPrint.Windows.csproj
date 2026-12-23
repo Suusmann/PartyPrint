@@ -8,7 +8,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>PartyPrint.Windows</AssemblyName>
     <Product>PartyPrint</Product>
-    <Version>3.7.0</Version>
+    <Version>3.7.1</Version>
     <ApplicationIcon>PartyPrint.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
