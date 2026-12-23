@@ -24,7 +24,7 @@
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const defaultState = () => ({
-    settings: { motion: !reduced, fireworks: true, liveAuto: true, marketAuto: false, previewOnly: false, bingoVerify: false, auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
+    settings: { vaganten: false, extras: false, motion: !reduced, fireworks: true, liveAuto: true, marketAuto: false, previewOnly: false, bingoVerify: false, auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
     classic: {
       gameId: 'erklaer', mode: 'single',
       players: D.classicPlayers.map((n, i) => ({ id: 'p' + i, name: n, tone: TONES[i % 6] })),
@@ -41,10 +41,24 @@
   });
   const S = defaultState();
   Object.assign(S.settings, store.load());
+  /* Dazuschaltbar: Vaganten und Börsen-Extras. Ausgeschaltet zählen sie nirgends mit, der Spielstand bleibt aber erhalten. */
+  const vagPacks = () => S.settings.vaganten ? S.vag.missions || [] : [];
+  const autoOn = () => S.settings.extras && S.settings.marketAuto;
+  function applyModes() {
+    const root = document.documentElement.classList;
+    root.toggle('no-vag', !S.settings.vaganten); root.toggle('no-extras', !S.settings.extras);
+    E.NOISE.on = !!autoOn();
+  }
   const SESSION_KEY='pp.session.v3';
   /* Fernseher-Fenster: zeigt nur die Börse, liest den Spielstand mit und speichert selbst nie etwas. */
   const TV = new URLSearchParams(location.search).has('tv');
-  function persist(){if(TV)return;try{const clone=JSON.parse(JSON.stringify({classic:S.classic,vag:S.vag,champ:S.champ,bingo:S.bingo,market:S.market,customGame:S.customGame,ceremony:S.ceremony}));clone.classic.timer.running=false;clone.classic.timer.raf=0;clone.vag.interval=0;clone.vag.tick=0;localStorage.setItem(SESSION_KEY,JSON.stringify(clone));}catch(e){console.warn('Session konnte nicht gespeichert werden',e);}}
+  /* Gespeichert wird nur, wenn sich wirklich etwas geändert hat. Das spart auch dem Fernseher-Fenster Arbeit. */
+  let savedRaw='';
+  function persist(){if(TV)return;try{
+    const {classic,vag,champ,bingo,market,customGame,ceremony}=S;
+    const raw=JSON.stringify({classic:{...classic,timer:{...classic.timer,running:false,raf:0}},vag:{...vag,interval:0,tick:0},champ,bingo,market,customGame,ceremony});
+    if(raw!==savedRaw){localStorage.setItem(SESSION_KEY,raw);savedRaw=raw;}
+  }catch(e){console.warn('Session konnte nicht gespeichert werden',e);}}
   function loadSession(){try {const saved=JSON.parse(localStorage.getItem(SESSION_KEY));if(saved?.classic?.players?.length&&saved?.vag){Object.assign(S.classic,saved.classic);Object.assign(S.vag,saved.vag);if(saved.vag.missions&&!('expose' in saved.vag))S.vag.expose=false;if(S.classic.mole)S.classic.mole.shown=false;S.ceremony=saved.ceremony||S.ceremony; if(saved.champ)Object.assign(S.champ,saved.champ);if(saved.bingo)Object.assign(S.bingo,saved.bingo);if(saved.market)Object.assign(S.market,saved.market);S.customGame=saved.customGame||null;S.classic.timer.running=false;}}catch{}}
   loadSession();
   /* Version 1.9.0 kannte nur Vaganten-Aktien und führte sie unter der Agenten-Nummer. */
@@ -92,6 +106,7 @@
     if(v==='classic-setup'&&S.classic.started&&!S.classic.finished)v='classic-play';
     if(v==='classic-play'&&isMole())v='classic-mole';
     else if(v==='classic-mole'&&!isMole())v='classic-play';
+    if (v.startsWith('vag-') && !S.settings.vaganten) v = 'menu';
     if ((v==='vag-dash'||v==='vag-eval')&&(!S.vag.missions||S.vag.missions.length<2)) v='vag-setup';
     if(v==='vag-eval'&&Date.now()<new Date(S.vag.end).getTime())v='vag-dash';
     if((v==='classic-play'||v==='classic-mole'||v==='classic-scores')&&!S.classic.started)v='classic-setup';
@@ -288,7 +303,7 @@
   const nameKey = n => String(n || '').trim().toLocaleLowerCase('de');
   const isPlaceholder = n => !n.trim() || n === 'Neu' || /^Spieler \d+$/.test(n) || D.classicPlayers.includes(n) || D.classicTeams.some(t => t.members.includes(n));
   function knownNames() {
-    const c = S.classic, all = [...S.market.stocks.map(s => s.name), ...(S.vag.missions || []).map(p => p.name), ...S.bingo.players.map(p => p.name)];
+    const c = S.classic, all = [...S.market.stocks.map(s => s.name), ...vagPacks().map(p => p.name), ...S.bingo.players.map(p => p.name)];
     if (c.started) all.push(...(c.mode === 'teams' ? c.teams.flatMap(t => t.members) : c.players.map(p => p.name)));
     const seen = new Set();
     return all.map(n => String(n).trim()).filter(n => n && !seen.has(nameKey(n)) && seen.add(nameKey(n)));
@@ -405,10 +420,10 @@
     updateTimer();
   }
 
-  /* Timer: requestAnimationFrame, Ring über stroke-dashoffset */
+  /* Timer: zehnmal pro Sekunde statt bei jedem Bild, Ring über stroke-dashoffset */
   const RING_C = 2 * Math.PI * 150;
   function resetTimer() { const t = S.classic.timer; stopTimer(); t.left = S.classic.turnTime; updateTimer(); }
-  function stopTimer() { const t = S.classic.timer; t.running = false; cancelAnimationFrame(t.raf); }
+  function stopTimer() { const t = S.classic.timer; t.running = false; clearTimeout(t.raf); }
   function updateTimer() {
     const t = S.classic.timer, ring = $('#timerRing'); if (!ring) return;
     const frac = Math.max(0, t.left / S.classic.turnTime);
@@ -417,7 +432,8 @@
     const sec = untimed ? '∞' : Math.ceil(t.left), num = $('#timerNum');
     if (num.textContent !== String(sec)) { num.textContent = sec; const tm = $('#timer'); tm.classList.remove('tick'); void tm.offsetWidth; if (t.running) tm.classList.add('tick'); }
     $('#timer').dataset.state = t.left <= 0 ? 'over' : !t.running ? 'idle' : t.left <= 10 ? 'danger' : 'running';
-    $('#btnTimer').innerHTML = t.running ? icon('pause') + 'Pause' : icon('play') + (t.left < S.classic.turnTime && t.left > 0 ? 'Weiter' : 'Start');
+    const label = t.running ? 'Pause' : t.left < S.classic.turnTime && t.left > 0 ? 'Weiter' : 'Start', btn = $('#btnTimer');
+    if (btn.dataset.k !== label) { btn.dataset.k = label; btn.innerHTML = icon(t.running ? 'pause' : 'play') + label; }
     $('#timerUnit').textContent = untimed ? 'Ohne Limit' : 'Sekunden';
     $('#btnTimer').disabled = untimed;
     $('[data-action="timer-reset"]').disabled = untimed;
@@ -429,13 +445,14 @@
     if(!S.classic.card){toast('Zuerst eine Karte ziehen','file');return;}
     if(t.left<=0){toast('Zeit abgelaufen – Zug beenden','clock');return;}
     t.running = true; t.last = performance.now();
-    const loop = now => {
+    const loop = () => {
       if (!t.running) return;
+      const now = performance.now();
       t.left -= (now - t.last) / 1000; t.last = now;
       if (t.left <= 0) { t.left = 0; stopTimer(); updateTimer(); persist(); flash('bad'); toast('Zeit abgelaufen!', 'clock'); return; }
-      updateTimer(); t.raf = requestAnimationFrame(loop);
+      updateTimer(); t.raf = setTimeout(loop, 100);
     };
-    t.raf = requestAnimationFrame(loop); updateTimer();
+    t.raf = setTimeout(loop, 100); updateTimer();
   }
 
   function drawCard() {
@@ -768,7 +785,7 @@
       const pool = D.missions.filter(m => E.missionFits(m, S.vag.missions.length));
       let items = E.refillItems(S.vag.missions, pool, Math.random, { count: S.vag.perPlayer, levels: S.vag.levels });
       if (S.vag.risk) items = E.markRisk(items);
-      items = E.missionCodes(items, codePacks());
+      items = E.missionCodes(items, codePacks(true));
       pk.printFrom = pk.items.length; pk.round = (pk.round || 1) + 1; pk.items.push(...items); pk.printState = null;
       persist(); renderEnvelopes();
       toast(`${pk.name}: ${items.length} neue Missionen bereit. Jetzt drucken.`, 'printer');
@@ -852,7 +869,7 @@
     const input = $('#bingoName'), name = input.value.trim(), players = S.bingo.players;
     if (!name) { input.focus(); toast('Bitte einen Namen eingeben', 'x'); return; }
     if (players.some(p => p.name.toLowerCase() === name.toLowerCase())) { toast('Diesen Namen gibt es schon', 'x'); return; }
-    const player = { id: 'b' + players.length + '-' + Date.now(), name, tone: TONES[players.length % 6], cells: E.bingoCard(D.bingo, Math.random, players.flatMap(x => x.cells)), marked: [], place: 0, time: '', code: E.missionCodes([{}], codePacks())[0].code };
+    const player = { id: 'b' + players.length + '-' + Date.now(), name, tone: TONES[players.length % 6], cells: E.bingoCard(D.bingo, Math.random, players.flatMap(x => x.cells)), marked: [], place: 0, time: '', code: E.missionCodes([{}], codePacks(true))[0].code };
     players.push(player); joinMarket([name], 'bingo'); input.value = ''; persist(); renderBingo(); printBingo(player); input.focus();
   }
   const printBingo = p => { p.fresh = false; renderBingo(); secretPrint(PRINT.bingo(p), 'Bingokarte · ' + p.name); };
@@ -881,7 +898,7 @@
   }
   /* ---------- Silvester-Börse: wer mitspielt, ist eine Aktie – egal in welchem Modus ---------- */
   /* Nur die Vaganten haben ein festes Ende. Ohne sie bleibt die Börse offen. */
-  const marketEnd = () => S.vag.missions?.length ? new Date(S.vag.end).getTime() : Infinity;
+  const marketEnd = () => vagPacks().length ? new Date(S.vag.end).getTime() : Infinity;
   const joinMarket = (names, mode) => { if (Date.now() < marketEnd()) S.market = E.joinMarket(S.market, names, mode, Date.now()); };
   function updateCustomMarketStatus() {
     const closed = Date.now() >= marketEnd();
@@ -971,7 +988,7 @@
   }
   const marketNames = list => list.flatMap(p => S.classic.mode === 'teams' ? (p.members || []).filter(m => m.trim()) : [p.name]);
   /* Nach der Kartenprüfung bestimmt die Reihenfolge der Einlösung die Bingo-Plätze. */
-  const codePacks = () => [...(S.vag.missions || []), ...S.bingo.players.filter(p => p.code).map(p => ({ name: p.name, items: [{ code: p.code, type: 'bingo', locked: S.settings.bingoVerify && !p.checked && !p.place, pct: E.bingoPct(p.place || S.bingo.players.filter(x => x.place).length + 1), text: `${p.name} hat ein Bingo eingelöst.` }] }))];
+  const codePacks = (all = false) => [...(all ? S.vag.missions || [] : vagPacks()), ...S.bingo.players.filter(p => p.code).map(p => ({ name: p.name, items: [{ code: p.code, type: 'bingo', locked: S.settings.bingoVerify && !p.checked && !p.place, pct: E.bingoPct(p.place || S.bingo.players.filter(x => x.place).length + 1), text: `${p.name} hat ein Bingo eingelöst.` }] }))];
   const codeOpen = id => codePacks().some(p => E.stockId(p.name) === id && p.items.some(m => m.code && !m.locked && !S.market.events.some(e => e.code === m.code)));
   function marketRanking() {
     const now = Math.min(Date.now(), marketEnd());
@@ -990,9 +1007,9 @@
   const signed = v => { const r = Math.round(v * 100) / 100, a = Math.abs(r); return (r > 0 ? '+' : r < 0 ? '−' : '±') + (Number.isInteger(a) ? String(a) : a.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + ' €'; };
   const signedRound = v => signed(Math.round(v));
   function tickMarket() {
-    if (TV) { const raw = localStorage.getItem(SESSION_KEY); if (raw !== tvRaw) { tvRaw = raw; loadSession(); } if (current === 'boerse' && !document.hidden) renderMarket(); return; }
+    if (TV) { const raw = localStorage.getItem(SESSION_KEY); if (raw !== tvRaw) { tvRaw = raw; loadSession(); marketAt = 0; } if (current === 'boerse' && !document.hidden && marketDue()) renderMarket(); return; }
     const stocks = S.market.stocks, now = Date.now();
-    if (S.settings.marketAuto && stocks.length >= 2 && now < marketEnd() && now >= S.market.nextNews) {
+    if (autoOn() && stocks.length >= 2 && now < marketEnd() && now >= S.market.nextNews) {
       if (S.market.nextNews) {
         const news = E.marketNews(stocks, S.market.events, D.marketNews, now);
         S.market.events.push(news);
@@ -1003,7 +1020,7 @@
     }
     tickLive(now);
     renderMarketShortcut();
-    if (S.settings.marketAuto && stocks.length >= 2 && now < marketEnd()) {
+    if (autoOn() && stocks.length >= 2 && now < marketEnd()) {
       const nextTradeIn = () => E.TRADE.every[0] + Math.random() * (E.TRADE.every[1] - E.TRADE.every[0]);
       if (!S.market.nextTrade) { S.market.nextTrade = now + nextTradeIn(); persist(); }
       else if (now >= S.market.nextTrade) {
@@ -1014,16 +1031,24 @@
       }
     }
     if (document.hidden) return;
-    if (current === 'boerse') renderMarket();
+    if (current === 'boerse' && marketDue()) renderMarket();
     if (current === 'custom-game') updateCustomMarketStatus();
   }
-  let tvRaw = null;
+  let tvRaw = null, marketAt = 0, marketCount = -1, moveAt = -1e9;
+  /* Die Kurse werden nur neu gezeichnet, wenn sich etwas tut: neue Buchung, laufende Uhr (Sperre, Duell, Börsenschluss)
+     oder eine frische Kursbewegung. Sonst reicht alle 10 Sekunden. */
+  function marketDue(now = Date.now()) {
+    const m = S.market, wait = oracleFrom() - now;
+    return m.events.length !== marketCount || m.live || vagPacks().length || performance.now() - moveAt < 4000
+      || (wait > -2000 && wait < 3600e3) || m.stocks.some(p => E.nextRedeem(p.id, m.events) > now - 2000)
+      || Math.abs(now - marketAt) >= (E.NOISE.on ? 2000 : 10000);
+  }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && current === 'boerse') renderMarket(); });
   /* Live-Aktionen: Der Laptop steuert die Zeit, der Fernseher zeigt nur an. */
   const nextLiveIn = () => E.LIVE.every[0] + Math.random() * (E.LIVE.every[1] - E.LIVE.every[0]);
   function startLive(kind) {
     const stocks = S.market.stocks, now = Date.now();
-    if (S.market.live || now >= marketEnd() || stocks.length < 2) return;
+    if (!S.settings.extras || S.market.live || now >= marketEnd() || stocks.length < 2) return;
     const live = E.startLive(kind, stocks, S.market.events, D.duels, now, Math.random, kind === 'auction' && S.settings.auctionMode === 'sealed');
     if (!live) return;
     S.market.live = live; S.market.liveCount = (S.market.liveCount || 0) + 1; S.market.nextLive = now + nextLiveIn();
@@ -1039,7 +1064,7 @@
       else if (L.kind === 'auction' && now >= L.end + E.LIVE.auctionClaim) { S.market.live = null; persist(); toast('Auktion ohne Zuschlag beendet', 'clock'); }
       return;
     }
-    if (stocks.length < 2 || !open || !S.settings.marketAuto || !S.settings.liveAuto) return;
+    if (stocks.length < 2 || !open || !autoOn() || !S.settings.liveAuto) return;
     if (!S.market.nextLive) { S.market.nextLive = now + nextLiveIn(); persist(); return; }
     if (now >= S.market.nextLive) startLive((S.market.liveCount || 0) % 3 === 2 ? 'auction' : 'duel');
   }
@@ -1104,8 +1129,8 @@
   let arenaKey = null;
   function renderArena(now, open) {
     const L = S.market.live, box = $('#marketArena'), stocks = S.market.stocks;
-    $('#liveStart').hidden = TV || !open || stocks.length < 2 || !!L;
-    const auto = S.settings.marketAuto && S.settings.liveAuto;
+    $('#liveStart').hidden = TV || !S.settings.extras || !open || stocks.length < 2 || !!L;
+    const auto = autoOn() && S.settings.liveAuto;
     $('#liveNext').textContent = auto && S.market.nextLive > now ? `Nächste automatisch in ca. ${Math.max(1, Math.round((S.market.nextLive - now) / 60000))} Min` : auto ? '' : 'Automatik aus (Einstellungen)';
     if (!L || !open) { if (arenaKey) { box.hidden = true; box.replaceChildren(); arenaKey = null; } return; }
     const name = id => esc(stocks.find(s => s.id === id)?.name || id);
@@ -1147,7 +1172,8 @@
     box.querySelector('.arena-time').textContent = L.kind === 'duel' ? (accepted ? `Angenommen · Restzeit steht bei ${waitText(left)}` : `Annehmen: noch ${waitText(Math.max(0, left))}`) : L.sealed ? `Gebote abgeben! Noch ${waitText(Math.max(0, left))} · ${Object.keys(L.bids || {}).length} von ${bidders.length} haben geboten` : left > 0 ? `Bietet jetzt! Noch ${waitText(left)}` : 'Zuschlag: Wer hat am meisten geboten?';
   }
   function renderMarket() {
-    const stocks = S.market.stocks, vag = S.vag.missions?.length > 0, now = Math.min(Date.now(), marketEnd()), open = Date.now() < marketEnd(), events = S.market.events;
+    marketAt = Date.now(); marketCount = S.market.events.length;
+    const stocks = S.market.stocks, vag = vagPacks().length > 0, now = Math.min(Date.now(), marketEnd()), open = Date.now() < marketEnd(), events = S.market.events;
     $('#marketEmpty').hidden = stocks.length > 0;
     $('#marketLive').hidden = !stocks.length;
     $('#marketForm').hidden = !codePacks().length;
@@ -1157,14 +1183,14 @@
     renderOracleLock();
     renderArena(now, open);
     renderHistory(stocks, events);
-    $('#caughtBtn').hidden = TV || !(S.vag.missions?.length && S.vag.expose);
+    $('#caughtBtn').hidden = TV || !(vagPacks().length && S.vag.expose);
     $('#caughtBtn').disabled = !open;
     if (!stocks.length) { $('#marketClock').textContent = 'PartyPrint Börse'; $('#marketGrid').replaceChildren(); $('#marketGrid').dataset.k = ''; renderTicker([]); return; }
     const left = !vag ? 0 : Math.max(0, Math.floor((marketEnd() - Date.now()) / 1000));
     $('#marketClock').textContent = !vag ? 'Börse geöffnet' : open ? `Börsenschluss in ${Math.floor(left / 3600)}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}` : 'Börse geschlossen';
     $('#marketCode').disabled = $('[data-action="market-code"]').disabled = !open;
     const shown = events.filter(e => e.type !== 'trade'), last = shown[shown.length - 1], lastStock = last && stocks.find(p => p.id === last.agent);
-    renderTicker(S.settings.marketAuto ? events.filter(e => e.type === 'trade' && e.at <= now).slice(-10) : []);
+    renderTicker(autoOn() ? events.filter(e => e.type === 'trade' && e.at <= now).slice(-10) : []);
     const riskDown = last?.type === 'risk' && (last.outcome === 'crash' || last.outcome === 'fall');
     const own = last && ['risk', 'duel', 'auction'].includes(last.type);
     const line = last ? `${clock(last.at)} Uhr · ${own ? last.text : `${last.type === 'code' ? (lastStock?.name || 'Jemand') + ' hat eine Mission geschafft.' : last.text} ${signed(last.pct)}`}` : 'Die Börse ist eröffnet.';
@@ -1235,7 +1261,7 @@
       attr(c.price, 'style', moveStyle(p.id) || null);
       attr(c.curve, 'd', path);
       attr(c.area, 'd', path + `L${x(now).toFixed(1)} ${H}L${x(points[0][0]).toFixed(1)} ${H}Z`);
-      attr(c.line, 'y1', y(100).toFixed(1)); attr(c.line, 'y2', y(100).toFixed(1));
+      attr(c.line, 'y1', y(E.MARKET.start).toFixed(1)); attr(c.line, 'y2', y(E.MARKET.start).toFixed(1));
       const markHtml = marks.map(({ e, v }) => `<i class="mark ${e.type}${e.type === 'risk' ? ' ' + (e.outcome === 'crash' || e.outcome === 'fall' ? 'down' : 'up') : ''}" style="${pos(e.at, v)}" title="${clock(e.at)} Uhr"></i>`).join('');
       if (c.marks.dataset.k !== markHtml) { c.marks.innerHTML = markHtml; c.marks.dataset.k = markHtml; }
       attr(c.now, 'style', pos(now, price));
@@ -1254,7 +1280,7 @@
   function shownPrice(id, price) {
     const m = priceMoves[id], t = performance.now();
     if (!m) { priceMoves[id] = { from: price, to: price, t0: 0 }; return price; }
-    if (Math.abs(m.to - price) >= .005) { const cur = shownPrice.at(m, t); Object.assign(m, { from: cur, to: price, t0: S.settings.motion ? t : 0 }); requestAnimationFrame(animatePrices); }
+    if (Math.abs(m.to - price) >= .005) { moveAt = t; const cur = shownPrice.at(m, t); Object.assign(m, { from: cur, to: price, t0: S.settings.motion ? t : 0 }); requestAnimationFrame(animatePrices); }
     return shownPrice.at(m, t);
   }
   shownPrice.at = (m, t) => { const k = Math.min(1, (t - m.t0) / MOVE_MS); return m.from + (m.to - m.from) * (1 - Math.pow(1 - k, 3)); };
@@ -1275,7 +1301,7 @@
   function trackRank(id, rank) {
     const r = rankMoves[id], now = performance.now();
     if (!r) { rankMoves[id] = { rank, t0: 0, dir: '' }; return null; }
-    if (r.rank !== rank) { Object.assign(r, { dir: rank < r.rank ? 'up' : 'down', rank, t0: S.settings.motion ? now : 0 }); }
+    if (r.rank !== rank) { Object.assign(r, { dir: rank < r.rank ? 'up' : 'down', rank, t0: S.settings.motion ? now : 0 }); moveAt = now; }
     return r.t0 && now - r.t0 < 2400 ? { dir: r.dir, age: Math.round(now - r.t0) } : null;
   }
   /* Mitternachts-Countdown: die letzten 60 Sekunden klein, die letzten 10 groß, dann Feuerwerk.
@@ -1400,7 +1426,7 @@
     const input = $('#marketCode'), code = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!code) { input.focus(); toast('Erst den Code der enttarnten Karte eintippen', 'x'); return; }
     if (Date.now() >= marketEnd()) { toast('Die Börse ist geschlossen', 'clock'); return; }
-    const pack = (S.vag.missions || []).find(p => p.items.some(m => m.code === code));
+    const pack = vagPacks().find(p => p.items.some(m => m.code === code));
     if (!pack) { toast('Das ist kein Missionscode', 'x'); input.select(); return; }
     if (S.market.events.some(e => e.code === code)) { toast('Dieser Code ist schon eingelöst', 'x'); input.select(); return; }
     const box = $('#caughtPick'), value = E.missionPct(pack.items.find(m => m.code === code));
@@ -1451,7 +1477,8 @@
     if (Date.now() >= marketEnd()) { toast('Die Börse ist geschlossen', 'clock'); return; }
     const r = E.redeemCode(codePacks(), S.market.events, input.value, Date.now());
     if (r.error) {
-      toast(r.error === 'unknown' ? 'Diesen Code gibt es nicht' : r.error === 'used' ? 'Dieser Code ist schon eingelöst' : r.error === 'locked' ? `Erst das Bingo von ${r.pack.name} prüfen lassen` : `${r.pack.name} kann erst ab ${clock(Math.ceil(r.next / 60000) * 60000)} Uhr wieder einlösen`, 'x');
+      const hiddenVag = r.error === 'unknown' && !S.settings.vaganten && S.vag.missions?.some(p => p.items.some(m => m.code === input.value.trim().toUpperCase()));
+      toast(hiddenVag ? 'Das ist ein Vaganten-Code. Vaganten ist gerade ausgeschaltet.' : r.error === 'unknown' ? 'Diesen Code gibt es nicht' : r.error === 'used' ? 'Dieser Code ist schon eingelöst' : r.error === 'locked' ? `Erst das Bingo von ${r.pack.name} prüfen lassen` : `${r.pack.name} kann erst ab ${clock(Math.ceil(r.next / 60000) * 60000)} Uhr wieder einlösen`, 'x');
       input.select(); return;
     }
     S.market.events.push(...(r.extra || []), r.event);
@@ -1466,7 +1493,7 @@
   function resetBingo() {
     if (!confirm('Neue Bingo-Runde: Alle bekommen eine neue Karte mit neuem Code. Die Börse läuft weiter.')) return;
     const taken = [];
-    for (const p of S.bingo.players) { Object.assign(p, { cells: E.bingoCard(D.bingo, Math.random, taken), marked: [], checked: false, place: 0, time: '', fresh: true, code: E.missionCodes([{}], codePacks())[0].code }); taken.push(...p.cells); }
+    for (const p of S.bingo.players) { Object.assign(p, { cells: E.bingoCard(D.bingo, Math.random, taken), marked: [], checked: false, place: 0, time: '', fresh: true, code: E.missionCodes([{}], codePacks(true))[0].code }); taken.push(...p.cells); }
     S.bingo.open = null;
     toast('Neue Runde: Alle bekommen neue Karten.', 'printer');
     renderBingo();
@@ -1704,7 +1731,7 @@
       { t: 'Börsen-Siegerurkunde', d: 'Silvester-Börse', u: '../print/certificate.html?mode=boerse&points=127,40' },
       { t: 'Neujahrsorakel', d: 'Persönliche Prophezeiung aus dem Abend', u: '../print/orakel.html' }
     ];
-    $('#templateRow').innerHTML = tpls.map((x, i) => `<div class="tpl" style="--i:${i}"><div class="tpl-paper"><iframe src="${previewUrl(x.u)}" title="${x.t}" loading="lazy"></iframe></div>
+    $('#templateRow').innerHTML = tpls.filter(x => S.settings.vaganten || !/mission-pack|mode=vag/.test(x.u)).map((x, i) => `<div class="tpl" style="--i:${i}"><div class="tpl-paper"><iframe src="${previewUrl(x.u)}" title="${x.t}" loading="lazy"></iframe></div>
       <h3>${x.t}</h3><span class="muted">${x.d}</span><div class="tpl-actions"><button class="btn btn-ghost btn-sm" data-action="open-tpl" data-u="${x.u}" data-t="${x.t}">${icon('eye')}Vorschau</button></div></div>`).join('');
   }
 
@@ -1739,13 +1766,12 @@
     document.documentElement.classList.toggle('no-motion', !st.motion);
     FX.setEnabled(st.motion);
     $('#btnMotion').setAttribute('aria-pressed', st.motion);
-    $('#motionLabel').textContent = st.motion ? 'An' : 'Aus';
     $('#eventTitle').textContent = st.eventTitle;
     $$('[data-set]').forEach(el => { if (el.type === 'checkbox') el.checked = !!st[el.dataset.set]; else if (document.activeElement !== el) el.value = st[el.dataset.set]; });
     $$('#volumeSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.volume));
     $$('#auctionSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.auctionMode));
     $('[data-set="liveAuto"]').disabled = !st.marketAuto;
-    E.NOISE.on = !!st.marketAuto;
+    applyModes();
     $('#volumeSeg').classList.toggle('is-off', !st.sound);
     PP_SOUND.setEnabled(st.sound); PP_SOUND.setVolume(st.volume);
     applyPrintMode();
@@ -1843,6 +1869,7 @@
       go('boerse');
     },
     'toggle-motion': () => { S.settings.motion = !S.settings.motion; applySettings(); toast('Animationen ' + (S.settings.motion ? 'an' : 'aus'), 'sparkle'); },
+    'show-templates': () => { openDrawer(false); go('templates'); },
     'open-settings': () => openDrawer(true), 'close-settings': () => openDrawer(false),
     volume: el => { S.settings.volume = el.dataset.v; applySettings(); PP_SOUND.play('pop'); },
     'sound-test': () => PP_SOUND.play('win'),
@@ -1943,13 +1970,7 @@
     'close-print': closePrint,
     'do-print': printPreview
   };
-  /* Angeklickte Kacheln zerspringen, farbige Knöpfe sprühen Splitter. Aus, sobald „Animationen“ aus ist. */
-  function clickEffect(el, e) {
-    if (!S.settings.motion) return;
-    if (el.matches('.world, .tile')) FX.shatter(el, e, { hide: true });
-    else if (el.matches('.btn:not(.btn-ghost)')) FX.shatter(el, e, { cols: 4, rows: 1, force: 70, ms: 520 });
-  }
-  document.addEventListener('click', e => { const el = e.target.closest('[data-action]'); if (el && A[el.dataset.action]) { e.preventDefault(); if(!el.disabled){clickEffect(el,e);A[el.dataset.action](el,e);persist();} } });
+  document.addEventListener('click', e => { const el = e.target.closest('[data-action]'); if (el && A[el.dataset.action]) { e.preventDefault(); if(!el.disabled){A[el.dataset.action](el,e);persist();} } });
   $('#customSetup').addEventListener('submit', e => { e.preventDefault(); createCustomGame(); });
   $('#customResult').addEventListener('submit', e => { e.preventDefault(); finishCustomGame(); });
   $('#customNames').addEventListener('input', () => { const r = S.customGame; if (r && !r.winner) namePicks($('#customPicks'), $$('#customNames input').map(f => f.value.trim()).filter(Boolean), 'custom'); });
@@ -1992,6 +2013,13 @@
         S.market.nextLive = 0;
       }
       applySettings();
+      if (key === 'vaganten' || key === 'extras') {
+        if (key === 'vaganten' && !el.checked && S.vag.missions?.length) toast('Vaganten ausgeblendet. Die Missionen bleiben gespeichert.', 'mask');
+        if (VIEWS[current].world === 'vag' && !S.settings.vaganten) go('menu');
+        else if (current === 'menu') renderHome();
+        else if (current === 'boerse') renderMarket();
+        else if (current === 'templates') renderTemplates();
+      }
       if ((key === 'bingoVerify' || key === 'previewOnly') && current === 'bingo') renderBingo();
       if (key === 'previewOnly' && current === 'vag-setup') renderEnvelopes();
       if (key === 'marketAuto' && current === 'boerse') renderMarket();
@@ -2041,13 +2069,18 @@
     document.addEventListener('keydown', e => { if (e.key === 'F11' || e.key === 'f') { e.preventDefault(); full(); } else if (e.key === 'Escape') full(false); });
     document.addEventListener('fullscreenchange', () => document.body.classList.toggle('tv-full', !!document.fullscreenElement));
     window.addEventListener('storage', e => {
-      if (e.key === 'pp.settings') { Object.assign(S.settings, store.load()); E.NOISE.on = !!S.settings.marketAuto; if (current === 'boerse') renderMarket(); }
+      if (e.key === 'pp.settings') { Object.assign(S.settings, store.load()); applyModes(); if (current === 'boerse') renderMarket(); }
       if (e.key === SESSION_KEY) { loadSession(); if (current === 'boerse') renderMarket(); }
     });
     setTimeout(() => $('#tvHint').classList.add('gone'), 12000);
-  } else { refreshPrinter(); if (nativePrinter) setInterval(refreshPrinter, 4000); }
+  } else { refreshPrinter(); if (nativePrinter) setInterval(() => { if (!document.hidden) refreshPrinter(); }, 10000); }
   setInterval(tickMarket, 1000);
-  setInterval(tickCountdown, 200);
+  /* Nur rund um Mitternacht (oder im Test) schaut der Countdown fünfmal pro Sekunde nach. */
+  (function countdownLoop() {
+    tickCountdown();
+    const d = new Date(), left = new Date(d.getFullYear() + 1, 0, 1) - d;
+    setTimeout(countdownLoop, cdShown || S.market.countdownTest || left < 65000 ? 200 : 1000);
+  })();
   show(location.hash.slice(1) || 'menu');
   new MutationObserver(list => {
     for (const m of list) for (const n of m.addedNodes) {
@@ -2056,18 +2089,4 @@
       else if (n.firstElementChild) fillIcons(n);
     }
   }).observe(document.body, { childList: true, subtree: true });
-})();
-
-// Eintrittskarten im Menü: Folienglanz und leichte Neigung folgen der Maus
-(() => {
-  let card = null, frame = 0, x = .5, y = .3;
-  const apply = () => { frame = 0; if (card) { card.style.setProperty('--mx', x.toFixed(3)); card.style.setProperty('--my', y.toFixed(3)); } };
-  document.addEventListener('pointermove', e => {
-    const c = e.target.closest && e.target.closest('.world');
-    if (c !== card && card) { card.style.removeProperty('--mx'); card.style.removeProperty('--my'); }
-    card = c; if (!c) return;
-    const r = c.getBoundingClientRect();
-    x = (e.clientX - r.left) / r.width; y = (e.clientY - r.top) / r.height;
-    if (!frame) frame = requestAnimationFrame(apply);
-  }, { passive: true });
 })();

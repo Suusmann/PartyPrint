@@ -41,7 +41,9 @@ async function checkNight(browser) {
 
   await page.goto(app + '?motion=0#menu');
   await route('menu');
-  assert.equal(await page.locator('.world').count(), 4);
+  assert.equal(await page.locator('.world:visible').count(), 3);
+  await page.locator('.home-extras label', { hasText: 'Vaganten' }).click();
+  assert.equal(await page.locator('.world:visible').count(), 4);
   assert.equal(await page.locator('#btnMotion').getAttribute('aria-pressed'), 'false');
   await page.locator('.world-classic').click();
   await route('classic');
@@ -395,7 +397,7 @@ async function checkMarketControls(browser) {
           text: 'ABC-123 kauft Anteile von Lea' }
       ];
       session.market.nextNews = session.market.nextTrade = session.market.nextLive = now + 60000;
-      localStorage.setItem('pp.settings', JSON.stringify({ marketAuto: true, liveAuto: true }));
+      localStorage.setItem('pp.settings', JSON.stringify({ vaganten: true, extras: true, marketAuto: true, liveAuto: true }));
       localStorage.setItem('pp.session.v3', JSON.stringify(session));
     });
     await page.goto(app + '?motion=0#boerse');
@@ -609,12 +611,110 @@ async function checkPreviewBingo(browser) {
   }
 }
 
+/* Ruhiger Abend: Vaganten und Börsen-Extras sind aus, Classic, Bingo und Börse hängen trotzdem zusammen. */
+async function checkOptional(browser) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'Europe/Berlin' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(7000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('dialog', dialog => dialog.accept());
+  await page.clock.install({ time: new Date('2026-12-31T20:00:00+01:00') });
+  const state = () => page.evaluate(() => JSON.parse(localStorage.getItem('pp.session.v3')));
+  const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem('pp.settings')));
+  const route = id => page.locator(`.view[data-view="${id}"].active`).waitFor();
+  const go = async id => { await page.evaluate(v => { location.hash = v; }, id); await route(id); };
+  const toggle = text => page.locator('.home-extras label', { hasText: text }).click();
+  const redeem = async code => { await page.locator('#marketCode').fill(code); await page.locator('[data-action="market-code"]').click(); };
+  try {
+    await page.goto(app + '?motion=0#menu');
+    await route('menu');
+    /* Standard: aus und nirgends zu sehen */
+    assert.equal((await settings()).vaganten, false);
+    assert.equal((await settings()).extras, false);
+    assert.equal(await page.locator('.vag-only:visible, .extras-only:visible').count(), 0);
+    await page.evaluate(() => { location.hash = 'vag-setup'; });
+    await page.waitForTimeout(100);
+    await route('menu');
+    /* Vaganten an, Missionen anlegen */
+    await toggle('Vaganten');
+    await page.locator('.world-vag').click();
+    await route('vag-setup');
+    await page.locator('#vagTarget').fill('2');
+    for (const name of ['Mara', 'Niels']) { await page.locator('#agentName').fill(name); await page.locator('[data-action="add-vag-agent"]').click(); }
+    await page.locator('[data-action="prepare-vag-start"]').click();
+    await page.locator('[data-action="confirm-agent"]').click();
+    const packs = (await state()).vag.missions, code = packs[0].items[0].code;
+    /* Aus: Missionen bleiben gespeichert, Codes zählen nicht, die Börse hat kein Ende */
+    await page.locator('#btnSettings').click();
+    await page.locator('#settings label', { hasText: 'Vaganten' }).first().click();
+    await page.locator('#settings button[data-action="close-settings"]').click();
+    await route('menu');
+    assert.deepEqual((await state()).vag.missions, packs);
+    await go('bingo');
+    for (const name of ['Mara', 'Niels']) {
+      await page.locator('#bingoName').fill(name); await page.locator('[data-action="bingo-add"]').click();
+    }
+    await go('boerse');
+    assert.equal(await page.locator('#marketClock').textContent(), 'Börse geöffnet');
+    for (const sel of ['#liveStart', '#caughtBtn', '#marketTicker', '#marketArena']) assert.ok(await page.locator(sel).isHidden(), sel);
+    await redeem(code);
+    assert.equal((await state()).market.events.length, 0);
+    assert.match(await page.locator('body').textContent(), /Vaganten ist gerade ausgeschaltet/);
+    /* Bingo -> Börse */
+    await redeem((await state()).bingo.players[1].code);
+    assert.deepEqual((await state()).market.events.map(e => [e.type, e.agent, e.pct]), [['bingo', 'niels', 4]]);
+    /* Classic -> Börse */
+    await go('classic');
+    await page.getByRole('button', { name: 'Einstellungen für Pantomime' }).click();
+    await route('classic-setup');
+    while (await page.locator('[data-edit="player"]').count() > 3) await page.locator('[data-action="del-player"]').last().click();
+    for (const [i, name] of ['Mara', 'Niels', 'Lea'].entries()) await page.locator('[data-edit="player"]').nth(i).fill(name);
+    await page.locator('[data-action="start-classic"]').click();
+    await route('classic-play');
+    await page.locator('[data-action="draw-card"]').click();
+    await page.locator('[data-action="timer-toggle"]').click();
+    await page.locator('[data-action="answer"][data-kind="ok"]').click();
+    const scored = (await state()).market.events.filter(e => e.type === 'classic');
+    assert.deepEqual(scored.map(e => [e.agent, e.pct]), [['mara', 1]]);
+    /* Startseite zeigt denselben Stand */
+    await go('menu');
+    assert.match(await page.locator('#homeLive li').first().textContent(), /Niels.*4,00/);
+    /* Nach 30 Minuten ist ohne Extras nichts von selbst passiert */
+    await page.clock.runFor(30 * 60000);
+    assert.equal((await state()).market.events.length, 2);
+    /* Extras an: Duell und Auktion sind da, auch nach Neuladen */
+    await toggle('Börsen-Extras');
+    await page.reload();
+    await go('boerse');
+    assert.ok(await page.locator('#liveStart').isVisible());
+    await page.locator('[data-action="live-duel"]').click();
+    await page.locator('#marketArena.duel').waitFor();
+    await page.locator('[data-action="duel-accept"]').click();
+    await page.locator('[data-action="duel-win"]').first().click();
+    assert.ok((await state()).market.events.some(e => e.type === 'duel'));
+    /* Vaganten wieder an: gleiche Missionen, Code zählt */
+    await go('menu'); await toggle('Vaganten'); await go('boerse');
+    assert.match(await page.locator('#marketClock').textContent(), /Börsenschluss in/);
+    await redeem(code);
+    assert.ok((await state()).market.events.some(e => e.code === code));
+    /* Feuerwerk-Fläche schläft, wenn nichts fliegt */
+    assert.equal(await page.locator('#fx').evaluate(el => el.style.display), 'none');
+    assert.deepEqual(errors, []);
+    console.log('PASS: Vaganten und Börsen-Extras zuschaltbar, Classic und Bingo buchen an der Börse, ausgeschaltet passiert nichts von selbst.');
+  } finally { await context.close(); }
+}
+
+/* PARTYPRINT_ONLY=night|bingo|custom|market|optional startet nur einen Teil, damit die Teile gleichzeitig laufen können. */
+const PARTS = { bingo: checkPreviewBingo, custom: checkCustomGame, market: checkMarketControls, optional: checkOptional, night: checkNight };
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, headless: true });
   try {
-    await checkPreviewBingo(browser);
-    await checkCustomGame(browser);
-    await checkMarketControls(browser);
-    if (process.env.PARTYPRINT_MARKET_ONLY !== '1') await checkNight(browser);
+    const only = process.env.PARTYPRINT_ONLY;
+    if (only && !PARTS[only]) throw new Error('Unbekannter Testteil: ' + only);
+    for (const [name, check] of Object.entries(PARTS)) {
+      if (only ? only !== name : process.env.PARTYPRINT_MARKET_ONLY === '1' && name === 'night') continue;
+      await check(browser);
+    }
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

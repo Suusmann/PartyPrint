@@ -19,12 +19,11 @@
   <div class="rail-items">
     <button class="rail-item" data-action="rail" data-to="menu" title="Startseite"><span data-icon="star"></span><em>Start</em></button>
     <button class="rail-item ri-classic" data-action="rail" data-to="classic" title="PartyPrint Classic"><span data-icon="speech"></span><em>Classic</em></button>
-    <button class="rail-item ri-vag" data-action="rail" data-to="vag-setup" title="PartyPrint Vaganten"><span data-icon="mask"></span><em>Vaganten</em></button>
+    <button class="rail-item ri-vag vag-only" data-action="rail" data-to="vag-setup" title="PartyPrint Vaganten"><span data-icon="mask"></span><em>Vaganten</em></button>
     <button class="rail-item ri-bingo" data-action="rail" data-to="bingo" title="Party-Bingo"><span data-icon="check"></span><em>Bingo</em></button>
     <button class="rail-item ri-boerse" data-action="rail" data-to="boerse" title="Silvester-Börse"><span data-icon="bolt"></span><em>Börse</em></button>
     <i class="rail-sep"></i>
-    <button class="rail-item ri-custom" data-action="rail" data-to="custom-game" title="Eigenes Spiel anlegen"><span data-icon="trophy"></span><em>Eigenes</em></button>
-    <button class="rail-item ri-tpl" data-action="rail" data-to="templates" title="Druckvorlagen"><span data-icon="printer"></span><em>Vorlagen</em></button>
+    <button class="rail-item ri-custom" data-action="rail" data-to="custom-game" title="Eigenes Spiel anlegen" aria-label="Eigenes Spiel"><span data-icon="trophy"></span><em>Eigenes</em></button>
   </div>
   <div class="rail-foot">
     <button class="icon-btn" id="btnMotion" data-action="toggle-motion" aria-pressed="true" title="Animationen an/aus"></button>
@@ -64,22 +63,21 @@
           <div class="fan-card c2"><span>★</span></div>
           <div class="fan-card c3"><span>60</span></div>
         </div>
-        <span class="world-tag">Spielwelt 1</span><small class="world-state" data-state="classic"></small>
+        <small class="world-state" data-state="classic"></small>
         <h2>PartyPrint <strong>Classic</strong></h2>
         <p>Minispiele, Erklärspiele und Wettbewerbe – Runde für Runde, mit gedruckten Karten.</p>
         <span class="world-cta">Spielen <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
       </button>
 
-      <button class="world world-vag" data-action="go" data-to="vag-setup">
+      <button class="world world-vag vag-only" data-action="go" data-to="vag-setup">
         <div class="world-art" aria-hidden="true">
           <div class="dossier">
             <span class="stamp">Streng geheim</span>
             <i class="redact r1"></i><i class="redact r2"></i><i class="redact r3"></i><i class="redact r4"></i>
             <svg class="dossier-eye" viewBox="0 0 24 24"><path d="M3 8c3-1 6-1 9 1 3-2 6-2 9-1 0 5-2 9-5 9-2 0-3-2-4-3-1 1-2 3-4 3-3 0-5-4-5-9zM7 11l2 1M17 11l-2 1"/></svg>
           </div>
-          <div class="scan"></div>
         </div>
-        <span class="world-tag">Spielwelt 2</span><small class="world-state" data-state="vag"></small>
+        <small class="world-state" data-state="vag"></small>
         <h2>PartyPrint <strong>Vaganten</strong></h2>
         <p>Geheime Missionen für den gesamten Partyabend. Niemand weiß, wer was vorhat.</p>
         <span class="world-cta">Mission starten <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
@@ -87,7 +85,7 @@
 
       <button class="world world-bingo" data-action="go" data-to="bingo">
         <div class="world-art" aria-hidden="true"><div class="bingo-art"><i></i><i></i><i class="on"></i><i></i><i class="on joker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 13.5C7 9.5 5.5 8 2.6 11.5 2.4 5 7 3 9.6 7.2 10 5 10.8 3.8 12 2.8c1.2 1 2 2.2 2.4 4.4C17 3 21.6 5 21.4 11.5 18.5 8 17 9.5 17.5 13.5z"/><circle cx="2.6" cy="12.6" r="1.5"/><circle cx="12" cy="2.2" r="1.5"/><circle cx="21.4" cy="12.6" r="1.5"/><path class="face" d="M7 15.2c0 4.6 2.2 7.3 5 7.3s5-2.7 5-7.3"/><path class="face" d="M9.6 19.2c1.4 1.3 3.4 1.3 4.8 0"/><circle cx="10" cy="16.6" r=".9"/><circle cx="14" cy="16.6" r=".9"/></svg></i><i></i><i class="on"></i><i></i><i></i></div></div>
-        <span class="world-tag">Spielwelt 3</span><small class="world-state" data-state="bingo"></small>
+        <small class="world-state" data-state="bingo"></small>
         <h2>PartyPrint <strong>Bingo</strong></h2>
         <p>Was passiert heute Abend? Beobachte die Party und hol dir als Erster eine volle Reihe.</p>
         <span class="world-cta">Karten ziehen <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
@@ -95,20 +93,18 @@
 
       <button class="world world-boerse" data-action="go" data-to="boerse">
         <div class="world-art" aria-hidden="true"><svg class="boerse-art" viewBox="0 0 120 90"><path d="M4 76 28 58 46 66 70 34 86 44 114 10"/><path d="M96 10h18v18"/></svg></div>
-        <span class="world-tag">Spielwelt 4</span><small class="world-state" data-state="boerse"></small>
+        <small class="world-state" data-state="boerse"></small>
         <h2>PartyPrint <strong>Börse</strong></h2>
-        <p>Jeder Mitspieler ist eine Aktie. Punkte und Missionen treiben den Kurs.</p>
+        <p>Jeder Mitspieler ist eine Aktie. Punkte und Bingos treiben den Kurs.</p>
         <span class="world-cta">Kurse zeigen <svg class="ic" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
       </button>
     </div>
 
-    <nav class="menu-foot">
-      <button class="btn btn-ice btn-sm" data-action="go" data-to="custom-game"><span data-icon="trophy"></span>Eigenes Spiel</button>
-      <button class="link-btn" data-action="open-settings"><span data-icon="gear"></span>Einstellungen</button>
-      <button class="link-btn" data-action="go" data-to="templates"><span data-icon="printer"></span>Druckvorlagen</button>
-
-      <button class="link-btn" data-action="toggle-motion"><span data-icon="sparkle"></span>Animationen: <b id="motionLabel">An</b></button>
-    </nav>
+    <div class="home-extras">
+      <span class="label-sm">Dazuschalten</span>
+      <label class="switch-row"><span><b>Vaganten</b><small>Geheime Missionen</small></span><input type="checkbox" class="switch" data-set="vaganten"></label>
+      <label class="switch-row"><span><b>Börsen-Extras</b><small>Duell, Auktion, Eilmeldungen</small></span><input type="checkbox" class="switch" data-set="extras"></label>
+    </div>
   </section>
 
   <!-- ============================ CLASSIC: SPIELAUSWAHL ============================ -->
@@ -382,7 +378,7 @@
           <li><b>Beobachten.</b> Passiert etwas von deiner Karte, kreuzt du das Feld an. Ein Satz in „Anführungszeichen“ muss fallen, bei „Thema“ muss jemand darüber reden. Der Joker in der Mitte zählt sofort als Kreuz.</li>
           <li><b>Nur andere zählen.</b> Was du selbst tust oder sagst, gilt nicht. Du darfst aber unauffällig nachhelfen.</li>
           <li><b>„Bingo!“ rufen.</b> Fünf Kreuze in einer Reihe: waagerecht, senkrecht oder schräg. <span id="bingoCodeRule">Löse den Code auf deiner Karte in der Börse ein.</span></li>
-          <li><b>Kurs.</b> Das erste eingelöste Bingo bringt +4 € auf deine Aktie, das zweite +3 €, jedes weitere +2 €. Bingo ist Glück, Missionen bringen mehr.</li>
+          <li><b>Kurs.</b> Das erste eingelöste Bingo bringt +4 € auf deine Aktie, das zweite +3 €, jedes weitere +2 €.<span class="vag-only"> Bingo ist Glück, Missionen bringen mehr.</span></li>
         </ol>
       </div>
       <aside class="panel vag-side">
@@ -413,15 +409,15 @@
         <h2 class="h1">Silvester-Börse</h2>
       </div>
       <div class="head-actions market-buttons">
-        <div class="btn-group" role="group" aria-label="Börse"><button class="btn btn-ghost" data-action="go" data-to="custom-game"><span data-icon="trophy"></span>Eigenes Spiel</button><button class="btn btn-ghost" data-action="market-tv"><span data-icon="tv"></span>Fernseher-Fenster</button><button class="btn btn-ghost" data-action="oracle-open" hidden><span data-icon="sparkle"></span><span id="oracleLabel">Neujahrsorakel</span></button></div>
+        <div class="btn-group" role="group" aria-label="Börse"><button class="btn btn-ghost" data-action="market-tv"><span data-icon="tv"></span>Fernseher-Fenster</button><button class="btn btn-ghost" data-action="oracle-open" hidden><span data-icon="sparkle"></span><span id="oracleLabel">Neujahrsorakel</span></button></div>
         <button class="btn btn-gold" data-action="market-ceremony" hidden><span data-icon="trophy"></span>Siegerehrung</button>
       </div>
     </header>
     <div class="market-news" id="marketLive"><b id="marketKind">Börse</b><span id="marketNews" aria-live="polite"></span><button class="link-btn market-undo" data-action="market-undo" hidden><span data-icon="reset"></span>Letzte Buchung zurücknehmen</button></div>
     <div class="market-ticker" id="marketTicker" hidden></div>
     <div class="market-bar">
-      <div="market-form" id="marketForm">
-        <label for="marketCode">Code von der Karte · Wer enttarnt hat: „Enttarnt“</label>
+      <div class="market-form" id="marketForm">
+        <label for="marketCode">Code von der Karte<span class="vag-only"> · Wer enttarnt hat: „Enttarnt“</span></label>
         <div><input class="input input-mono" id="marketCode" maxlength="6" autocomplete="off" spellcheck="false" placeholder="CODE"><button class="btn btn-ice" data-action="market-code"><span data-icon="check"></span>Einlösen</button><button class="btn btn-ghost" id="caughtBtn" data-action="market-caught" hidden><span data-icon="eye"></span>Enttarnt</button></div>
       </div>
       <div class="market-live-start" id="liveStart"><span>Live auf dem Fernseher</span><div class="btn-group" role="group" aria-label="Live-Aktion starten"><button class="btn btn-ghost btn-sm" data-action="live-duel"><span data-icon="users"></span>Blitz-Duell</button><button class="btn btn-ghost btn-sm" data-action="live-auction"><span data-icon="envelope"></span>Auktion</button></div><small id="liveNext"></small></div>
@@ -438,8 +434,8 @@
     </details>
     <div class="panel market-empty" id="marketEmpty">
       <h3 class="h3">Noch keine Aktien</h3>
-      <p>Startet einfach ein Spiel. Wer mitspielt, bekommt hier automatisch eine Aktie, bei Classic, Vaganten, Bingo oder einem eigenen Spiel. Ein Modus reicht.</p>
-      <div class="market-start"><button class="btn btn-gold" data-action="go" data-to="classic">Classic</button><button class="btn btn-violet" data-action="go" data-to="vag-setup">Vaganten</button><button class="btn btn-mint" data-action="go" data-to="bingo">Bingo</button></div>
+      <p>Startet einfach ein Spiel. Wer mitspielt, bekommt hier automatisch eine Aktie, bei Classic, Bingo oder einem eigenen Spiel. Eins davon reicht.</p>
+      <div class="market-start"><button class="btn btn-gold" data-action="go" data-to="classic">Classic</button><button class="btn btn-violet vag-only" data-action="go" data-to="vag-setup">Vaganten</button><button class="btn btn-mint" data-action="go" data-to="bingo">Bingo</button></div>
     </div>
   </section>
 
@@ -620,8 +616,13 @@
       <button class="icon-btn" data-action="close-settings" aria-label="Schließen"><span data-icon="x"></span></button>
     </div>
     <div class="set-group">
+      <span class="label-sm">Dazuschalten</span>
+      <label class="switch-row"><span><b>Vaganten</b><small>Geheime Missionen für den ganzen Abend. Aus: ausgeblendet, laufende Missionen bleiben gespeichert.</small></span><input type="checkbox" class="switch" data-set="vaganten"></label>
+      <label class="switch-row"><span><b>Börsen-Extras</b><small>Blitz-Duell, Auktion, Händler und Eilmeldungen. Aus: Nur Classic, Bingo und eigene Spiele bewegen die Kurse.</small></span><input type="checkbox" class="switch" data-set="extras"></label>
+    </div>
+    <div class="set-group">
       <span class="label-sm">Darstellung</span>
-      <label class="switch-row"><span><b>Animationen</b><small>Übergänge, Partikel, Feuerwerk</small></span><input type="checkbox" class="switch" data-set="motion"></label>
+      <label class="switch-row"><span><b>Animationen</b><small>Kurze Übergänge und Feuerwerk</small></span><input type="checkbox" class="switch" data-set="motion"></label>
       <label class="switch-row"><span><b>Feuerwerk bei Siegerehrung</b><small>Raketen und Konfetti</small></span><input type="checkbox" class="switch" data-set="fireworks"></label>
     </div>
     <div class="set-group">
@@ -647,20 +648,20 @@
         <summary><span data-icon="info"></span>So rechnet die Börse</summary>
         <p>Alle starten bei <b>0 €</b>. Gebucht wird in festen Euro-Beträgen, für alle gleich. Kein Kurs fällt unter 0 €.</p>
         <table>
-          <tr><th>Mission Stufe 1 / 2 / 3 / 4 / 5</th><td>+1 / 2 / 3 / 5 / 8 €</td></tr>
-          <tr><th>Hardcore-Mission</th><td>+12 €</td></tr>
+          <tr class="vag-only"><th>Mission Stufe 1 / 2 / 3 / 4 / 5</th><td>+1 / 2 / 3 / 5 / 8 €</td></tr>
+          <tr class="vag-only"><th>Hardcore-Mission</th><td>+12 €</td></tr>
           <tr><th>Classic, pro Punkt</th><td>+1 €</td></tr>
           <tr><th>Bingo (1. / 2. / jedes weitere)</th><td>+4 / 3 / 2 €</td></tr>
-          <tr><th>Risikokarte</th><td>doppelt, oder Crash für alle −2 bis −5 €, eigener Absturz −3 bis −6 €, Rallye +2 €</td></tr>
-          <tr><th>Blitz-Duell</th><td>3 Minuten zum Annehmen. Nach Annahme friert die Uhr ein. Sieger erhält bis zu 3 €. Bei Ablehnung oder Ablauf verlieren beide bis zu 1 €.</td></tr>
-          <tr><th>Auktion</th><td>Bis 20 €. Der Umschlag gibt das Gebot ×0 (20 %), ×1 (30 %), ×2 (30 %) oder ×3 (20 %) zurück.</td></tr>
-          <tr><th>Eilmeldung für eine Person</th><td>±2, 3 oder 5 €, gleicht sich je Person wieder aus</td></tr>
-          <tr><th>Eilmeldung für alle</th><td>zufällig, z. B. Crash −5 bis −15 €</td></tr>
+          <tr class="vag-only"><th>Risikokarte</th><td>doppelt, oder Crash für alle −2 bis −5 €, eigener Absturz −3 bis −6 €, Rallye +2 €</td></tr>
+          <tr class="extras-only"><th>Blitz-Duell</th><td>3 Minuten zum Annehmen. Nach Annahme friert die Uhr ein. Sieger erhält bis zu 3 €. Bei Ablehnung oder Ablauf verlieren beide bis zu 1 €.</td></tr>
+          <tr class="extras-only"><th>Auktion</th><td>Bis 20 €. Der Umschlag gibt das Gebot ×0 (20 %), ×1 (30 %), ×2 (30 %) oder ×3 (20 %) zurück.</td></tr>
+          <tr class="extras-only"><th>Eilmeldung für eine Person</th><td>±2, 3 oder 5 €, gleicht sich je Person wieder aus</td></tr>
+          <tr class="extras-only"><th>Eilmeldung für alle</th><td>zufällig, z. B. Crash −5 bis −15 €</td></tr>
         </table>
       </details>
-      <label class="switch-row"><span><b>Automatische Kursbewegungen</b><small>Händler, Eilmeldungen und leichtes Wackeln der Kurse. Aus: Die Börse bewegt sich nur durch Codes und Spiele.</small></span><input type="checkbox" class="switch" data-set="marketAuto"></label>
-      <label class="switch-row"><span><b>Duell und Auktion automatisch</b><small>Etwa alle 20–35 Minuten erscheint auf dem Fernseher ein Blitz-Duell oder eine Auktion. Den Sieger tippst du am Laptop in der Börse an. Aus: nur auf Knopfdruck.</small></span><input type="checkbox" class="switch" data-set="liveAuto"></label>
-      <div class="switch-row"><span><b>Auktion</b><small>Laut: Alle rufen ihr Gebot, du tippst am Ende den Höchstbietenden und sein Gebot ein (90 Sek). Verdeckt: Jede Person tippt am Laptop geheim ihr Gebot ein, der Fernseher zeigt nur Häkchen; nach 3 Minuten oder mit „Aufdecken“ wertet die App selbst aus.</small></span>
+      <label class="switch-row extras-only"><span><b>Automatische Kursbewegungen</b><small>Händler, Eilmeldungen und leichtes Wackeln der Kurse. Aus: Die Börse bewegt sich nur durch Codes und Spiele.</small></span><input type="checkbox" class="switch" data-set="marketAuto"></label>
+      <label class="switch-row extras-only"><span><b>Duell und Auktion automatisch</b><small>Etwa alle 20–35 Minuten erscheint auf dem Fernseher ein Blitz-Duell oder eine Auktion. Den Sieger tippst du am Laptop in der Börse an. Aus: nur auf Knopfdruck.</small></span><input type="checkbox" class="switch" data-set="liveAuto"></label>
+      <div class="switch-row extras-only"><span><b>Auktion</b><small>Laut: Alle rufen ihr Gebot, du tippst am Ende den Höchstbietenden und sein Gebot ein (90 Sek). Verdeckt: Jede Person tippt am Laptop geheim ihr Gebot ein, der Fernseher zeigt nur Häkchen; nach 3 Minuten oder mit „Aufdecken“ wertet die App selbst aus.</small></span>
         <div class="segmented segmented-sm" id="auctionSeg">
           <button data-action="auctionMode" data-v="loud">Laut</button><button data-action="auctionMode" data-v="sealed">Verdeckt</button>
         </div>
@@ -681,6 +682,7 @@
       <label class="field"><span class="muted small">Windows-Drucker</span><select class="input" id="printerSelect" disabled><option value="">Nicht verbunden</option></select></label><button class="btn btn-ghost btn-block" data-action="refresh-printer">Druckerstatus aktualisieren</button>
       <button class="btn btn-ghost btn-block" data-action="open-queue"><span data-icon="printer"></span>Druckaufträge anzeigen</button>
       <button class="btn btn-ghost btn-block" data-action="test-print"><span data-icon="file"></span>Testetikett anzeigen</button>
+      <button class="btn btn-ghost btn-block" data-action="show-templates"><span data-icon="eye"></span>Druckvorlagen ansehen</button>
     </div>
     <div class="set-group">
       <span class="label-sm">Neuer Spielabend</span>
