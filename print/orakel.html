@@ -69,7 +69,7 @@
   else if (st.bingo > 1) facts.push(`Bingo auf Platz ${st.bingo}. ${year} hast du Glück, wenn du es am wenigsten erwartest.`);
   if (st.duelsWon >= 2) facts.push(`${st.duelsWon} Duelle gewonnen. ${year} legt sich niemand mit dir an.`);
   else if (st.duelsWon === 1) facts.push(`Ein Duell gewonnen. ${year} gewinnst du genau die Kämpfe, die wichtig sind.`);
-  if (st.duelsSkipped) facts.push(`Ein Duell geschwänzt. ${year} sagst du öfter mutig Ja.`);
+  if (st.duelsSkipped) facts.push(`Ein Duell gelassen ausgelassen. ${year} suchst du dir deine Kämpfe selbst aus.`);
   if (st.auctions.some(f => f >= 2)) facts.push(`Der Umschlag hat sich vervielfacht. ${year} wird dein Glücksjahr bei Wetten.`);
   if (st.auctions.includes(0)) facts.push(`Die Auktion war eine Niete. ${year} wird jeder Euro gut angelegt.`);
   if (st.classic >= 8) facts.push(`${st.classic} Punkte bei Classic. ${year} bist du die Person, die jeder im Team haben will.`);

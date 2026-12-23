@@ -459,11 +459,12 @@ async function checkMarketControls(browser) {
     await page.locator('[data-action="market-undo"]').click();
     await page.locator('[data-action="live-duel"]').click();
     await page.locator('[data-action="duel-decline"]').click();
-    assert.equal((await state()).market.events.filter(e => e.outcome === 'declined' && e.pct === -1).length, 2);
-    await page.locator('[data-action="market-undo"]').click();
+    assert.equal((await state()).market.events.filter(e => e.outcome === 'declined' && e.pct === 0).length, 2);
+    assert.equal(await page.locator('.market-alert').count(), 0);
+    assert.match(await page.locator('#marketNews').textContent(), /Niemand verliert etwas/);
     await page.locator('[data-action="live-duel"]').click();
     await page.clock.fastForward(4 * 60000);
-    assert.equal((await state()).market.events.filter(e => e.outcome === 'timeout' && e.pct === -1).length, 2);
+    assert.equal((await state()).market.events.filter(e => e.outcome === 'timeout' && e.pct === 0).length, 2);
     console.log('PASS: Börsenautomatik, Händler-Laufband auf beiden Fenstern, stabile Kurse und Rückgängig.');
   } finally {
     await context.close();

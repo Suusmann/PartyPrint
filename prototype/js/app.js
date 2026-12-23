@@ -1074,7 +1074,7 @@
     S.market.events.push(...E.duelTimeout(live, S.market.stocks, now, declined && now < live.end));
     S.market.live = null;
     persist();
-    if (current === 'boerse') { renderMarket(); flash('bad'); }
+    if (current === 'boerse') renderMarket();
   }
   function acceptDuel() {
     const live = S.market.live, now = Date.now();
@@ -1153,7 +1153,7 @@
         ? `<div class="arena-head"><span class="arena-badge">${icon('users')}Blitz-Duell</span><div class="arena-vs"><b>${name(L.a)}</b><span>gegen</span><b>${name(L.b)}</b></div></div>
           ${body(esc(L.game), accepted
             ? `Spielt das Duell ohne Zeitlimit zu Ende. Tragt danach den Sieger ein. Er bekommt bis zu ${E.euro(E.LIVE.duelStake)} vom Verlierer.`
-            : `Die drei Minuten sind die Annahmefrist. Bei Ablehnung oder Ablauf verlieren beide bis zu ${E.euro(E.LIVE.duelPenalty)}.`)}
+            : `Die drei Minuten sind die Annahmefrist. Keine Lust? Einfach ablehnen, niemand verliert etwas.`)}
           <div class="arena-controls">${accepted
             ? `<button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.a)}">${name(L.a)} gewinnt</button><button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.b)}">${name(L.b)} gewinnt</button>`
             : `<button class="btn btn-ice" data-action="duel-accept">Annehmen</button><button class="btn btn-ghost" data-action="duel-decline">Ablehnen</button>`}</div>`
@@ -1178,7 +1178,7 @@
     $('#marketLive').hidden = !stocks.length;
     $('#marketForm').hidden = !codePacks().length;
     $('[data-action="market-ceremony"]').hidden = stocks.length < 2;
-    $('[data-action="market-undo"]').hidden = !open || !events.some(e => e.code || e.grp);
+    $('[data-action="market-undo"]').hidden = !open || !events.some(e => (e.code || e.grp) && !E.duelSkipped(e));
     $('[data-action="oracle-open"]').hidden = TV || !stocks.length;
     renderOracleLock();
     renderArena(now, open);
@@ -1197,7 +1197,7 @@
     if ($('#marketNews').textContent !== line) $('#marketNews').textContent = line;
     marketAlert(events);
     $('#marketKind').textContent = !last ? 'Börse' : { code: 'Mission', classic: 'Classic', bingo: 'Bingo', risk: 'Risiko', duel: 'Duell', auction: 'Auktion', custom: 'Eigenes Spiel', caught: 'Enttarnt' }[last.type] || 'Eilmeldung';
-    $('#marketNews').parentElement.dataset.dir = !last ? '' : last.type === 'risk' ? (riskDown ? 'down' : 'up') : last.type === 'duel' ? (last.outcome === 'win' ? 'up' : 'down') : last.pct > 0 ? 'up' : last.pct < 0 ? 'down' : '';
+    $('#marketNews').parentElement.dataset.dir = !last ? '' : last.type === 'risk' ? (riskDown ? 'down' : 'up') : last.type === 'duel' ? (last.outcome === 'win' || last.outcome === 'loss' ? 'up' : '') : last.pct > 0 ? 'up' : last.pct < 0 ? 'down' : '';
     /* Gemeinsame Zeit- und Kursachse, damit man die Aktien vergleichen kann.
        Der teure Kursverlauf wird nur neu berechnet, wenn eine Buchung dazukommt oder 20 Sekunden vergangen sind.
        Jede Sekunde kommt nur der aktuelle Punkt dazu. */
@@ -1209,7 +1209,7 @@
         const from = Math.min(p.joined, now), times = Array.from({ length: 91 }, (_, i) => t0 + (now - t0) * i / 90).filter(t => t > from && t < now);
         for (const e of events) if (e.at > from && e.at <= now && (e.agent === null || e.agent === p.id)) times.push(e.at - 1, e.at);
         times.push(from); times.sort((a, b) => a - b);
-        const marks = events.filter(e => e.agent === p.id && e.at > p.joined && e.at <= now && e.type !== 'news' && e.type !== 'trade').slice(-12)
+        const marks = events.filter(e => e.agent === p.id && e.at > p.joined && e.at <= now && e.type !== 'news' && e.type !== 'trade' && !E.duelSkipped(e)).slice(-12)
           .map(e => ({ e, v: E.marketPrice(p.id, events, e.at, p.joined) }));
         return { id: p.id, points: times.map(t => [t, E.marketPrice(p.id, events, t, p.joined)]), marks };
       });
@@ -1338,7 +1338,7 @@
   /* Großer Alarm bei Risiko-Codes: auf dem Laptop und im Fernseher-Fenster, jeweils nur einmal pro Ereignis. */
   let alertSeen = null, liveSeen = '';
   function marketAlert(events) {
-    const big = events.filter(e => (e.type === 'risk' && e.agent) || ((e.type === 'duel' || e.type === 'auction') && e.lead));
+    const big = events.filter(e => (e.type === 'risk' && e.agent) || ((e.type === 'duel' || e.type === 'auction') && e.lead && !E.duelSkipped(e)));
     const last = big[big.length - 1], L = S.market.live;
     const key = e => `${e.type}|${e.at}|${e.agent}|${e.grp || e.code || ''}`;
     if (alertSeen === null) { alertSeen = new Set(big.map(key)); liveSeen = L?.id || ''; return; }
@@ -1346,7 +1346,7 @@
       liveSeen = L.id;
       if (Date.now() - L.start < 20000) {
         const name = id => S.market.stocks.find(s => s.id === id)?.name || '';
-        L.kind === 'duel' ? showAlert('gold', '⚔', 'BLITZ-DUELL', `${name(L.a)} gegen ${name(L.b)}`, `Am Laptop annehmen, sonst verlieren beide bis zu ${E.euro(E.LIVE.duelPenalty)}`)
+        L.kind === 'duel' ? showAlert('gold', '⚔', 'BLITZ-DUELL', `${name(L.a)} gegen ${name(L.b)}`, 'Am Laptop annehmen oder ablehnen')
           : showAlert('gold', '✉', L.sealed ? 'VERDECKTE AUKTION' : 'AUKTION', auctionTitle(L), L.sealed ? 'Gebt euer Gebot geheim am Laptop ab' : 'Bietet laut in Euro');
       }
     }
@@ -1360,12 +1360,8 @@
       const bad = last.outcome === 'crash' || last.outcome === 'fall';
       showAlert(bad ? 'bad' : 'good', bad ? '▼' : '▲', kind[0], kind[1], last.text.replace(/^.*?\(/, '').replace(/\)$/, ''));
     } else if (last.type === 'duel') {
-      const pair = events.filter(e => e.grp === last.grp);
-      if (last.outcome === 'timeout' || last.outcome === 'declined') {
-        showAlert('bad', '▼', last.outcome === 'declined' ? 'ABGELEHNT' : 'ZEIT ABGELAUFEN',
-          `${pair.map(e => name(e.agent)).join(' und ')} haben nicht gespielt`, `Beide bis zu −${E.euro(E.LIVE.duelPenalty)}`);
-      }
-      else { const loser = pair.find(e => e !== last); showAlert('good', '▲', 'DUELL-SIEG', `${name(last.agent)} schlägt ${name(loser?.agent)}`, `${E.euro(last.euro)} wandern zu ${name(last.agent)}`); }
+      const loser = events.find(e => e.grp === last.grp && e !== last);
+      showAlert('good', '▲', 'DUELL-SIEG', `${name(last.agent)} schlägt ${name(loser?.agent)}`, `${E.euro(last.euro)} wandern zu ${name(last.agent)}`);
     } else {
       const f = last.factor;
       const title = ['NIETE', 'GELD ZURÜCK', 'DOPPELT!', 'DREIFACH!'][f] || 'AUKTION';
@@ -1401,7 +1397,7 @@
   const waitText = ms => { const s = Math.ceil(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}:${pad(s % 60)} Min` : `${s} Sek`; };
   /* Rückgängig: nimmt die letzte Code-, Live- oder Spielbuchung zurück. */
   function undoCode() {
-    const events = S.market.events, i = events.map(e => !!(e.code || (e.grp && e.lead))).lastIndexOf(true);
+    const events = S.market.events, i = events.map(e => !!(e.code || (e.grp && e.lead && !E.duelSkipped(e)))).lastIndexOf(true);
     if (i < 0) return;
     const e = events[i], stock = S.market.stocks.find(s => s.id === e.agent);
     if (e.grp) {

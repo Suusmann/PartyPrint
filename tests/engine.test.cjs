@@ -156,8 +156,8 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
  assert.equal(r.stake,E.LIVE.duelStake);
  assert.ok(Math.abs(P(after,duel.a)-P(base,duel.a)-r.stake)<.006);assert.ok(Math.abs(P(base,duel.b)-P(after,duel.b)-r.stake)<.006);
  assert.equal(r.events.filter(e=>e.lead).length,1);assert.ok(r.events.every(e=>e.grp===duel.id));
- // Geschwänzt: beide verlieren 1 €, niemand gewinnt
- const skip=E.duelTimeout(duel,stocks,at);assert.deepEqual(skip.map(e=>e.pct),[-1,-1]);assert.ok(skip.every(e=>e.outcome==='timeout'));
+ // Nicht gespielt: niemand verliert oder gewinnt etwas
+ const skip=E.duelTimeout(duel,stocks,at);assert.deepEqual(skip.map(e=>e.pct),[0,0]);assert.ok(skip.every(E.duelSkipped));for(const s of stocks)assert.equal(P([...base,...skip],s.id),P(base,s.id));assert.ok(skip.every(e=>e.outcome==='timeout'));
  // Kein Duell zweimal hintereinander mit denselben zwei Personen
  for(let i=0;i<30;i++){const d1=E.startLive('duel',stocks,after,['x'],t,rng);const pair=new Set([d1.a,d1.b]);assert.ok(!(pair.has(duel.a)&&pair.has(duel.b)));}
  // Auktion: Gebot höchstens 50 € für alle, Ergebnis genau Gebot × (Faktor − 1)

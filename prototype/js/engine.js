@@ -176,7 +176,7 @@ function redeemCode(packs,events,input,now,rng=Math.random,by=null){
 }
 function nextRedeem(id,events){return Math.max(0,...events.filter(e=>e.code&&e.type!=='caught'&&e.agent===id).map(e=>e.at+MARKET.cooldown));}
 /* Live-Aktionen auf dem Fernseher: Blitz-Duell und Auktion, alles in festen Euro-Beträgen. */
-const LIVE={duelMs:3*60000,duelStake:3,duelPenalty:1,auctionMs:90000,sealedMs:3*60000,auctionClaim:5*60000,maxBid:20,every:[20*60000,35*60000],
+const LIVE={duelMs:3*60000,duelStake:3,auctionMs:90000,sealedMs:3*60000,auctionClaim:5*60000,maxBid:20,every:[20*60000,35*60000],
  factors:[[0,.2],[1,.3],[2,.3],[3,.2]]};
 const euro=v=>(v<0?'−':'')+Math.abs(v).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 const round2=v=>Math.round(v*100)/100;
@@ -207,11 +207,13 @@ function duelResult(live,winner,stocks,events,now){
  return {stake,events:[{at:now,type:'duel',outcome:'win',lead:true,grp:live.id,agent:winner,pct:stake,euro:stake,text},
   {at:now,type:'duel',outcome:'loss',grp:live.id,agent:loser,pct:-stake,euro:-stake,text}]};
 }
+/* Kein Duell, keine Strafe: Der Eintrag bucht 0 € und merkt sich nur das Paar, damit nicht sofort dieselben zwei gefragt werden. */
+const duelSkipped=e=>e.type==='duel'&&(e.outcome==='timeout'||e.outcome==='declined')&&!e.pct;
 function duelTimeout(live,stocks,now,declined=false){
  const name=id=>stocks.find(s=>s.id===id)?.name||id;
  const reason=declined?'Duell abgelehnt':'Annahmefrist abgelaufen';
- const text=`${reason}: ${name(live.a)} und ${name(live.b)} verlieren je bis zu ${euro(LIVE.duelPenalty)}.`;
- return [live.a,live.b].map((agent,i)=>({at:now,type:'duel',outcome:declined?'declined':'timeout',...(i?{}:{lead:true}),grp:live.id,agent,pct:-LIVE.duelPenalty,text}));
+ const text=`${reason}: ${name(live.a)} gegen ${name(live.b)} fällt aus. Niemand verliert etwas.`;
+ return [live.a,live.b].map((agent,i)=>({at:now,type:'duel',outcome:declined?'declined':'timeout',...(i?{}:{lead:true}),grp:live.id,agent,pct:0,text}));
 }
 /* Nur das Höchstgebot wird bezahlt: höchstens 20 € und höchstens der eigene Kurs. */
 const bidMax=(live,stocks,events,id,now)=>Math.max(0,Math.min(LIVE.maxBid,Math.floor(stockPrice(stocks,events,id,now)-MARKET.floor)));
@@ -326,5 +328,5 @@ function marketNews(packs,events,news,now,rng=Math.random){
  const size=open?Math.abs(open.pct):pick([2,3,5]);
  return {at:now,type:'news',agent:pack.id,key,text:key.replace('{n}',pack.name),pct:up?size:-size};
 }
-return {NOISE,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,auctionLimit,auctionResult,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,refillItems,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
+return {NOISE,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,duelSkipped,auctionLimit,auctionResult,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,refillItems,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
 });
