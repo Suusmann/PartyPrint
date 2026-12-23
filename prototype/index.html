@@ -435,6 +435,7 @@
       <!-- Seltenes liegt unter „Mehr“. Kurz vor Mitternacht rücken Orakel und Siegerehrung in den Kopf der Seite. -->
       <details class="fold market-more" id="marketMore"><summary><span class="fold-title">Mehr</span></summary><div class="market-more-row" id="marketMoreRow">
       <div class="market-live-start" id="liveStart"><span>Live auf dem Fernseher</span><div class="btn-group" role="group" aria-label="Live-Aktion starten"><button class="btn btn-ghost btn-sm" data-action="live-duel"><span data-icon="users"></span>Blitz-Duell</button><button class="btn btn-ghost btn-sm" data-action="live-auction"><span data-icon="envelope"></span>Auktion</button></div><small id="liveNext"></small></div>
+      <button class="btn btn-ghost" data-action="live-raffle" hidden><span data-icon="envelope"></span>Tombola starten</button>
       <button class="btn btn-ghost" data-action="oracle-open" hidden><span data-icon="sparkle"></span><span id="oracleLabel">Neujahrsorakel</span></button>
       <button class="btn btn-gold" data-action="market-ceremony" hidden><span data-icon="trophy"></span>Siegerehrung</button>
       <button class="btn btn-ghost" data-action="merge-open" hidden><span data-icon="users"></span>Namen zusammenlegen</button>
@@ -684,7 +685,7 @@
 <div class="set-pane" data-pane="modi" role="tabpanel" aria-label="Spielmodi" hidden>
 <div class="set-title"><h3>Spielmodi</h3><p>Such dir eine Vorlage aus. Alles gilt sofort, Spielstände bleiben.</p></div>
 <div class="preset-row" id="presetRow" role="group" aria-label="Vorlagen">
-<button type="button" data-action="preset" data-v="ruhig"><b>Ruhig</b><span>Classic, Bingo, eigene Spiele und die Börse. Läuft nebenbei.</span></button>
+<button type="button" data-action="preset" data-v="ruhig"><b>Ruhig</b><span>Classic, Bingo, eigene Spiele, Börse und Tombola. Läuft nebenbei.</span></button>
 <button type="button" data-action="preset" data-v="normal"><b>Normal</b><span>Dazu Blitz-Duell und Auktion, aber nur auf Knopfdruck.</span></button>
 <button type="button" data-action="preset" data-v="voll"><b>Volles Programm</b><span>Dazu geheime Missionen. Duelle, Auktionen und Eilmeldungen kommen von selbst.</span></button>
 </div>
@@ -706,6 +707,8 @@
 <p class="set-note">Minuspunkte für den Verlierer trägst du beim Spiel selbst ein.</p></section>
 <section class="set-card sc-boerse"><header><span data-icon="bolt"></span><h4>Börse</h4></header><label class="switch-row"><span><b>Pause zwischen Codes</b><small>Jede Person löst höchstens alle 5 Minuten einen Code ein. Kurz vor Börsenschluss fällt die Pause weg.</small></span><input type="checkbox" class="switch" data-set="cooldown"></label>
 <details class="market-rules"><summary><span data-icon="info"></span>So rechnet die Börse gerade</summary><p>Alle starten bei <b>0 €</b>. Gebucht wird in festen Euro-Beträgen. Kein Kurs fällt unter 0 €.</p><table id="marketRules"></table></details></section>
+<section class="set-card sc-boerse"><header><span data-icon="sparkle"></span><h4>Tombola</h4></header><label class="switch-row"><span><b>Tombola mitspielen</b><small>Ein Los kostet 1 €. Ein Los wird gezogen und bringt Geld oder eine Niete. Mitmachen ist freiwillig.</small></span><input type="checkbox" class="switch" data-set="raffle"></label>
+<label class="switch-row" data-needs="raffle"><span><b>Losverkauf startet von selbst</b><small>Etwa alle 45 Minuten für 10 Minuten. Aus: nur über „Mehr“ in der Börse.</small></span><input type="checkbox" class="switch" data-set="raffleAuto"></label></section>
 <section class="set-card sc-boerse"><header><span data-icon="envelope"></span><h4>Börsen-Extras</h4></header><label class="switch-row"><span><b>Börsen-Extras</b><small>Blitz-Duell, Auktion, Händler und Eilmeldungen. Aus: Nur Spiele und Codes bewegen die Kurse.</small></span><input type="checkbox" class="switch" data-set="extras"></label>
 <label class="switch-row" data-needs="extras"><span><b>Duell-Verlierer zahlt <i class="pen">Strafe</i></b><small>Der Sieger bekommt immer 3 €. An: Der Verlierer zahlt sie, soweit er kann. Aus: Niemand verliert. Ablehnen kostet nie etwas.</small></span><input type="checkbox" class="switch" data-set="duelLoss"></label>
 <div class="switch-row" data-needs="extras"><span><b>Art der Auktion</b><small>Laut: Alle rufen, du trägst das höchste Gebot ein. Verdeckt: Jeder tippt geheim am Laptop.</small></span><div class="segmented segmented-sm" id="auctionSeg"><button type="button" data-action="auctionMode" data-v="loud">Laut</button><button type="button" data-action="auctionMode" data-v="sealed">Verdeckt</button></div></div>

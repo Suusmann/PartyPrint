@@ -27,7 +27,7 @@
     settings: { vaganten: false, extras: false, motion: !reduced, fireworks: true, liveAuto: true, marketAuto: false, previewOnly: false, bingoVerify: false, auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026',
       sndClick: true, sndGame: true, sndAlarm: true, sndCountdown: true, sndMidnight: true, music: false, musicVolume: 'low',
       alerts: true, shake: true, flash: true, homeCount: true, homeLive: true,
-      bingo: true, custom: true, classicMarket: true, cooldown: true, autoNews: true, autoTrade: true,
+      raffle: true, raffleAuto: true, bingo: true, custom: true, classicMarket: true, cooldown: true, autoNews: true, autoTrade: true,
       vagWrong: true, riskLoss: true, duelLoss: true, auctionBlank: true, autoLoss: false },
     classic: {
       gameId: 'erklaer', mode: 'single',
@@ -147,7 +147,7 @@
     button.hidden = TV || (onMarket && !marketReturnView);
     const active = !onMarket && Date.now() < marketEnd() && live;
     button.classList.toggle('has-live', !!active);
-    const label = onMarket ? 'Zurück zum Spiel' : active ? (live.kind === 'duel' ? 'Duell · Zur Börse' : 'Auktion · Zur Börse') : 'Zur Börse';
+    const label = onMarket ? 'Zurück zum Spiel' : active ? ({ duel: 'Duell', raffle: 'Tombola' }[live.kind] || 'Auktion') + ' · Zur Börse' : 'Zur Börse';
     if (button.textContent !== label) button.textContent = label;
   }
 
@@ -1183,8 +1183,49 @@
     S.market.live = live; S.market.liveCount = (S.market.liveCount || 0) + 1; S.market.nextLive = now + nextLiveIn();
     persist(); renderMarket();
   }
+  /* Tombola: gehört nicht zu den Extras und hat einen eigenen Schalter. */
+  const nextRaffleIn = () => E.RAFFLE.every[0] + Math.random() * (E.RAFFLE.every[1] - E.RAFFLE.every[0]);
+  function startRaffle() {
+    const now = Date.now();
+    if (TV || !S.settings.raffle || S.market.live || now >= marketEnd() || S.market.stocks.length < E.RAFFLE.min) return;
+    S.market.live = E.startRaffle(now); S.market.nextRaffle = now + nextRaffleIn();
+    persist();
+    if (current === 'boerse') renderMarket(); else toast('Die Tombola ist offen. Lose gibt es in der Börse.', 'envelope');
+  }
+  function raffleTicket(el) {
+    const L = S.market.live; if (L?.kind !== 'raffle') return;
+    const r = E.raffleTicket(L, el.dataset.id, S.market.stocks, S.market.events, Date.now());
+    if (r.error) return;
+    S.market.live = r.live; persist(); PP_SOUND.play('pop'); renderMarket();
+  }
+  /* Erst rattern die Namen, dann wird gebucht. So verrät kein Kurs vorher den Gewinner. */
+  function drawRaffle() {
+    const L = S.market.live, now = Date.now(); if (L?.kind !== 'raffle' || L.spin) return;
+    if (E.raffleEntries(L, S.market.stocks, S.market.events, now).length < E.RAFFLE.min) { toast('Für die Ziehung brauchen mindestens zwei Leute ein Los', 'x'); return; }
+    L.spin = now; persist(); renderMarket();
+  }
+  function tickRaffle(L, now) {
+    if (!S.settings.raffle) { S.market.live = null; persist(); if (current === 'boerse') renderMarket(); return; }
+    if (!L.spin) {
+      if (now < L.end) return;
+      if (E.raffleEntries(L, S.market.stocks, S.market.events, now).length >= E.RAFFLE.min) { drawRaffle(); return; }
+    } else if (now < L.spin + E.RAFFLE.spinMs) return;
+    const r = E.raffleResult(L, S.market.stocks, S.market.events, now);
+    S.market.live = null;
+    if (r) S.market.events.push(...r.events);
+    persist();
+    if (current === 'boerse') renderMarket();
+    if (!r) toast('Tombola ohne Ziehung beendet. Niemand zahlt etwas.', 'clock');
+    else if (current !== 'boerse') toast(r.events[0].text, 'trophy');
+  }
   function tickLive(now) {
     const L = S.market.live, stocks = S.market.stocks, open = now < marketEnd();
+    if (L?.kind === 'raffle' && open) { tickRaffle(L, now); return; }
+    if (!L && S.settings.raffle && S.settings.raffleAuto && stocks.length >= E.RAFFLE.min && now + E.RAFFLE.saleMs < marketEnd()) {
+      /* Verpasst, weil die App zu war: nicht sofort nachholen. */
+      if (!S.market.nextRaffle || now - S.market.nextRaffle > E.RAFFLE.saleMs) { S.market.nextRaffle = now + nextRaffleIn(); persist(); }
+      else if (now >= S.market.nextRaffle) { startRaffle(); return; }
+    }
     if (L) {
       const gone = L.kind === 'duel' ? !(stocks.some(s => s.id === L.a) && stocks.some(s => s.id === L.b)) : false;
       if (!open || gone) { S.market.live = null; persist(); }
@@ -1255,13 +1296,49 @@
     bookAuction(r);
   }
   const auctionTitle = () => 'Ein geheimer Umschlag';
-  let arenaKey = null;
+  let arenaKey = null, raffleSpin = 0;
+  function renderRaffle(L, box, stocks, now) {
+    const key = L.id + (L.spin ? ':spin' : ''), list = E.raffleEntries(L, stocks, S.market.events, now), of = new Map(list.map(x => [x.id, x]));
+    if (arenaKey !== key) {
+      arenaKey = key; box.hidden = false; box.className = 'market-arena raffle' + (L.spin ? ' spinning' : '');
+      const head = title => `<div class="arena-head"><span class="arena-badge">${icon('envelope')}Tombola</span><div class="arena-vs"><b>${title}</b></div></div>`;
+      clearInterval(raffleSpin);
+      if (L.spin) {
+        box.innerHTML = head('Wer wird gezogen?') + '<div class="raffle-name" id="raffleName">Trommelwirbel</div>';
+        const pool = list.flatMap(x => Array(x.n).fill(x.name)); let i = 0;
+        const roll = () => { const el = $('#raffleName'); if (!el) { clearInterval(raffleSpin); return; } el.textContent = pool[i++ % pool.length]; };
+        if (S.settings.motion && pool.length) { roll(); raffleSpin = setInterval(roll, 120); }
+        PP_SOUND.play('gong');
+      } else {
+        box.innerHTML = head('1 Los = 1 €') + `<div class="arena-body"><p class="arena-game">${TV ? 'Holt euch am Laptop eure Lose!' : 'Tippt auf euren Namen: ein Tipp, ein Los.'} Im Umschlag steckt Geld oder eine Niete.</p>
+          <div class="arena-meter"><div class="arena-bar"><i></i></div><span class="arena-time"></span></div><p class="arena-note">Höchstens ${E.RAFFLE.max} Lose. Bezahlt wird erst bei der Ziehung. Wer noch kein Geld hat, bekommt ein Freilos.</p></div>
+          <div class="arena-controls"><button class="btn btn-gold" data-action="raffle-draw">Jetzt ziehen</button><button class="link-btn" data-action="live-cancel">Abbrechen</button></div>
+          <div class="raffle-names" id="raffleNames"></div>`;
+      }
+      fillIcons(box);
+    }
+    if (L.spin) return;
+    const tag = TV ? 'span' : 'button', html = (TV ? stocks.filter(s => of.has(s.id)) : stocks).map(s => { const x = of.get(s.id);
+      return `<${tag} class="raffle-chip${x ? ' on' : ''}"${TV ? '' : ` type="button" data-action="raffle-ticket" data-id="${esc(s.id)}"`}><b>${esc(s.name)}</b><small>${x ? `${x.cost ? `${x.n} ${x.n === 1 ? 'Los' : 'Lose'}` : 'Freilos'} · ${x.chance} %` : 'kein Los'}</small></${tag}>`; }).join('');
+    const names = $('#raffleNames');
+    if (names.dataset.k !== html) {
+      const focus = names.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+      names.innerHTML = html; names.dataset.k = html;
+      if (focus) [...names.children].find(b => b.dataset.id === focus)?.focus();
+    }
+    const left = Math.max(0, L.end - now);
+    box.querySelector('.arena-bar i').style.width = (left / (L.end - L.start) * 100).toFixed(1) + '%';
+    box.querySelector('.arena-time').textContent = `Losverkauf: noch ${waitText(left)}`;
+    $('[data-action="raffle-draw"]').disabled = list.length < E.RAFFLE.min;
+  }
   function renderArena(now, open) {
     const L = S.market.live, box = $('#marketArena'), stocks = S.market.stocks;
     $('#liveStart').hidden = TV || !S.settings.extras || !open || stocks.length < 2 || !!L;
+    $('[data-action="live-raffle"]').hidden = TV || !S.settings.raffle || !open || stocks.length < E.RAFFLE.min || !!L;
     const auto = autoOn() && S.settings.liveAuto;
     $('#liveNext').textContent = auto && S.market.nextLive > now ? `Nächste automatisch in ca. ${Math.max(1, Math.round((S.market.nextLive - now) / 60000))} Min` : auto ? '' : 'Automatik aus (Einstellungen)';
     if (!L || !open) { if (arenaKey) { box.hidden = true; box.replaceChildren(); arenaKey = null; } return; }
+    if (L.kind === 'raffle') { renderRaffle(L, box, stocks, now); return; }
     const name = id => esc(stocks.find(s => s.id === id)?.name || id);
     const bidders = stocks;
     const accepted = L.kind === 'duel' && L.acceptedAt != null;
@@ -1324,14 +1401,14 @@
     const left = !vag ? 0 : Math.max(0, Math.floor((marketEnd() - Date.now()) / 1000));
     $('#marketClock').textContent = !vag ? 'Börse geöffnet' : open ? `Börsenschluss in ${Math.floor(left / 3600)}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}` : 'Börse geschlossen';
     $('#marketCode').disabled = $('[data-action="market-code"]').disabled = !open;
-    const shown = events.filter(e => e.type !== 'trade'), last = shown[shown.length - 1], lastStock = last && stocks.find(p => p.id === last.agent);
+    const shown = events.filter(e => e.type !== 'trade' && (e.type !== 'raffle' || e.lead)), last = shown[shown.length - 1], lastStock = last && stocks.find(p => p.id === last.agent);
     renderTicker(autoOn() && S.settings.autoTrade ? events.filter(e => e.type === 'trade' && e.at <= now).slice(-10) : []);
     const riskDown = last?.type === 'risk' && (last.outcome === 'crash' || last.outcome === 'fall');
-    const own = last && ['risk', 'duel', 'auction'].includes(last.type);
+    const own = last && ['risk', 'duel', 'auction', 'raffle'].includes(last.type);
     const line = last ? `${clock(last.at)} Uhr · ${own ? last.text : `${last.type === 'code' ? (lastStock?.name || 'Jemand') + ' hat eine Mission geschafft.' : last.text} ${signed(last.pct)}`}` : 'Die Börse ist eröffnet.';
     if ($('#marketNews').textContent !== line) $('#marketNews').textContent = line;
     marketAlert(events);
-    $('#marketKind').textContent = !last ? 'Börse' : { code: 'Mission', classic: 'Classic', bingo: 'Bingo', risk: 'Risiko', duel: 'Duell', auction: 'Auktion', custom: 'Eigenes Spiel', caught: 'Enttarnt' }[last.type] || 'Eilmeldung';
+    $('#marketKind').textContent = !last ? 'Börse' : { code: 'Mission', classic: 'Classic', bingo: 'Bingo', risk: 'Risiko', duel: 'Duell', auction: 'Auktion', raffle: 'Tombola', custom: 'Eigenes Spiel', caught: 'Enttarnt' }[last.type] || 'Eilmeldung';
     $('#marketNews').parentElement.dataset.dir = !last ? '' : last.type === 'risk' ? (riskDown ? 'down' : 'up') : last.type === 'duel' ? (last.outcome === 'win' || last.outcome === 'loss' ? 'up' : '') : last.pct > 0 ? 'up' : last.pct < 0 ? 'down' : '';
     /* Gemeinsame Zeit- und Kursachse, damit man die Aktien vergleichen kann.
        Der teure Kursverlauf wird nur neu berechnet, wenn eine Buchung dazukommt oder 20 Sekunden vergangen sind.
@@ -1473,7 +1550,7 @@
   /* Großer Alarm bei Risiko-Codes: auf dem Laptop und im Fernseher-Fenster, jeweils nur einmal pro Ereignis. */
   let alertSeen = null, liveSeen = '';
   function marketAlert(events) {
-    const big = events.filter(e => (e.type === 'risk' && e.agent) || ((e.type === 'duel' || e.type === 'auction') && e.lead && !E.duelSkipped(e)));
+    const big = events.filter(e => (e.type === 'risk' && e.agent) || (['duel', 'auction', 'raffle'].includes(e.type) && e.lead && !E.duelSkipped(e)));
     const last = big[big.length - 1], L = S.market.live;
     const key = e => `${e.type}|${e.at}|${e.agent}|${e.grp || e.code || ''}`;
     if (alertSeen === null) { alertSeen = new Set(big.map(key)); liveSeen = L?.id || ''; return; }
@@ -1482,6 +1559,7 @@
       if (Date.now() - L.start < 20000) {
         const name = id => S.market.stocks.find(s => s.id === id)?.name || '';
         L.kind === 'duel' ? showAlert('gold', '⚔', 'BLITZ-DUELL', `${name(L.a)} gegen ${name(L.b)}`, 'Am Laptop annehmen oder ablehnen')
+          : L.kind === 'raffle' ? showAlert('gold', '✦', 'TOMBOLA', 'Der Losverkauf ist offen', 'Ein Los kostet 1 €. Holt sie euch am Laptop.')
           : showAlert('gold', '✉', L.sealed ? 'VERDECKTE AUKTION' : 'AUKTION', auctionTitle(L), L.sealed ? 'Gebt euer Gebot geheim am Laptop ab' : 'Bietet laut in Euro');
       }
     }
@@ -1497,6 +1575,8 @@
     } else if (last.type === 'duel') {
       const loser = events.find(e => e.grp === last.grp && e !== last);
       showAlert('good', '▲', 'DUELL-SIEG', `${name(last.agent)} schlägt ${name(loser?.agent)}`, loser?.pct ? `${E.euro(last.euro)} wandern zu ${name(last.agent)}` : `${signed(last.euro)} für ${name(last.agent)}`);
+    } else if (last.type === 'raffle') {
+      showAlert(last.value ? 'good' : 'gold', '✦', !last.value ? 'NIETE!' : last.value >= 15 ? 'JACKPOT!' : 'GEWONNEN!', last.value ? `${name(last.agent)} gewinnt ${E.euro(last.value)}` : `${name(last.agent)} zieht eine Niete`, last.value ? 'Glückwunsch! Alle anderen Lose verfallen.' : 'Der Umschlag war leer. Pech gehabt!');
     } else {
       const title = !last.value && last.euro < 0 ? 'NIETE' : last.value >= 14 ? 'JACKPOT!' : last.euro > 0 ? 'GEWINN!' : last.euro < 0 ? 'ZU VIEL GEBOTEN' : 'GELD ZURÜCK';
       const detail = `Im Umschlag: ${last.value ? E.euro(last.value) : 'nichts'} · ${signed(last.euro)}`;
@@ -1549,7 +1629,7 @@
       persist(); renderMarket(); toast(running ? 'Punkte bei Classic und Börse zurückgenommen' : 'Börsenpunkte zurückgenommen', 'check'); return;
     }
     if (e.grp) {
-      const label = { duel: 'Duell', auction: 'Auktion', custom: 'Eigenes Spiel' }[e.type];
+      const label = { duel: 'Duell', auction: 'Auktion', raffle: 'Tombola', custom: 'Eigenes Spiel' }[e.type];
       if (!confirm(`${label} von ${clock(e.at)} Uhr zurücknehmen? „${e.text}“`)) return;
       S.market.events = events.filter(x => x.grp !== e.grp);
       if (e.type === 'custom' && S.customGame?.id === e.grp) { S.customGame.winner = null; S.customGame.results = null; $('#customNames').dataset.k = ''; }
@@ -1576,7 +1656,7 @@
     const from = $('#mergeFrom').value, to = $('#mergeTo').value, c = S.classic;
     const a = S.market.stocks.find(s => s.id === from), b = S.market.stocks.find(s => s.id === to);
     if (!a || !b || a === b) { toast('Bitte zwei verschiedene Namen wählen', 'x'); return; }
-    if (S.market.live) { toast('Erst das Duell oder die Auktion beenden', 'x'); return; }
+    if (S.market.live) { toast('Erst die laufende Aktion beenden', 'x'); return; }
     if ([...(S.vag.missions || []), ...S.bingo.players].some(p => E.stockId(p.name) === from)) { toast(`Auf ${a.name} läuft noch eine Akte oder Bingokarte. Nimm ${a.name} als richtigen Namen.`, 'x'); return; }
     const lists = [c.players.map(p => p.name), c.teams.flatMap(t => t.members || [])].map(l => l.map(n => E.stockId(n)));
     if (lists.some(l => l.includes(from) && l.includes(to))) { toast(`${a.name} und ${b.name} stehen beide bei Classic. Bitte dort zuerst einen entfernen.`, 'x'); return; }
@@ -1950,6 +2030,7 @@
       st.vaganten && ['Risikokarte', st.riskLoss ? 'dreifach plus 2 €, oder Crash für alle −2 bis −5 €, eigener Absturz −3 bis −6 €, Rallye +2 €' : 'dreifach plus 2 € oder normal, nie ein Verlust'],
       st.extras && ['Blitz-Duell', (st.duelLoss ? 'Sieger bekommt 3 € vom Verlierer, bei leeren Taschen von der Bank.' : 'Sieger bekommt 3 €, niemand verliert.') + ' Ablehnen kostet nichts.'],
       st.extras && ['Auktion', `Höchstens ${E.euro(E.auctionLimit())} bieten. Im Umschlag stecken 0 bis 20 €, die Chancen sind geheim und ändern sich.${st.auctionBlank ? '' : ' Mindestens das Gebot kommt zurück.'}`],
+      st.raffle && ['Tombola', `Ein Los kostet 1 €, höchstens ${E.RAFFLE.max} pro Ziehung. Ein Los wird gezogen, im Umschlag stecken 3 bis 20 € oder eine Niete.`],
       autoOn() && st.autoNews && ['Eilmeldung für eine Person', st.autoLoss ? '±2, 3 oder 5 €, gleicht sich wieder aus' : '+2, 3 oder 5 €'],
       autoOn() && st.autoNews && ['Eilmeldung für alle', st.autoLoss ? '−15 bis +8 €' : '+2 bis +8 €'],
       ['Pause zwischen zwei Codes', st.cooldown ? '5 Minuten je Person, in der letzten halben Stunde vor Börsenschluss keine' : 'keine']
@@ -1962,7 +2043,7 @@
     $('#settings .set-body').scrollTop = 0;
   }
   /* Vorlagen schalten nur, was mitspielt. Strafen und alles andere bleiben, wie sie sind. */
-  const PLAY = { bingo: true, custom: true, classicMarket: true };
+  const PLAY = { raffle: true, bingo: true, custom: true, classicMarket: true };
   const PRESETS = {
     ruhig: { ...PLAY, vaganten: false, extras: false, marketAuto: false },
     normal: { ...PLAY, vaganten: false, extras: true, marketAuto: false },
@@ -2183,6 +2264,7 @@
     'caught-cancel': () => { $('#caughtPick').hidden = true; },
     'refill-pack': el => refillPack(+el.dataset.i),
     'live-duel': () => startLive('duel'),
+    'live-raffle': startRaffle, 'raffle-ticket': raffleTicket, 'raffle-draw': drawRaffle,
     'live-auction': () => startLive('auction'),
     'duel-accept': acceptDuel,
     'duel-decline': () => endUnacceptedDuel(Date.now(), true),
@@ -2191,7 +2273,9 @@
     'sealed-bid': sealedSubmit,
     'sealed-reveal': () => { const n = Object.keys(S.market.live?.bids || {}).length; if (!n) { toast('Noch hat niemand geboten', 'x'); return; } if (confirm(`Jetzt aufdecken? ${n} von ${S.market.stocks.length} haben geboten.`)) revealAuction(); },
     auctionMode: el => { S.settings.auctionMode = el.dataset.v; applySettings(); },
-    'live-cancel': () => { if (S.market.live?.kind !== 'auction' || !confirm('Auktion ohne Zuschlag beenden?')) return; S.market.live = null; persist(); renderMarket(); },
+    'live-cancel': () => {
+      if (S.market.live?.kind === 'raffle') { if (!S.market.live.spin && confirm('Tombola abbrechen? Niemand zahlt etwas.')) { S.market.live = null; persist(); renderMarket(); } return; }
+      if (S.market.live?.kind !== 'auction' || !confirm('Auktion ohne Zuschlag beenden?')) return; S.market.live = null; persist(); renderMarket(); },
     'oracle-open': () => { if (!oracleOpen()) { toast(`Das Neujahrsorakel öffnet am ${oracleWhen()}. Noch ${oracleWait()}.`, 'lock'); return; } const box = $('#oraclePick'); if (!box.hidden) { box.hidden = true; return; } box.innerHTML = `<span>${S.settings.previewOnly ? 'Neujahrsorakel anzeigen für:' : 'Neujahrsorakel drucken für:'}</span>${S.market.stocks.map(s => `<button class="chip" data-action="oracle-print" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}<button class="link-btn" data-action="oracle-open">Schließen</button>`; box.hidden = false; },
     'oracle-print': el => { if (!oracleOpen()) { toast(`Das Neujahrsorakel öffnet am ${oracleWhen()}.`, 'lock'); return; } const s = S.market.stocks.find(x => x.id === el.dataset.id); if (s) secretPrint(PRINT.oracle(s), 'Neujahrsorakel · ' + s.name); },
     'market-tv': () => {

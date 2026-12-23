@@ -936,8 +936,52 @@ async function checkSimple(browser) {
   } finally { await context.close(); }
 }
 
-/* PARTYPRINT_ONLY=night|bingo|custom|market|optional|settings|guests|simple startet nur einen Teil, damit die Teile gleichzeitig laufen können. */
-const PARTS = { bingo: checkPreviewBingo, custom: checkCustomGame, market: checkMarketControls, optional: checkOptional, settings: checkSettings, guests: checkGuests, simple: checkSimple, night: checkNight };
+async function checkRaffle(browser) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'Europe/Berlin' });
+  try {
+    const page = await context.newPage(), errors = [], shot = n => process.env.PARTYPRINT_SHOTS && page.screenshot({ path: `${process.env.PARTYPRINT_SHOTS}/${n}.png` });
+    page.setDefaultTimeout(8000); page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
+    await page.clock.install({ time: new Date('2026-12-31T20:00:00+01:00') });
+    const market = () => page.evaluate(() => JSON.parse(localStorage.getItem('pp.session.v3')).market), click = a => page.locator(`[data-action="${a}"]:visible`).first().click();
+    /* Die Uhr springt vor, statt jede Sekunde einzeln abzuspielen. */
+    const jump = async ms => { await page.clock.fastForward(ms); await page.clock.runFor(2500); };
+    const chip = n => page.locator('.raffle-chip', { hasText: n }), go = async v => { await page.evaluate(x => { location.hash = x; }, v); await page.locator(`.view[data-view="${v}"].active`).waitFor(); };
+    const start = async () => { if (!await page.locator('[data-action="live-raffle"]').isVisible()) await page.locator('#marketMore > summary').click(); await click('live-raffle'); await page.locator('.market-arena.raffle').waitFor(); };
+    await page.addInitScript(() => { if (!localStorage.getItem('pp.settings')) localStorage.setItem('pp.settings', JSON.stringify({ previewOnly: true })); });
+    await page.goto(app + '?motion=0#menu'); await page.locator('#guestName').fill('Mara, Niels, Tim, Eva, Ben, Paul'); await click('guests-save'); await go('boerse');
+    await page.evaluate(() => { const k = 'pp.session.v3', s = JSON.parse(localStorage.getItem(k)), at = Date.now(); s.market.stocks.forEach(x => { x.joined = at - 1000; }); s.market.events.push({ at, type: 'classic', agent: 'mara', pct: 10, text: 'Start' }, { at, type: 'classic', agent: 'niels', pct: 2, text: 'Start' }); localStorage.setItem(k, JSON.stringify(s)); window.onbeforeunload = null; Storage.prototype.setItem = () => {}; });
+    await page.reload(); await page.locator('.view[data-view="boerse"].active').waitFor(); assert.equal((await market()).events.length, 2);
+    /* Lose per Tipp, Chancen, Freilos, Reload mitten im Verkauf */
+    await start(); assert.ok(await page.locator('[data-action="raffle-draw"]').isDisabled());
+    for (let i = 0; i < 3; i++) await chip('Mara').click(); await chip('Niels').click(); await chip('Tim').click();
+    assert.match(await chip('Mara').textContent(), /3 Lose · 60 %/); assert.match(await chip('Niels').textContent(), /1 Los · 20 %/); assert.match(await chip('Tim').textContent(), /Freilos · 20 %/);
+    assert.equal((await market()).events.length, 2, 'vor der Ziehung wird nichts gebucht'); await page.reload(); await page.locator('.raffle-chip.on').first().waitFor(); assert.equal(await page.locator('.raffle-chip.on').count(), 3); await shot('verkauf');
+    const tv = await context.newPage(); tv.on('pageerror', e => errors.push('TV ' + e.message)); await tv.setViewportSize({ width: 1920, height: 1080 }); await tv.goto(app + '?tv=1&motion=0#boerse'); await tv.locator('.raffle-chip').first().waitFor();
+    assert.equal(await tv.locator('button.raffle-chip:visible, [data-action="raffle-draw"]:visible').count(), 0, 'Fernseher zeigt nur an'); if (process.env.PARTYPRINT_SHOTS) await tv.screenshot({ path: process.env.PARTYPRINT_SHOTS + '/tv.png' }); await tv.close();
+    /* Ziehung */
+    await click('raffle-draw'); await page.locator('#raffleName').waitFor(); await shot('ziehung'); assert.equal((await market()).events.length, 2);
+    await page.clock.runFor(6000); await page.locator('.market-alert').waitFor(); await shot('ergebnis');
+    let m = await market(), ev = m.events.filter(e => e.type === 'raffle'), win = ev.find(e => e.lead); assert.equal(m.live, null); assert.equal(ev.length, 3);
+    for (const e of ev) assert.equal(e.pct, (e === win ? win.value : 0) - { mara: 3, niels: 1, tim: 0 }[e.agent]);
+    assert.equal(await page.locator('#marketKind').textContent(), 'Tombola'); assert.match(await page.locator('#marketNews').textContent(), /wird gezogen/);
+    await click('market-undo'); assert.equal((await market()).events.length, 2, 'Rücknahme nimmt alle Buchungen zurück');
+    /* Abbruch und zu wenige Teilnehmer kosten nichts */
+    await start(); await chip('Mara').click(); await chip('Niels').click(); await click('live-cancel'); m = await market(); assert.equal(m.live, null); assert.equal(m.events.length, 2);
+    await start(); await chip('Mara').click(); await jump(10 * 60000); m = await market(); assert.equal(m.live, null); assert.equal(m.events.length, 2);
+    /* Von selbst, auch in einer anderen Ansicht, und am Ende des Verkaufs zieht die App */
+    await go('classic'); for (let i = 0; i < 45 && !(await market()).live; i++) await jump(60000); assert.equal((await market()).live?.kind, 'raffle'); assert.match(await page.locator('#marketShortcut').textContent(), /Tombola/);
+    await go('boerse'); await chip('Mara').click(); await chip('Niels').click(); await go('classic'); await jump(10 * 60000); await page.clock.runFor(6000); m = await market(); assert.equal(m.live, null); assert.equal(m.events.length, 4);
+    /* Ausschalten beendet die Tombola, ohne dass jemand zahlt */
+    await go('boerse'); await start(); await chip('Mara').click(); await click('open-settings'); await page.locator('#settings [data-tab="modi"]').click(); await page.locator('#modiMore > summary').click(); await shot('einstellungen');
+    await page.locator('[data-set="raffle"]').click(); assert.ok(await page.locator('[data-set="raffleAuto"]').isDisabled()); await page.locator('button[data-action="close-settings"]').first().click(); await page.clock.runFor(2000);
+    m = await market(); assert.equal(m.live, null); assert.equal(m.events.length, 4); assert.equal(await page.locator('[data-action="live-raffle"]').isVisible(), false); await jump(60 * 60000); assert.equal((await market()).live, null);
+    assert.deepEqual(errors, []);
+    console.log('PASS: Tombola: Lose per Tipp, Chancen, Freilos, Ziehung, Rücknahme, Abbruch, Automatik, Fernseher und Abschalten.');
+  } finally { await context.close(); }
+}
+
+/* PARTYPRINT_ONLY=night|bingo|custom|market|optional|settings|guests|simple|raffle startet nur einen Teil, damit die Teile gleichzeitig laufen können. */
+const PARTS = { bingo: checkPreviewBingo, custom: checkCustomGame, market: checkMarketControls, optional: checkOptional, settings: checkSettings, guests: checkGuests, simple: checkSimple, raffle: checkRaffle, night: checkNight };
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, headless: true });
   try {

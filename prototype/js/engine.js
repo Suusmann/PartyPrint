@@ -285,6 +285,39 @@ function sealedResult(live,stocks,events,now){
  r.event.text+=' Gebote: '+bids.map(b=>`${name(b.id)} ${euro(b.v)}`).join(', ')+'.';
  r.event.bids=bids.length;return r;
 }
+/* Tombola: Ein Los kostet 1 €, höchstens 3 pro Person. Ein Los wird gezogen, im Umschlag steckt ein Geldpreis oder eine Niete.
+   Bezahlt wird erst bei der Ziehung. Wer keinen ganzen Euro hat, spielt mit einem Freilos mit. Der Preis steht vor dem ersten Los fest. */
+const RAFFLE={saleMs:10*60000,spinMs:4000,every:[40*60000,50*60000],price:1,max:3,min:2,prizes:[[0,30],[3,20],[5,25],[10,15],[15,7],[20,3]]};
+function startRaffle(now,rng=trueRandom){
+ return {id:'raffle-'+now,kind:'raffle',start:now,end:now+RAFFLE.saleMs,tickets:{},value:RAFFLE.prizes[weighted(RAFFLE.prizes.map(p=>p[1]),rng)][0]};
+}
+/* Wie viele Lose jemand nehmen kann: 1 bis 3, je nach Geld. free = Freilos. */
+function raffleMax(stocks,events,id,now){
+ const n=Math.floor((money(stocks,events,id,now)-MARKET.floor)/RAFFLE.price);
+ return n<1?{max:1,free:true}:{max:Math.min(RAFFLE.max,n),free:false};
+}
+/* Die Teilnehmer mit Losen, Kosten und Chance in Prozent. */
+function raffleEntries(live,stocks,events,now){
+ const list=stocks.filter(s=>live.tickets?.[s.id]>0).map(s=>{const m=raffleMax(stocks,events,s.id,now),n=Math.min(live.tickets[s.id],m.max);return {id:s.id,name:s.name,n,cost:m.free?0:n*RAFFLE.price};});
+ const total=list.reduce((v,x)=>v+x.n,0);
+ return list.map(x=>({...x,chance:Math.round(x.n/total*100)}));
+}
+/* Tipp auf den Namen: ein Los mehr, nach dem letzten möglichen wieder null. */
+function raffleTicket(live,id,stocks,events,now){
+ if(live.spin||now>=live.end)return {error:'closed'};
+ if(!stocks.some(s=>s.id===id))return {error:'player'};
+ const {max,free}=raffleMax(stocks,events,id,now),n=((live.tickets[id]||0)+1)%(max+1),tickets={...live.tickets};
+ if(n)tickets[id]=n;else delete tickets[id];
+ return {n,free,live:{...live,tickets}};
+}
+/* Ziehung: Jedes Los hat dieselbe Chance. Unter zwei Teilnehmern fällt sie aus, und niemand zahlt. */
+function raffleResult(live,stocks,events,now,rng=trueRandom){
+ const list=raffleEntries(live,stocks,events,now);if(list.length<RAFFLE.min)return null;
+ const w=list[weighted(list.map(x=>x.n),rng)],value=live.value||0;
+ const text=`Tombola: ${w.name} wird gezogen. Im Umschlag: ${value?euro(value):'eine Niete'}.`;
+ return {winner:w.id,value,events:[w,...list.filter(x=>x!==w)].map(x=>{const pct=(x===w?value:0)-x.cost;
+  return {at:now,type:'raffle',grp:live.id,...(x===w?{lead:true,value}:{}),agent:x.id,tickets:x.n,cost:x.cost,pct,euro:pct,text};})};
+}
 /* Händler: Unbekannte kaufen und verkaufen kleine Anteile, damit immer Bewegung ist.
    Regeln, damit es fair bleibt:
    - jeder Handel bewegt nur 0,20–1 €, und pro Person bleibt die Summe aller Händler (die „Stimmung“) innerhalb der eingestellten Spanne (Standard ±3 €)
@@ -371,5 +404,5 @@ function marketNews(packs,events,news,now,rng=Math.random){
  const size=open?Math.abs(open.pct):pick([2,3,5]);
  return {at:now,type:'news',agent:pack.id,key,text:key.replace('{n}',pack.name),pct:up?size:-size};
 }
-return {NOISE,RULES,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,ENVELOPE,trueRandom,nextEnvelope,mergeStock,startLive,duelResult,duelTimeout,duelSkipped,auctionLimit,auctionResult,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,refillItems,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
+return {NOISE,RULES,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,ENVELOPE,trueRandom,nextEnvelope,mergeStock,startLive,duelResult,duelTimeout,duelSkipped,auctionLimit,auctionResult,sealedBid,sealedResult,RAFFLE,startRaffle,raffleEntries,raffleTicket,raffleResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,refillItems,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
 });

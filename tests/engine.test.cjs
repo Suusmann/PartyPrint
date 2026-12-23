@@ -296,3 +296,21 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
  Object.assign(E.RULES,saved);
  console.log('PASS: Alle Strafen einzeln abschaltbar, ohne Strafen verliert niemand Geld.');
 }
+/* Tombola: 1 € je Los, gleiche Chance je Los, Preis steht vorher fest, bezahlt wird erst bei der Ziehung. */
+{
+ const at=1e6,stocks=['a','b','c'].map(id=>({id,name:id.toUpperCase(),joined:0})),base=[{at:1,agent:'a',pct:10},{at:1,agent:'b',pct:2}];
+ const r0=E.startRaffle(at,()=>.99);assert.equal(r0.value,20);assert.equal(E.startRaffle(at,()=>0).value,0);
+ assert.equal(E.RAFFLE.prizes.reduce((v,x)=>v+x[1],0),100);assert.equal(E.RAFFLE.prizes.reduce((v,x)=>v+x[0]*x[1],0)/100,5);
+ let L=r0;const tap=id=>{const r=E.raffleTicket(L,id,stocks,base,at+1);assert.ok(!r.error);L=r.live;return r;};
+ assert.deepEqual([1,2,3,4].map(()=>tap('a').n),[1,2,3,0]);tap('a');tap('a');tap('a');
+ assert.deepEqual([1,2,3].map(()=>tap('b').n),[1,2,0],'nie mehr Lose als Geld');
+ assert.equal(E.raffleResult(L,stocks,base,at+2),null,'allein keine Ziehung');
+ const free=tap('c');assert.ok(free.free&&free.n===1);assert.equal(tap('c').n,0);tap('c');
+ assert.deepEqual(E.raffleEntries(L,stocks,base,at+2).map(x=>[x.id,x.n,x.cost,x.chance]),[['a',3,3,75],['c',1,0,25]]);
+ const win=E.raffleResult(L,stocks,base,at+2,()=>.9);assert.equal(win.winner,'c');assert.deepEqual(win.events.map(e=>[e.agent,e.pct,!!e.lead]),[['c',20,true],['a',-3,false]]);
+ const blank=E.raffleResult({...L,value:0},stocks,base,at+2,()=>0);assert.deepEqual(blank.events.map(e=>e.pct),[-3,0]);assert.match(blank.events[0].text,/Niete/);
+ assert.equal(E.raffleEntries(L,stocks,[{at:1,agent:'a',pct:2}],at+2)[0].n,2,'inzwischen ärmer: weniger Lose');
+ assert.equal(E.raffleTicket(L,'a',stocks,base,L.end).error,'closed');assert.equal(E.raffleTicket({...L,spin:1},'a',stocks,base,at).error,'closed');
+ let a=0;for(let i=0;i<20000;i++)a+=E.raffleResult(L,stocks,base,at+2,Math.random).winner==='a';assert.ok(Math.abs(a/20000-.75)<.02);
+ console.log('PASS: Tombola: Lose nach Geld, Freilos, gleiche Chance je Los, Niete, keine Ziehung allein.');
+}
