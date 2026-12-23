@@ -1,7 +1,7 @@
 /* Ereignisse für Party-Bingo: kurz, harmlos und für alle sicht- oder hörbar.
    Ein Feld zählt, wenn jemand anderes als der Karteninhaber es tut. „Zitat“ heißt: Jemand sagt es. Thema: Jemand redet darüber. */
-window.PP_DATA.bingo = `Ein Feierbiest singt laut mit
-Ein Feierbiest tanzt allein
+window.PP_DATA.bingo = `Jemand singt laut mit
+Einer tanzt allein
 Zwei tanzen zusammen
 Jemand verschüttet ein Getränk
 Ein Gast macht ein Selfie
@@ -37,8 +37,8 @@ Thema: Schulzeit
 Ein Freund erzählt etwas doppelt
 Ein Partygast erzählt einen Witz
 Niemand lacht über einen Witz
-Ein Feierbiest lacht Tränen
-Ein Feierbiest lacht über sich selbst
+Einer lacht Tränen
+Irgendwer lacht über sich selbst
 Einer steckt andere mit Lachen an
 Irgendwer fragt nach dem WLAN
 Jemand fragt nach einem Rezept
@@ -47,15 +47,15 @@ Ein Mitspieler fragt nach dem Ladekabel
 „Wer ist dran?“
 Ein Freund fragt nach den Spielregeln
 Ein Partygast will die Regeln ändern
-Ein Feierbiest jubelt laut
+Jemand jubelt laut
 Einer ärgert sich über eine Karte
 Irgendwer freut sich über einen Punkt
 Jemand macht „High five“
-Ein Feierbiest klatscht Beifall
+Ein Gast klatscht Beifall
 Ein Mitspieler pfeift eine Melodie
-Ein Feierbiest spielt Luftgitarre
+Irgendwer spielt Luftgitarre
 Ein Freund trommelt auf den Tisch
-Ein Feierbiest singt den falschen Text
+Jemand singt den falschen Text
 Einer wünscht sich ein Lied
 Irgendwer wechselt die Musik
 Jemand dreht die Musik lauter
