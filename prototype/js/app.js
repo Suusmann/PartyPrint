@@ -176,10 +176,10 @@
     erklaer: 'Erkläre den Begriff ohne Tabuwörter oder Wortteile. Ein richtiger Treffer der Mitspieler zählt.',
     panto: 'Stelle den Begriff allein mit Bewegungen dar. Ein richtiger Treffer ohne Worte oder Geräusche zählt.',
     kritzel: 'Zeichne den Begriff ohne Buchstaben, Zahlen oder gesprochene Hinweise. Die Mitspieler raten.',
-    quiz: 'Die Spielleitung liest die Frage vor. Nur die aktive Person antwortet. Die Lösung steht unter der Knicklinie.',
+    quiz: 'Die nächste Person im Uhrzeigersinn liest die Frage vor und sieht die Lösung auf der Karte. Nur die aktive Person antwortet, ohne auf die Karte zu schauen.',
     summ: 'Summe die Melodie. Ein richtig erkannter Titel zählt. Worte und gesprochene Hinweise sind aus.',
-    werbin: 'Die aktive Person hält die Karte ungesehen an die Stirn und stellt Ja/Nein-Fragen. Die richtige Lösung zählt.',
-    challenge: 'Versuche die gedruckte Aufgabe. Die Spielleitung bestätigt, ob sie erfüllt ist. Jede Aufgabe ist freiwillig.',
+    werbin: 'Die nächste Person im Uhrzeigersinn zieht die Karte und gibt sie der aktiven Person verdeckt an die Stirn. Die stellt Ja/Nein-Fragen. Die richtige Lösung zählt.',
+    challenge: 'Versuche die gedruckte Aufgabe. Die anderen entscheiden, ob sie erfüllt ist. Jede Aufgabe ist freiwillig.',
     reim: 'Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen.',
     oneword: 'Gib ein einziges Hinweiswort ohne Bestandteile des Zielbegriffs. Ein richtiger Treffer der Mitspieler zählt.',
     sound: 'Stelle den Begriff nur mit Geräuschen dar. Worte und Gesten sind aus. Ein richtiger Treffer zählt.',
@@ -196,7 +196,8 @@
   const participants = () => (S.classic.mode === 'single' ? S.classic.players : S.classic.teams);
   function classicTurn(g = activeGame()) {
     const roster = participants(), index = S.classic.turnIdx % roster.length;
-    if (g.id === 'merkduell') return { solver: roster[index], reader: roster[(index + 1) % roster.length] };
+    /* Wer am Zug ist, darf diese Karten nicht sehen: Die nächste Person zieht und hält sie. */
+    if (['merkduell', 'quiz', 'werbin'].includes(g.id)) return { solver: roster[index], reader: roster[(index + 1) % roster.length] };
     if (g.id !== 'rueckwaerts') return { solver: roster[index], reader: null };
     if (S.classic.gameId === 'rueckwaerts') {
       return { solver: roster[(index + 1) % roster.length], reader: roster[index] };
@@ -492,11 +493,11 @@
     $('#turnDots').innerHTML = participants().map((_, i) => `<i class="${i < c.turnIdx ? 'done' : i === c.turnIdx ? 'now' : ''}"></i>`).join('');
     const av = $('#curAvatar'); av.className = 'avatar avatar-xl tone-' + p.tone; av.textContent = (p.name || '?').charAt(0).toUpperCase();
     $('#curName').textContent = p.name;
-    const soloTask = ['quiz','werbin','challenge','reim','drei','rueckwaerts'].includes(g.id);
-    $('#curRole').textContent = g.id === 'rueckwaerts' ? 'Buchstabiert' : g.id === 'merkduell' ? 'Merkt die Wörter' : 'Am Zug';
+    const soloTask = ['challenge','reim','drei'].includes(g.id);
+    $('#curRole').textContent = g.id === 'rueckwaerts' ? 'Buchstabiert' : g.id === 'merkduell' ? 'Merkt sich die Wörter' : g.id === 'quiz' ? 'Antwortet' : g.id === 'werbin' ? 'Rät' : 'Am Zug';
     $('#curSub').textContent = reader
-      ? (c.mode === 'teams' ? participantVoice(p) + ' · ' : '') + 'Karte ziehen und vorlesen: ' + participantVoice(reader)
-      : c.mode === 'teams' ? 'Für das Team am Zug: ' + participantVoice(p) : soloTask ? 'Die Spielleitung wertet' : 'Alle anderen raten mit';
+      ? (c.mode === 'teams' ? participantVoice(p) + ' · ' : '') + participantVoice(reader) + (g.id === 'werbin' ? ' zieht die Karte. Nicht hinschauen!' : ' zieht die Karte und liest vor')
+      : c.mode === 'teams' ? 'Für das Team am Zug: ' + participantVoice(p) : soloTask ? 'Die anderen passen auf, ob es stimmt' : 'Alle anderen raten mit';
     $('#turnPoints').textContent = score(p.id);
     $('#miniRank').innerHTML = rankingClassic().slice(0, 6).map((r, i) => `<li class="${r.id === p.id ? 'me' : ''}"><span class="muted">${r.rank}.</span><span class="avatar tone-${r.tone}">${initial(r.name)}</span>${esc(r.name)}<b>${r.points}</b></li>`).join('');
     $('#cardHint').textContent=c.card?'Karte #'+pad(c.cardNo)+' · '+(g.id==='werbin'?'Nur Mitspieler ansehen':p.name):'Noch keine Karte';

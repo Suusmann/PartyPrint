@@ -471,7 +471,7 @@ Faultier | Krokodil | Elefant | Igel | Papagei
 `).map(term => ({ term }));
 
   /* Klare Aufgaben für eine Person: Man sieht oder hört sofort, ob es geklappt hat. */
-  const challengeHint = 'Die Spielleitung entscheidet, ob es geschafft ist. Mitmachen ist freiwillig.';
+  const challengeHint = 'Die anderen entscheiden, ob es geschafft ist. Mitmachen ist freiwillig.';
   cards.challenge = lines(`
 Erfinde einen Werbespruch für eine Banane.
 Zähle laut und fehlerfrei von 30 bis 10 rückwärts.

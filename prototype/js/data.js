@@ -4,7 +4,7 @@
    ========================================================================== */
 window.PP_DATA = {
   /* Dieselbe Nummer wie in WindowsHost/PartyPrint.Windows.csproj (tests/browser.test.cjs prüft das). */
-  version: '3.6.0',
+  version: '3.6.1',
   icons: {
     speech: 'M4 5h16v10H9l-5 4z',
     note: 'M9 18V6l11-2v12M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z',
@@ -52,13 +52,13 @@ window.PP_DATA = {
     { id: 'kritzel',  name: 'Kritzelduell',       kind: 'Zeichnen',    icon: 'pencil',   tone: 'violet', players: 'ab 3', time: 90,
       desc: 'Auf Zeit zeichnen, die anderen raten den Begriff.' },
     { id: 'quiz',     name: 'Blitzquiz',          kind: 'Wissen',      icon: 'bolt',     tone: 'gold',   players: 'ab 2', time: 30,
-      desc: 'Die aktive Person beantwortet eine Wissensfrage der Spielleitung.' },
+      desc: 'Eine Person liest die Frage vor, die andere antwortet auf Zeit.' },
     { id: 'summ',     name: 'Summ den Hit',       kind: 'Musik',       icon: 'music',    tone: 'ice',    players: 'ab 3', time: 45,
       desc: 'Melodie summen, die anderen erraten den Titel.' },
     { id: 'werbin',   name: 'Wer bin ich?',       kind: 'Raten',       icon: 'question', tone: 'violet', players: 'ab 3', time: 120,
       desc: 'Karte an die Stirn, nur Ja/Nein-Fragen erlaubt.' },
     { id: 'challenge',name: 'Silvester-Challenge',kind: 'Wettbewerb',  icon: 'trophy',   tone: 'gold',   players: 'ab 2', time: 60,
-      desc: 'Kurze Kreativ- und Denkaufgaben, die die Spielleitung bewertet.' },
+      desc: 'Kurze Kreativ- und Denkaufgaben, die die anderen bewerten.' },
     { id: 'reim',     name: 'Reimkette',          kind: 'Wortspiel',   icon: 'link',     tone: 'ice',    players: 'ab 3', time: 45,
       desc: 'Nenne drei verschiedene Wörter, die sich auf das Startwort reimen.' }
   ],

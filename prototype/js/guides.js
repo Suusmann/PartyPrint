@@ -36,14 +36,14 @@
         'Richtig geraten: „Richtig“.'
       ],
       fouls: 'Schrift, Zahlen oder gesprochene Hinweise: „Falsch“. Nicken und Kopfschütteln ist erlaubt.',
-      tips: ['Grob anfangen, Details später.', 'Ein Pfeil auf die wichtige Stelle hilft.'],
-      house: ['Pfeile zum Zeigen erlaubt.', 'Nur ein Rateversuch pro Person.']
+      tips: ['Grob anfangen, Details später.', 'Ein Pfeil in der Zeichnung auf die wichtige Stelle hilft.'],
+      house: ['Alle zeichnen mit der schwachen Hand.', 'Nur ein Rateversuch pro Person.']
     },
     quiz: {
       goal: 'Beantworte die Wissensfrage richtig.',
       steps: [
-        'Die Spielleitung zieht die Karte und liest die Frage laut vor.',
-        'Die Lösung steht unter der Knicklinie – vorher wegknicken, erst danach aufdecken.',
+        'Die nächste Person im Uhrzeigersinn zieht die Karte und liest die Frage laut vor.',
+        'Die Lösung steht offen auf der Karte. Die aktive Person schaut deshalb nicht hin. Dann den Countdown starten.',
         'Nur die aktive Person antwortet, innerhalb der Zeit.',
         'Stimmt die Antwort: „Richtig“, sonst „Falsch“.'
       ],
@@ -66,7 +66,7 @@
     werbin: {
       goal: 'Finde heraus, wer oder was auf deiner Stirn steht.',
       steps: [
-        'Die Spielleitung zieht die Karte und klebt sie der aktiven Person ungesehen an die Stirn.',
+        'Die nächste Person im Uhrzeigersinn zieht die Karte und klebt sie der aktiven Person ungesehen an die Stirn.',
         'Countdown starten. Die aktive Person stellt nur Fragen, die man mit Ja oder Nein beantworten kann.',
         'Die Runde antwortet ehrlich mit Ja, Nein oder „Weiß nicht“.',
         'Richtig erraten: „Richtig“.'
@@ -80,17 +80,17 @@
       steps: [
         'Karte ziehen und drucken. Die aktive Person liest die Aufgabe laut vor.',
         'Countdown starten und die Aufgabe versuchen.',
-        'Die Spielleitung entscheidet, ob sie erfüllt ist. Im Zweifel stimmt die Runde ab.',
+        'Die anderen entscheiden, ob sie erfüllt ist. Im Zweifel stimmt die Runde per Daumen ab.',
         'Erfüllt: „Richtig“, sonst „Falsch“.'
       ],
       fouls: 'Jede Aufgabe ist freiwillig. Wer nicht will, sagt „Passe“ – dann „Überspringen“, ohne Strafe.',
       tips: ['Bei Aufgaben mit Glas oder Gleichgewicht: Platz schaffen, nichts Zerbrechliches in der Nähe.', 'Bei Kreativaufgaben zählt Einsatz mehr als Perfektion.'],
-      house: ['Jede Person darf einmal pro Abend eine Karte tauschen.', 'Aufgaben mit Getränk gehen auch mit Wasser oder Saft.', 'Die Runde stimmt per Daumen ab statt der Spielleitung.']
+      house: ['Jede Person darf einmal pro Abend eine Karte tauschen.', 'Aufgaben mit Getränk gehen auch mit Wasser oder Saft.']
     },
     reim: {
       goal: 'Nenne drei verschiedene Wörter, die sich auf das Startwort reimen.',
       steps: [
-        'Karte ziehen, das Startwort laut vorlesen.',
+        'Karte ziehen, das Startwort laut vorlesen. Aufgeschrieben wird nichts.',
         'Countdown starten. Die aktive Person nennt drei Reimwörter.',
         'Jedes Wort muss echt sein und sich wirklich reimen. Formen desselben Wortes zählen nur einmal.',
         'Drei gültige Wörter in der Zeit: „Richtig“.'
@@ -139,13 +139,13 @@
       goal: 'Buchstabiere das vorgelesene Wort rückwärts.',
       steps: [
         'Die Sitzplätze im Uhrzeigersinn eintragen – PartyPrint zeigt, wer liest und wer buchstabiert.',
-        'Die lesende Person zieht die Karte und liest das Wort einmal deutlich vor.',
+        'Die lesende Person zieht die Karte und liest das Wort einmal deutlich vor. Die Lösung steht offen auf der Karte, also zeigt sie sie nicht.',
         'Die nächste Person im Uhrzeigersinn buchstabiert es rückwärts. Beispiel: LAMPE → E – P – M – A – L.',
         'Fehlerfrei: „Richtig“, der Punkt geht an die buchstabierende Person. Danach rücken beide Rollen einen Platz weiter.'
       ],
       fouls: 'Aufschreiben oder in die Luft malen ist verboten. Ein falscher Buchstabe: „Falsch“.',
       tips: ['Langsam ist erlaubt – nur die Zeit zählt.', 'Silbe für Silbe von hinten denken.'],
-      house: ['Ein Neustart pro Zug erlaubt.', 'Umlaute dürfen als AE, OE, UE buchstabiert werden.']
+      house: ['Ein Neustart pro Zug erlaubt.', 'Für Profis: Das Wort danach noch einmal vorwärts buchstabieren.']
     },
     merkduell: {
       goal: 'Merke dir die fünf vorgelesenen Wörter und nenne mindestens drei davon.',
@@ -188,6 +188,6 @@
   D.guideCommon = {
     points: 'Jedes „Richtig“ bringt einen Spielpunkt. Wer am Ende einer Runde vorne liegt, bekommt drei Meisterschaftspunkte – bei Gleichstand alle Rundensieger. „Falsch“ und „Überspringen“ kosten nichts. Läuft die Silvester-Börse, steigt die eigene Aktie mit jedem Spielpunkt.',
     house: 'Hausregeln sind eure eigenen Absprachen nur für dieses Spiel. Ihr tragt sie im Setup unter „Hausregeln (optional)“ ein. PartyPrint speichert sie für das Spiel und zeigt sie während des Spiels unter „Spielregeln“ an. Ausgewertet werden sie nicht – darauf achtet die Spielleitung.',
-    settings: 'Über das Zahnrad der Kachel: Anzahl Runden, Sekunden pro Zug (10–600) oder ganz ohne Zeitlimit.'
+    settings: 'Über den Info-Knopf der Kachel und dann „Einstellungen“: Anzahl Runden, Sekunden pro Zug (10–600) oder ganz ohne Zeitlimit.'
   };
 })();

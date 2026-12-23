@@ -33,9 +33,13 @@ const reverse=render('classic-card',{type:'rueckwaerts',term:'STERNSCHNUPPE',pla
 assert.ok(reverse.includes('STERN&shy;SCHNUPPE'));
 assert.ok(reverse.includes('Niels liest vor.'));
 assert.ok(reverse.includes('Mara buchstabiert'));
+/* Die vorlesende Person hält die Karte: Lösung steht offen, nichts zum Umknicken. */
+assert.ok(reverse.includes('So ist es richtig')&&!reverse.includes('class="fold'));
+const quiz=render('classic-card',{type:'quiz',term:'In welchem Jahr sank die Titanic?',answer:'1912',player:'Mara',reader:'Niels'});
+assert.ok(quiz.includes('<b>1912</b>')&&quiz.includes('Niels liest vor.')&&quiz.includes('Nur Mara antwortet')&&!quiz.includes('class="fold'));
 const memory=render('classic-card',{type:'merkduell',reader:'Mara',term:'Zitrone · Wolke · Koffer · Hafen · Pinguin'});
 assert.match(memory, /Mara liest vor/);
-assert.equal((memory.match(/<li>/g)||[]).length,5);
+assert.equal((memory.split('</ol>')[0].match(/<li>/g)||[]).length,5);
 console.log('PASS: '+Object.values(D.cards).flat().length+' Classic-Druckinhalte, Standardpaket mit 11 und Stufe-5-Paket mit 16 Etiketten.');
 
 const bingo=render('bingo',{name:'Mara & Co',code:'K7QM',cells:JSON.stringify(Array.from({length:25},(_,i)=>i===12?null:'Feld '+i))});

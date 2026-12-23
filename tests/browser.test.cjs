@@ -185,13 +185,16 @@ async function checkNight(browser) {
       const expectedPlayer = reverse ? names[(i + 1) % names.length] : name;
       if (reverse) {
         assert.equal(await page.locator('#curRole').textContent(), 'Buchstabiert');
-        assert.ok((await page.locator('#curSub').textContent()).endsWith(name));
+        assert.equal(await page.locator('#curSub').textContent(), name + ' zieht die Karte und liest vor');
       }
-      if (game === 'merkduell') {
-        assert.equal(await page.locator('#curRole').textContent(), 'Merkt die Wörter');
-        assert.ok((await page.locator('#curSub').textContent()).endsWith(names[(i+1)%names.length]));
+      /* Wer rät, antwortet oder sich Wörter merkt, darf die Karte nicht sehen: Die nächste Person zieht sie. */
+      const holds = { merkduell: 'Merkt sich die Wörter', quiz: 'Antwortet', werbin: 'Rät' }[game], next = names[(i + 1) % names.length];
+      if (holds) {
+        assert.equal(await page.locator('#curRole').textContent(), holds);
+        assert.equal(await page.locator('#curSub').textContent(), next + (game === 'werbin' ? ' zieht die Karte. Nicht hinschauen!' : ' zieht die Karte und liest vor'));
       }
       const card = await playTurn(['panto','quiz','rueckwaerts'].includes(game) && i === 0 ? 'ok' : 'skip', expectedPlayer, game);
+      if (game === 'quiz') await (await printFrame('classic-card.html')).locator('.spelling-steps').filter({ hasText: next + ' liest vor' }).filter({ hasText: 'Nur ' + name + ' antwortet' }).waitFor();
       if (reverse) {
         const label = await printFrame('classic-card.html');
         await label.locator('.spelling-steps').filter({ hasText: name + ' liest vor' }).waitFor();

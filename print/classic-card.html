@@ -6,9 +6,9 @@
 <!--
   EINE Vorlage für alle Classic-Spiele. Layout-Variante über ?type=
     erklaer   Begriff + Tabuwörter            panto     Begriff + Verbots-Piktogramme
-    kritzel   Begriff + Zeichenregeln         quiz      Frage + Antwort zum Umknicken
+    kritzel   Begriff + Zeichenregeln         quiz      Frage + Lösung (die vorlesende Person hält die Karte)
     summ      Liedtitel + Notenlinie          werbin    Stirnkarte (Begriff quer, riesig)
-    challenge Aufgabe + Duell-Ergebnisfelder  reim      Startwort + Reimkette zum Ausfüllen
+    challenge Aufgabe                         reim      Startwort
   Weitere Parameter: game, term, taboo (a|b|c), hint, answer, player, round, no, event
 -->
 <style>
@@ -27,21 +27,15 @@
   .pict div { border: .3mm solid #000; border-radius: 3mm; padding: 2.5mm 1mm; text-align: center; font-size: 8pt; letter-spacing: .08em; text-transform: uppercase; }
   .pict svg { width: 11mm; height: 11mm; fill: none; stroke: #000; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; display: block; margin: 0 auto 1.5mm; }
   .hint { margin-top: 4mm; border: .3mm dashed #000; border-radius: 3mm; padding: 2.5mm 3mm; font-size: 11pt; text-align: center; }
-  .fold { margin-top: auto; border-top: .4mm dashed #000; position: relative; padding-top: 4mm; text-align: center; }
-  .fold::before { content: "✂  hier umknicken – Antwort nur für die Spielleitung"; position: absolute; top: -2.2mm; left: 50%; transform: translateX(-50%); background: #fff; padding: 0 2mm; font-size: 7pt; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
-  .fold.spelling::before { content: "✂  hier umknicken"; }
+  .solution { margin-top: 4mm; text-align: center; }
+  .solution b { display: block; font-size: 23pt; line-height: 1.2; font-weight: 700; }
+  .solution b.long { font-size: 17pt; }
   .spelling-steps { text-align: left; }
   .spelling-steps ol { padding-left: 5mm; }
   .spelling-steps li + li { margin-top: 1mm; }
   .memory-words { padding: 3mm 0 3mm 9mm; font-size: 19pt; font-weight: 700; }
   .memory-words li { margin: 1.7mm 0; }
-  .fold .ans { transform: rotate(180deg); font-size: 16pt; font-weight: 700; }
-  .lines { margin-top: 2mm; }
-  .lines div { height: 8.5mm; border-bottom: .3mm solid #000; display: flex; align-items: flex-end; gap: 2mm; font-size: 8pt; padding-bottom: .8mm; }
-  .lines div span { width: 5mm; }
   .staff { width: 100%; height: 18mm; margin-top: 4mm; fill: none; stroke: #000; stroke-width: .7; }
-  .duel { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin-top: 4mm; }
-  .duel div { border: .3mm solid #000; border-radius: 3mm; height: 18mm; padding: 1.5mm 2mm; font-size: 7.5pt; letter-spacing: .14em; text-transform: uppercase; }
   /* Stirnkarte */
   .forehead { flex: 1; display: grid; place-items: center; border: .6mm solid #000; border-radius: 4mm; margin: 3mm 0; position: relative; }
   .forehead b { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 44pt; line-height: 1; font-weight: 700; text-align: center; max-height: 84mm; overflow-wrap: anywhere; }
@@ -69,9 +63,10 @@
     reim: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
     drei: 'M13 2L4 14h7l-1 8 9-12h-7z',
     rueckwaerts: 'M19 11H5m0 0 5-5m-5 5 5 5',
+    oneword: 'M4 5h16v10H9l-5 4z', sound: 'M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11',
     merkduell: 'M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z'
   };
-  const NAMES = { erklaer: ['Erklärbär', 'Erklärspiel'], panto: ['Pantomime', 'Darstellen'], kritzel: ['Kritzelduell', 'Zeichnen'], quiz: ['Blitzquiz', 'Wissen'], summ: ['Summ den Hit', 'Musik'], werbin: ['Wer bin ich?', 'Raten'], challenge: ['Silvester-Challenge', 'Wettbewerb'], reim: ['Reimkette', 'Wortspiel'], drei: ['Drei auf Zeit', 'Wortspiel'], rueckwaerts: ['Rückwärtscode', 'Buchstabieren'], merkduell: ['Merkduell', 'Gedächtnis'] };
+  const NAMES = { oneword: ['Ein-Wort-Challenge', 'Erklären'], sound: ['Geräuscheraten', 'Geräusche'], erklaer: ['Erklärbär', 'Erklärspiel'], panto: ['Pantomime', 'Darstellen'], kritzel: ['Kritzelduell', 'Zeichnen'], quiz: ['Blitzquiz', 'Wissen'], summ: ['Summ den Hit', 'Musik'], werbin: ['Wer bin ich?', 'Raten'], challenge: ['Silvester-Challenge', 'Wettbewerb'], reim: ['Reimkette', 'Wortspiel'], drei: ['Drei auf Zeit', 'Wortspiel'], rueckwaerts: ['Rückwärtscode', 'Buchstabieren'], merkduell: ['Merkduell', 'Gedächtnis'] };
   const DEMO = {
     erklaer: { term: 'Feuerwerk', taboo: 'Rakete|Silvester|Himmel|knallen|bunt' },
     panto: { term: 'Schlittschuhlaufen' }, kritzel: { term: 'Schneemann mit Sonnenbrille' },
@@ -89,20 +84,26 @@
   const termBox = (label, longAfter = 18) => `<div class="term"><small>${label}</small><b class="${term.length > longAfter || longest > 14 ? 'long' : ''}">${esc(term)}</b></div>`;
   const spellingWord = esc(term).replace('STERNSCHNUPPE', 'STERN&shy;SCHNUPPE');
 
+  /* reader hält die Karte, active ist am Zug. Die Lösung darf deshalb offen dastehen. */
+  const reader = q.get('reader') || '', active = esc(P('player', 'Die Person am Zug')), holder = reader ? esc(reader) : 'Jemand anderes';
+  const hintBox = text => `<div class="hint">${text}</div>`;
+  const stepBox = (...steps) => `<div class="hint spelling-steps"><ol>${steps.map(s => `<li>${s}</li>`).join('')}</ol></div>`;
+  const solution = `<div class="sec solution"><h4>So ist es richtig</h4><b${P('answer', '').length > 20 ? ' class="long"' : ''}>${esc(P('answer', DEMO.answer || hint.replace(/^Antwort:\s*/, '') || '—'))}</b></div>`;
+
   const BODY = {
-    oneword:()=>termBox('Ein einziges Hinweiswort')+'<div class="hint">'+esc(hint||'Keine Wortteile, keine weiteren Hinweise.')+'</div>',
-    sound:()=>termBox('Geräusch darstellen')+'<div class="hint">'+esc(hint||'Keine Wörter und keine Gesten.')+'</div>',
-    drei: () => termBox('Kategorie') + '<div class="hint">Nenne drei verschiedene passende Antworten, innerhalb eurer vereinbarten Zeit.</div><div class="lines"><div>1.</div><div>2.</div><div>3.</div></div>',
-    rueckwaerts: () => `<div class="term"><small>Wort vorlesen</small><b class="spelling${term.length > 10 ? ' long' : ''}">${spellingWord}</b></div><div class="hint spelling-steps"><ol><li>${q.get('reader') ? esc(q.get('reader')) + ' liest vor. Die Karte bleibt verdeckt.' : 'Lies das Wort vor. Die Karte bleibt verdeckt.'}</li><li>${esc(P('player','Die nächste Person'))} buchstabiert von hinten nach vorn.</li></ol></div><div class="fold spelling"><div class="ans">${esc(P('answer', DEMO.answer))}</div></div>`,
-    merkduell: () => `<div class="sec"><h4>Fünf Wörter einmal vorlesen</h4><ol class="memory-words">${term.split(' · ').map(word => `<li>${esc(word)}</li>`).join('')}</ol></div><div class="hint">${q.get('reader') ? esc(q.get('reader')) + ' liest vor. ' : ''}Karte verdeckt halten. Mindestens drei richtige Wörter in beliebiger Reihenfolge zählen.</div>`,
-    erklaer: () => termBox('Erkläre diesen Begriff') + `<div class="sec"><h4>Diese Wörter sind tabu</h4><ul class="xlist">${P('taboo', DEMO.taboo || '').split('|').filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>`,
-    panto: () => termBox('Stelle dar') + `<div class="pict">${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Kein Wort')}${crossed('M5 9v6h3l5 4V5L8 9z', 'Kein Ton')}${crossed('M4 6h16v12H4zM8 10h8M8 14h5', 'Keine Schrift')}</div>` + `<div class="hint">${esc(hint || 'Nur Gesten und Mimik – dein Team rät.')}</div>`,
-    kritzel: () => termBox('Zeichne') + `<div class="pict">${crossed('M6 18L12 5l6 13M8.5 13h7', 'Buchstaben')}${crossed('M8 6h6l-6 12M16 10v8', 'Zahlen')}${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Sprechen')}</div>` + `<div class="hint">${esc(hint || 'Nur zeichnen – keine Pfeile auf Gegenstände im Raum.')}</div>`,
-    quiz: () => termBox('Frage') + `<div class="hint">Spielleitung liest vor · Aktive Person antwortet.</div><div class="fold"><div class="ans">${esc(P('answer', DEMO.answer || hint.replace(/^Antwort:\s*/, '') || '—'))}</div></div>`,
-    summ: () => termBox('Summe diesen Titel') + `<svg class="staff" viewBox="0 0 200 40"><path d="M0 8h200M0 15h200M0 22h200M0 29h200M0 36h200"/><path d="M40 29a4 3 0 11-8 0 4 3 0 018 0zM40 29V6M90 22a4 3 0 11-8 0 4 3 0 018 0zM90 22V2M140 15a4 3 0 11-8 0 4 3 0 018 0zM140 15V-4"/></svg>` + `<div class="pict">${crossed('M4 6h16v12H4zM8 10h8M8 14h5', 'Kein Text')}${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Kein Titel')}<div><svg viewBox="0 0 24 24"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2"/></svg>Timer</div></div>`,
-    werbin: () => `<div class="forehead"><i class="t"></i><b style="font-size:${foreheadSize}pt">${esc(term)}</b><i class="b"></i></div><div class="hint" style="margin-top:0">Nicht selbst ansehen! An die Stirn halten · nur Ja/Nein-Fragen.</div>`,
-    challenge: () => termBox('Die Challenge') + `<div class="hint">${esc(hint || 'Spielleitung entscheidet bei Gleichstand.')}</div><div class="lines"><div>Aufgabe erfüllt:</div></div>`,
-    reim: () => termBox('Startwort') + `<div class="sec"><h4>Reimkette – 3 gültige Reime für den aktiven Spieler</h4><div class="lines">${[1, 2, 3].map(n => `<div><span>${n}.</span></div>`).join('')}</div></div>`
+    oneword: () => termBox('Bring sie auf dieses Wort') + hintBox('Sag genau ein Hinweiswort. Es darf kein Teil des Begriffs sein.<br>Die anderen raten.'),
+    sound: () => termBox('Mach dieses Geräusch') + hintBox('Nur Geräusche. Keine Wörter, keine Gesten.<br>Die anderen raten.'),
+    drei: () => termBox('Kategorie laut vorlesen') + hintBox('Zeit starten, dann drei passende Beispiele nennen. Aufschreiben musst du nichts.<br>Die anderen passen auf, ob alles stimmt.'),
+    rueckwaerts: () => `<div class="term"><small>Wort vorlesen</small><b class="spelling${term.length > 10 ? ' long' : ''}">${spellingWord}</b></div>` + solution + stepBox(`${holder} liest vor. ${active} schaut nicht auf die Karte.`, 'Zeit starten.', `${active} buchstabiert von hinten nach vorn.`),
+    merkduell: () => `<div class="sec"><h4>Fünf Wörter einmal vorlesen</h4><ol class="memory-words">${term.split(' · ').map(word => `<li>${esc(word)}</li>`).join('')}</ol></div>` + stepBox(`${holder} liest vor. ${active} schaut nicht auf die Karte.`, 'Zeit starten.', `${active} sagt die Wörter auf. Drei richtige reichen, Reihenfolge egal.`),
+    erklaer: () => termBox('Erkläre diesen Begriff') + `<div class="sec"><h4>Diese Wörter sind tabu</h4><ul class="xlist">${P('taboo', DEMO.taboo || '').split('|').filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>` + hintBox('Wortteile sind auch tabu. Die anderen raten.'),
+    panto: () => termBox('Stelle dar') + `<div class="pict">${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Kein Wort')}${crossed('M5 9v6h3l5 4V5L8 9z', 'Kein Ton')}${crossed('M4 6h16v12H4zM8 10h8M8 14h5', 'Keine Schrift')}</div>` + `<div class="hint">${esc(hint || 'Nur Gesten und Mimik – nicht auf Dinge im Raum zeigen. Die anderen raten.')}</div>`,
+    kritzel: () => termBox('Zeichne') + `<div class="pict">${crossed('M6 18L12 5l6 13M8.5 13h7', 'Buchstaben')}${crossed('M8 6h6l-6 12M16 10v8', 'Zahlen')}${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Sprechen')}</div>` + `<div class="hint">${esc(hint || 'Nur zeichnen, nichts sagen. Nicken und Kopfschütteln ist erlaubt. Die anderen raten.')}</div>`,
+    quiz: () => termBox('Frage vorlesen') + solution + stepBox(`${holder} liest vor. ${active} schaut nicht auf die Karte.`, 'Zeit starten.', `Nur ${active} antwortet.`),
+    summ: () => termBox('Summe diesen Titel') + `<svg class="staff" viewBox="0 0 200 40"><path d="M0 8h200M0 15h200M0 22h200M0 29h200M0 36h200"/><path d="M40 29a4 3 0 11-8 0 4 3 0 018 0zM40 29V6M90 22a4 3 0 11-8 0 4 3 0 018 0zM90 22V2M140 15a4 3 0 11-8 0 4 3 0 018 0zM140 15V-4"/></svg>` + `<div class="pict">${crossed('M4 6h16v12H4zM8 10h8M8 14h5', 'Kein Text')}${crossed('M7 9h10M8 14c2 2 6 2 8 0', 'Kein Titel')}${crossed('M12 12a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM6 19a6 6 0 0112 0', 'Kein Sänger')}</div>` + hintBox('Nur summen. Die anderen raten den Titel.'),
+    werbin: () => `<div class="forehead"><i class="t"></i><b style="font-size:${foreheadSize}pt">${esc(term)}</b><i class="b"></i></div><div class="hint" style="margin-top:0">${active} schaut nicht hin! Quer an die Stirn halten. Nur Ja/Nein-Fragen.</div>`,
+    challenge: () => termBox('Die Challenge') + hintBox(esc(hint || 'Die anderen entscheiden, ob es geschafft ist. Mitmachen ist freiwillig.')),
+    reim: () => termBox('Startwort laut vorlesen') + hintBox('Zeit starten, dann drei Wörter nennen, die sich darauf reimen. Aufschreiben musst du nichts.<br>Die anderen passen auf, ob alles stimmt.')
   };
 
   document.getElementById('card').innerHTML = `
@@ -111,7 +112,7 @@
     <div class="game"><svg class="ic" viewBox="0 0 24 24"><path d="${ICON[type] || ICON.erklaer}"/></svg>${esc(gname)}<span class="kind">${kind}</span></div>
     ${(BODY[type] || BODY.erklaer)()}
     <svg class="spark" style="right:9mm;top:27mm" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
-    <div class="foot" ${['quiz','rueckwaerts'].includes(type) ? 'style="margin-top:3mm"' : ''}><span>Runde <b>${esc(P('round', '1'))}</b> · ${type==='rueckwaerts'?'Buchstabiert':'Am Zug'}: <b>${esc(P('player', 'Lisa'))}</b></span><span>${esc(P('event', 'Silvester 2026'))}</span></div>`;
+    <div class="foot"><span>Runde <b>${esc(P('round', '1'))}</b> · ${type==='rueckwaerts'?'Buchstabiert':'Am Zug'}: <b>${esc(P('player', 'Lisa'))}</b></span><span>${esc(P('event', 'Silvester 2026'))}</span></div>`;
 })();
 window.addEventListener('message',e=>{if(e.source===window.parent&&e.data?.type==='partyprint-print')window.print();});
 </script>
