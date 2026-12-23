@@ -27,7 +27,7 @@
     settings: { vaganten: false, extras: false, motion: !reduced, fireworks: true, liveAuto: true, marketAuto: false, previewOnly: false, bingoVerify: false, auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026',
       sndClick: true, sndGame: true, sndAlarm: true, sndCountdown: true, sndMidnight: true, music: false, musicVolume: 'low',
       alerts: true, shake: true, flash: true, homeCount: true, homeLive: true,
-      raffle: true, raffleAuto: true, bingo: true, custom: true, classicMarket: true, cooldown: true, autoNews: true, autoTrade: true,
+      raffle: false, raffleAuto: true, bingo: true, custom: true, classicMarket: true, cooldown: true, autoNews: true, autoTrade: true,
       vagWrong: true, riskLoss: true, duelLoss: true, auctionBlank: true, autoLoss: false },
     classic: {
       gameId: 'erklaer', mode: 'single',
@@ -2043,11 +2043,11 @@
     $('#settings .set-body').scrollTop = 0;
   }
   /* Vorlagen schalten nur, was mitspielt. Strafen und alles andere bleiben, wie sie sind. */
-  const PLAY = { raffle: true, bingo: true, custom: true, classicMarket: true };
+  const PLAY = { bingo: true, custom: true, classicMarket: true };
   const PRESETS = {
-    ruhig: { ...PLAY, vaganten: false, extras: false, marketAuto: false },
-    normal: { ...PLAY, vaganten: false, extras: true, marketAuto: false },
-    voll: { ...PLAY, vaganten: true, extras: true, marketAuto: true, autoNews: true, autoTrade: true, liveAuto: true }
+    ruhig: { ...PLAY, raffle: false, vaganten: false, extras: false, marketAuto: false },
+    normal: { ...PLAY, raffle: true, vaganten: false, extras: true, marketAuto: false },
+    voll: { ...PLAY, raffle: true, vaganten: true, extras: true, marketAuto: true, autoNews: true, autoTrade: true, liveAuto: true }
   };
   function applyPreset(el) {
     Object.assign(S.settings, PRESETS[el.dataset.v]);

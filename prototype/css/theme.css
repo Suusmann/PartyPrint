@@ -389,3 +389,5 @@ body.tv .stock.is-first { box-shadow: 0 0 0 2px rgba(247, 197, 72, .7), 0 30px 8
 @media (max-width: 1100px) { .set-grid { columns: 1; } .set-page { grid-template-columns: 200px minmax(0, 1fr); } }
 /* Druckaufträge öffnen sich auch über den Einstellungen */
 #queue { z-index: 55; }
+/* Kleine Fenster: drei Schalter und „Spieler“ in einer Zeile */
+@media (max-width: 1150px) { .home-extras .switch-row small { display: none; } .home-extras .switch-row { gap: 10px; } }
