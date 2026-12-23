@@ -254,3 +254,24 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
  assert.throws(()=>E.refillItems(packs,pool.slice(0,40),Math.random,{count:10,levels:[1,2,3,4,5]}),/keine neuen Missionen/);
  console.log('PASS: Enttarnt an der Börse (Code geht an den Enttarner, keine Sperre, nicht selbst), Nachschub ohne doppelte Missionen.');
 }
+/* Abschaltbare Strafen: Aus heißt, niemand verliert etwas. */
+{
+ const stocks=[{id:'a',name:'A',joined:0},{id:'b',name:'B',joined:0}],base=[{at:1,agent:'a',pct:10},{at:1,agent:'b',pct:10}],now=1e9;
+ let seed=11;const rng=()=>(seed=(seed*16807)%2147483647)/2147483647,saved={...E.RULES};
+ const news={up:['{n} hoch'],down:['{n} runter'],market:[['Crash',[-15,-5]],['Rakete',[4,8]]]};
+ const sweep=()=>{const seen={risk:[],auction:[],news:[],trade:[]};let past=[...base];
+  for(let i=0;i<400;i++){
+   const r=E.riskOutcome({d:3},rng);seen.risk.push(r.own,r.all);
+   seen.auction.push(E.auctionFactor(rng));
+   const n=E.marketNews(stocks,past,news,now+i,rng);past.push(n);seen.news.push(n.pct);
+   const t=E.marketTrade(stocks,base,now,rng);if(t)seen.trade.push(t.pct);
+  }return seen;};
+ for(const k in E.RULES)E.RULES[k]=true;
+ const hard=sweep();for(const k of ['risk','news','trade'])assert.ok(hard[k].some(v=>v<0),k);assert.ok(hard.auction.includes(0));
+ const duel=E.startLive('duel',stocks,base,['x'],now,rng);assert.equal(E.duelResult(duel,'a',stocks,base,now).events[1].pct,-3);
+ for(const k in E.RULES)E.RULES[k]=false;
+ const soft=sweep();for(const k of ['risk','news','trade']){assert.ok(soft[k].length);assert.ok(soft[k].every(v=>v>=0),k);}assert.ok(!soft.auction.includes(0));
+ const d=E.duelResult(duel,'a',stocks,[],now);assert.deepEqual(d.events.map(e=>e.pct),[3,0]);
+ Object.assign(E.RULES,saved);
+ console.log('PASS: Alle Strafen einzeln abschaltbar, ohne Strafen verliert niemand Geld.');
+}

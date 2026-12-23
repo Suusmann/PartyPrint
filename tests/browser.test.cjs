@@ -346,6 +346,7 @@ async function checkNight(browser) {
   assert.deepEqual((await state()).vag.missions, packs);
 
   await click('open-settings');
+  await page.locator('#settings [data-tab="abend"]').click();
   await click('reset-app');
   await route('menu');
   assert.equal((await state()).bingo.players.length, 0);
@@ -408,7 +409,8 @@ async function checkMarketControls(browser) {
     assert.match(await ticker(page).textContent(), /ABC-123 kauft Anteile von Lea/);
 
     await page.locator('#btnSettings').click();
-    await page.locator('[data-set="marketAuto"]').uncheck();
+    await page.locator('#settings [data-tab="modi"]').click();
+    await page.locator('#settings [data-set="marketAuto"]').uncheck();
     await ticker(page).waitFor({ state: 'hidden' });
     await ticker(tv).waitFor({ state: 'hidden' });
     assert.equal(await ticker(tv).textContent(), '');
@@ -544,6 +546,7 @@ async function checkPreviewBingo(browser) {
     const verifyBingo = page.locator('[data-set="bingoVerify"]');
     assert.equal(await mode.isChecked(), false);
     assert.equal(await verifyBingo.isChecked(), false);
+    await page.locator('#settings [data-tab="drucker"]').click();
     await mode.check();
     await page.locator('#settings button[data-action="close-settings"]').click();
     for (const name of ['Paul', 'Susan']) {
@@ -576,6 +579,7 @@ async function checkPreviewBingo(browser) {
     await redeem(first[0].code);
     assert.equal((await state()).market.events.length, 1);
     await page.locator('#btnSettings').click();
+    await page.locator('#settings [data-tab="modi"]').click();
     await verifyBingo.check();
     await page.locator('#settings button[data-action="close-settings"]').click();
     await redeem(first[1].code);
@@ -599,6 +603,7 @@ async function checkPreviewBingo(browser) {
     assert.equal(await page.frameLocator('#printFrame').locator('#points').textContent(), '127,40');
     await closePreview();
     await page.locator('#btnSettings').click();
+    await page.locator('#settings [data-tab="drucker"]').click();
     await mode.uncheck();
     await page.locator('#settings button[data-action="close-settings"]').click();
     await go('bingo');
@@ -610,6 +615,93 @@ async function checkPreviewBingo(browser) {
   } finally {
     await page.close();
   }
+}
+
+/* Einstellungsseite: Bereiche, Abhängigkeiten, Strafen, Modi und Töne wirken wirklich. */
+async function checkSettings(browser) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'Europe/Berlin' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(7000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('dialog', dialog => dialog.accept());
+  const settings = () => page.evaluate(() => JSON.parse(localStorage.getItem('pp.settings')));
+  const rules = () => page.evaluate(() => ({ ...PP_ENGINE.RULES }));
+  const row = key => page.locator(`#settings label:has([data-set="${key}"])`);
+  const tab = async key => { await page.locator(`#settings [data-tab="${key}"]`).click(); await page.locator(`#settings [data-pane="${key}"]`).waitFor(); };
+  /* Zählt, wie viele Töne die Web-Audio-Schnittstelle wirklich startet. */
+  await context.addInitScript(() => {
+    window.tones = 0; const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...a) { window.tones++; return start.apply(this, a); };
+  });
+  const tones = async act => { const n = await page.evaluate(() => window.tones); await act(); return await page.evaluate(() => window.tones) - n; };
+  try {
+    await page.goto(app + '?motion=0#menu');
+    assert.equal(await page.locator('.brand-mini .app-version').textContent(), require('node:fs').readFileSync(path.join(__dirname, '../WindowsHost/PartyPrint.Windows.csproj'), 'utf8').match(/<Version>(.*?)</)[1]);
+    await page.locator('#btnSettings').click();
+    for (const key of ['anzeige', 'sound', 'modi', 'drucker', 'abend']) { await tab(key); assert.equal(await page.locator('#settings [data-pane]:visible').count(), 1); }
+    /* Anzeige */
+    await tab('anzeige');
+    await row('homeCount').click(); await row('homeLive').click();
+    assert.equal(await page.locator('html.no-home-count.no-home-live').count(), 1);
+    /* Töne: Gruppe aus = still, Hauptschalter aus = alles still, Probe geht trotzdem */
+    await tab('sound');
+    const nav = page.locator('#settings [data-tab="sound"]');
+    assert.ok(await tones(() => nav.click()) > 0, 'Klick hörbar');
+    await row('sndClick').click();
+    assert.equal(await tones(() => nav.click()), 0);
+    await row('sndAlarm').click();
+    assert.equal(await tones(() => page.evaluate(() => PP_SOUND.play('gong'))), 0);
+    assert.ok(await tones(() => page.locator('#settings [data-sound="gong"]').click()) > 0, 'Probe hörbar');
+    await row('sndAlarm').click();
+    assert.ok(await tones(() => page.evaluate(() => PP_SOUND.play('gong'))) > 0);
+    await row('music').click();
+    assert.equal(await page.evaluate(() => PP_SOUND.music), true);
+    await row('sound').click();
+    assert.equal(await page.evaluate(() => PP_SOUND.music), false);
+    assert.equal(await tones(() => page.evaluate(() => ['cash', 'gong', 'tick', 'midnight'].forEach(x => PP_SOUND.play(x)))), 0);
+    assert.ok(await page.locator('#settings [data-set="sndMidnight"]').isDisabled());
+    await row('sound').click();
+    /* Strafen: Standard, alle an, alle aus */
+    await tab('modi');
+    assert.deepEqual(await rules(), { riskLoss: true, duelLoss: true, auctionBlank: true, autoLoss: false });
+    await page.locator('#penaltySeg [data-v="on"]').click();
+    assert.ok(Object.values(await rules()).every(Boolean));
+    await page.locator('#penaltySeg [data-v="off"]').click();
+    assert.ok(Object.values(await rules()).every(v => !v));
+    assert.equal((await settings()).vagWrong, false);
+    assert.match(await page.locator('#penaltyState').textContent(), /Keine Strafen/);
+    /* Abhängige Schalter */
+    assert.ok(await page.locator('#settings [data-set="duelLoss"]').isDisabled());
+    await row('extras').click();
+    assert.ok(await page.locator('#settings [data-set="duelLoss"]').isEnabled());
+    assert.ok(await page.locator('#settings [data-set="autoNews"]').isDisabled());
+    await row('marketAuto').click();
+    assert.ok(await page.locator('#settings [data-set="autoNews"]').isEnabled());
+    await row('cooldown').click();
+    assert.equal(await page.evaluate(() => PP_ENGINE.MARKET.cooldown), 0);
+    /* Vaganten-Regeln landen im Setup und auf der Karte */
+    await row('vaganten').click();
+    await page.locator('#settings label:has([data-vag="risk"])').click();
+    /* Modi ausblenden */
+    await row('bingo').click(); await row('custom').click();
+    await page.locator('#settings [data-action="close-settings"]').click();
+    assert.equal(await page.locator('.bingo-only:visible, .custom-only:visible').count(), 0);
+    await page.evaluate(() => { location.hash = 'bingo'; });
+    await page.locator('.view[data-view="menu"].active').waitFor();
+    await page.locator('.world-vag').click();
+    await page.locator('.view[data-view="vag-setup"].active').waitFor();
+    assert.ok(await page.locator('#vagRisk').isChecked());
+    await page.reload();
+    assert.equal((await settings()).bingo, false);
+    /* Zurück auf Standard */
+    await page.locator('#btnSettings').click(); await tab('abend');
+    await page.locator('#settings [data-action="reset-settings"]').click();
+    const after = await settings();
+    assert.ok(after.bingo && after.custom && after.cooldown && after.sndClick && !after.extras && !after.vaganten && !after.music);
+    assert.deepEqual(errors, []);
+    console.log('PASS: Einstellungsseite mit fünf Bereichen, Töne, Strafen, Modi, Abhängigkeiten und Standardwerte.');
+  } finally { await context.close(); }
 }
 
 /* Ruhiger Abend: Vaganten und Börsen-Extras sind aus, Classic, Bingo und Börse hängen trotzdem zusammen. */
@@ -648,7 +740,8 @@ async function checkOptional(browser) {
     const packs = (await state()).vag.missions, code = packs[0].items[0].code;
     /* Aus: Missionen bleiben gespeichert, Codes zählen nicht, die Börse hat kein Ende */
     await page.locator('#btnSettings').click();
-    await page.locator('#settings label', { hasText: 'Vaganten' }).first().click();
+    await page.locator('#settings [data-tab="modi"]').click();
+    await page.locator('#settings label', { hasText: 'Vaganten mitspielen' }).click();
     await page.locator('#settings button[data-action="close-settings"]').click();
     await route('menu');
     assert.deepEqual((await state()).vag.missions, packs);
@@ -706,8 +799,8 @@ async function checkOptional(browser) {
   } finally { await context.close(); }
 }
 
-/* PARTYPRINT_ONLY=night|bingo|custom|market|optional startet nur einen Teil, damit die Teile gleichzeitig laufen können. */
-const PARTS = { bingo: checkPreviewBingo, custom: checkCustomGame, market: checkMarketControls, optional: checkOptional, night: checkNight };
+/* PARTYPRINT_ONLY=night|bingo|custom|market|optional|settings startet nur einen Teil, damit die Teile gleichzeitig laufen können. */
+const PARTS = { bingo: checkPreviewBingo, custom: checkCustomGame, market: checkMarketControls, optional: checkOptional, settings: checkSettings, night: checkNight };
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, headless: true });
   try {

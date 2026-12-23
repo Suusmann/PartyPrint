@@ -3,8 +3,11 @@
    Struktur ist so gewählt, dass sie 1:1 als JSON/C#-Records übernommen werden kann.
    ========================================================================== */
 window.PP_DATA = {
+  /* Dieselbe Nummer wie in WindowsHost/PartyPrint.Windows.csproj (tests/browser.test.cjs prüft das). */
+  version: '3.4.0',
   icons: {
     speech: 'M4 5h16v10H9l-5 4z',
+    note: 'M9 18V6l11-2v12M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z',
     hand: 'M8 13V5.5a1.5 1.5 0 013 0V11m0-6.5a1.5 1.5 0 013 0V11m0-5a1.5 1.5 0 013 0v7c0 4-2.5 7-6.5 7S5 17 5 14v-2a1.5 1.5 0 013 0',
     pencil: 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3',
     bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',

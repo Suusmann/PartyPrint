@@ -115,8 +115,14 @@ function markRisk(items,rng=Math.random,count=2){
  const open=shuffled(items.map((m,i)=>i).filter(i=>items[i].d<6),rng).slice(0,count);
  return items.map((m,i)=>open.includes(i)?{...m,risk:true}:m);
 }
+/* Strafen, einzeln abschaltbar (Einstellungen → Spielmodi). Aus heißt: Niemand verliert dadurch Geld. */
+const RULES={riskLoss:true,duelLoss:true,auctionBlank:true,autoLoss:true};
 function riskOutcome(mission,rng=Math.random){
  const base=missionPct(mission),roll=rng(),span=(lo,hi)=>lo+Math.round(rng()*(hi-lo));
+ if(!RULES.riskLoss){
+  if(roll<.35)return {kind:'win',own:base*2,all:0,text:'Risiko geglückt: {n} räumt ab.'};
+  if(roll<.85)return {kind:'safe',own:base,all:0,text:'Kein Volltreffer, aber auch kein Verlust: {n} bekommt den normalen Gewinn.'};
+ }
  if(roll<.35)return {kind:'win',own:base*2,all:-1,text:'Risiko geglückt: {n} räumt ab, der Rest der Börse wackelt.'};
  if(roll<.6)return {kind:'crash',own:0,all:-span(2,5),text:'Börsencrash! {n} hat zu hoch gepokert, alle Kurse fallen.'};
  if(roll<.85)return {kind:'fall',own:-span(3,6),all:0,text:'Risiko geplatzt: Die Aktie von {n} stürzt ab.'};
@@ -189,7 +195,7 @@ function pickDuel(stocks,events,rng=Math.random){
  const a=order[0],b=order.slice(1).find(s=>!(last.has(a.id)&&last.has(s.id)))||order[1];
  return [a.id,b.id];
 }
-function auctionFactor(rng=Math.random){let r=rng();for(const [f,p] of LIVE.factors){if(r<p)return f;r-=p;}return 1;}
+function auctionFactor(rng=Math.random){let r=rng();for(const [f,p] of LIVE.factors){if(r<p)return f||(RULES.auctionBlank?0:1);r-=p;}return 1;}
 const auctionLimit=()=>LIVE.maxBid;
 /* Auktion: ein Umschlag, der das Gebot ×0, ×1, ×2 oder ×3 zurückgibt. */
 function startLive(kind,stocks,events,games,now,rng=Math.random,sealed=false){
@@ -198,14 +204,15 @@ function startLive(kind,stocks,events,games,now,rng=Math.random,sealed=false){
   return {id,kind,start:now,end:now+LIVE.duelMs,a:pair[0],b:pair[1],game:games[Math.floor(rng()*games.length)]};}
  return {id,kind,start:now,end:now+(sealed?LIVE.sealedMs:LIVE.auctionMs),...(sealed?{sealed:true,bids:{}}:{}),factor:auctionFactor(rng)};
 }
-/* Duell: Der Gewinner bekommt feste 3 € vom Verlierer (höchstens, was der Verlierer hat). */
+/* Duell: Der Gewinner bekommt feste 3 € vom Verlierer (höchstens, was der Verlierer hat).
+   Ohne Strafe (RULES.duelLoss aus) bekommt er immer 3 €, und der Verlierer behält sein Geld. */
 function duelResult(live,winner,stocks,events,now){
  if(winner!==live.a&&winner!==live.b)return {error:'player'};
  const loser=winner===live.a?live.b:live.a,pl=stockPrice(stocks,events,loser,now);
- const stake=round2(Math.max(0,Math.min(LIVE.duelStake,pl-MARKET.floor))),name=id=>stocks.find(s=>s.id===id)?.name||id;
- const text=`${name(winner)} gewinnt das Duell gegen ${name(loser)}: ${euro(stake)} wandern rüber.`;
+ const stake=RULES.duelLoss?round2(Math.max(0,Math.min(LIVE.duelStake,pl-MARKET.floor))):LIVE.duelStake,name=id=>stocks.find(s=>s.id===id)?.name||id;
+ const text=`${name(winner)} gewinnt das Duell gegen ${name(loser)}: ${RULES.duelLoss?`${euro(stake)} wandern rüber`:`+${euro(stake)}, niemand verliert etwas`}.`;
  return {stake,events:[{at:now,type:'duel',outcome:'win',lead:true,grp:live.id,agent:winner,pct:stake,euro:stake,text},
-  {at:now,type:'duel',outcome:'loss',grp:live.id,agent:loser,pct:-stake,euro:-stake,text}]};
+  {at:now,type:'duel',outcome:'loss',grp:live.id,agent:loser,pct:RULES.duelLoss?-stake:0,euro:RULES.duelLoss?-stake:0,text}]};
 }
 /* Kein Duell, keine Strafe: Der Eintrag bucht 0 € und merkt sich nur das Paar, damit nicht sofort dieselben zwei gefragt werden. */
 const duelSkipped=e=>e.type==='duel'&&(e.outcome==='timeout'||e.outcome==='declined')&&!e.pct;
@@ -268,7 +275,7 @@ function marketTrade(stocks,events,now,rng=Math.random,live=null,cap=TRADE.cap){
  let buy=.5-n/(cap*2)*.8;
  if(rank===1)buy-=.15;if(rank===stocks.length)buy+=.15;
  buy=Math.min(.9,Math.max(.1,buy));
- const dir=rng()<buy?1:-1;
+ const dir=rng()<buy||!RULES.autoLoss?1:-1;
  const joined=s.joined??0;
  const price=bookedPrice(s.id,events,now,joined);
  const earned=bookedPrice(s.id,events.filter(e=>e.type!=='trade'),now,joined);
@@ -320,13 +327,13 @@ function leaveMarket(market,mode){
 function marketNews(packs,events,news,now,rng=Math.random){
  const past=events.filter(e=>e.type==='news'),pick=list=>list[Math.floor(rng()*list.length)];
  const fresh=(list,text)=>{const seen=past.map(e=>e.key),left=list.filter(x=>!seen.includes(text(x)));return pick(left.length?left:list);};
- if(past.length%3===2||packs.length<2){const [text,v]=fresh(news.market,x=>x[0]),pct=Array.isArray(v)?v[0]+Math.round(rng()*(v[1]-v[0])):v;return {at:now,type:'news',agent:null,key:text,text,pct};}
+ if(past.length%3===2||packs.length<2){const [text,v]=fresh(RULES.autoLoss?news.market:news.market.filter(x=>[].concat(x[1]).every(n=>n>0)),x=>x[0]),pct=Array.isArray(v)?v[0]+Math.round(rng()*(v[1]-v[0])):v;return {at:now,type:'news',agent:null,key:text,text,pct};}
  const own=id=>past.filter(e=>e.agent===id),least=Math.min(...packs.map(p=>own(p.id).length));
  const pack=pick(packs.filter(p=>own(p.id).length===least)),last=own(pack.id);
  const open=last.length%2?last[last.length-1]:null;
- const up=open?open.pct<0:rng()<.5,key=fresh(up?news.up:news.down,x=>x);
+ const up=!RULES.autoLoss||(open?open.pct<0:rng()<.5),key=fresh(up?news.up:news.down,x=>x);
  const size=open?Math.abs(open.pct):pick([2,3,5]);
  return {at:now,type:'news',agent:pack.id,key,text:key.replace('{n}',pack.name),pct:up?size:-size};
 }
-return {NOISE,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,duelSkipped,auctionLimit,auctionResult,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,refillItems,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
+return {NOISE,RULES,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,duelSkipped,auctionLimit,auctionResult,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,refillItems,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
 });

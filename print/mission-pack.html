@@ -106,7 +106,7 @@
   function renderPack(name,code,m,only){
   const end = new Date(q.get('end') || '2027-01-01T00:00');
   const endD = end.toLocaleDateString('de-DE'), endT = end.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-  const expose = q.get('expose') === '1';
+  const expose = q.get('expose') === '1', wrong = q.get('wrong') !== '0', loss = q.get('loss') !== '0';
   const n = m.length, pad = x => String(x).padStart(2, '0');
   const stages = new Set(m.map(x => x.d)).size;
   const caseNo = 'VG-' + end.getFullYear() + '-' + (name.toUpperCase().replace(/[^A-ZÄÖÜ]/g, '').slice(0, 3) || 'AGT');
@@ -129,14 +129,14 @@
       <li><b>1</b><span>Jede Karte ist ein geheimer Auftrag. Zeig sie niemandem.</span></li>
       <li><b>2</b><span>Auftrag geschafft? Sofort Karte aufdecken, Mitspielern zeigen und ankreuzen. Erst dann zählt er.</span></li>
       <li><b>3</b><span><strong>Enttarnen:</strong> Verhält sich jemand verdächtig? Ruf „Enttarnt!“ und sag, was die Person gerade erreichen will.</span></li>
-      <li><b>4</b><span><strong>Stimmt es,</strong> gibt sie dir die Karte. Ihr Auftrag ist verloren, Punkte und Börsencode gehören dir. <strong>Stimmt es nicht,</strong> verlierst du 1 Punkt: Mach unten einen Strich.</span></li>
+      <li><b>4</b><span><strong>Stimmt es,</strong> gibt sie dir die Karte. Ihr Auftrag ist verloren, Punkte und Börsencode gehören dir. <strong>Stimmt es nicht,</strong> ${wrong ? 'verlierst du 1 Punkt: Mach unten einen Strich.' : 'passiert nichts.'}</span></li>
       <li><b>5</b><span>Nach Missionsende alle Karten der Spielleitung zeigen.</span></li>` : `
       <li><b>1</b><span>Jede Karte = eine geheime Mission. Bis zur Erfüllung geheim halten.</span></li>
       <li><b>2</b><span>Erfülle die Mission so, dass keiner etwas merkt.</span></li>
       <li><b>3</b><span>Erfüllt? Sofort Karte aufdecken, Mitspielern zeigen und ankreuzen.</span></li>
       <li><b>4</b><span>Nach Missionsende alle Karten der Spielleitung zeigen.</span></li>`}
     </ol>
-    ${expose ? '<div class="tally"><span>Falsch verdächtigt (Striche)</span><i></i></div>' : ''}
+    ${expose && wrong ? '<div class="tally"><span>Falsch verdächtigt (Striche)</span><i></i></div>' : ''}
     <div class="cover-foot"><div class="barcode"></div><span class="tiny">Nicht weitergeben</span></div>
   </div>`;
 
@@ -147,7 +147,7 @@
         ${EYE.replace('class="eye"', 'class="eye" style="position:static;width:14mm;height:14mm"')}
         <div class="stamp" style="font-size:8.5pt;transform:rotate(-5deg)">${x.d === 6 ? 'Hardcore' : x.risk ? 'Risiko' : 'Top Secret'}</div></div>
       <div class="order"><p class="${cls}">${esc(x.t)}</p></div>
-      ${x.risk ? '<div class="risk"><b>!</b><span><strong>Börsenrisiko</strong>Beim Einlösen entscheidet der Zufall: Kurs hoch oder Crash für alle. Einlösen ist freiwillig.</span></div>' : ''}
+      ${x.risk ? `<div class="risk"><b>!</b><span><strong>Börsenrisiko</strong>Beim Einlösen entscheidet der Zufall: ${loss ? 'Kurs hoch oder Crash für alle. Einlösen ist freiwillig.' : 'doppelter Gewinn oder normaler Gewinn.'}</span></div>` : ''}
       <div class="meta${x.code ? ' with-code' : ''}"><div><small>Schwierigkeit</small>${x.d === 6 ? '<b>HARDCORE</b>' : `<span class="stars">${'★'.repeat(x.d)}${'☆'.repeat(5 - x.d)}</span>`}</div><div><small>Belohnung</small><b>${x.d === 6 ? 10 : x.d} ${x.d === 1 ? 'Punkt' : 'Punkte'}</b></div>${x.code ? `<div><small>Börsencode</small><b class="mono">${esc(x.code)}</b></div>` : ''}</div>
       <div class="meta" style="margin-top:2mm"><div><small>Agent:in</small><b>${esc(name)}</b></div><div><small>Deckname</small><b class="mono" style="font-size:9.5pt">${esc(code).toUpperCase()}</b></div></div>
       <div class="done"><div class="box"></div><div class="sig">Erfüllt · Uhrzeit: ________</div></div>

@@ -22,6 +22,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        if (typeof(MainWindow).Assembly.GetName().Version is { } version) Title = $"PartyPrint {version.ToString(3)}";
         // Nie höher oder breiter als der Platz über der Taskleiste; sonst verschwindet die untere Knopfreihe.
         var work = SystemParameters.WorkArea;
         Width = Math.Min(Width, work.Width);

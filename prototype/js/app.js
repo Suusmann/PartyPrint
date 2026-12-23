@@ -24,7 +24,11 @@
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const defaultState = () => ({
-    settings: { vaganten: false, extras: false, motion: !reduced, fireworks: true, liveAuto: true, marketAuto: false, previewOnly: false, bingoVerify: false, auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026' },
+    settings: { vaganten: false, extras: false, motion: !reduced, fireworks: true, liveAuto: true, marketAuto: false, previewOnly: false, bingoVerify: false, auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026',
+      sndClick: true, sndGame: true, sndAlarm: true, sndCountdown: true, sndMidnight: true, music: false, musicVolume: 'low',
+      alerts: true, shake: true, flash: true, homeCount: true, homeLive: true,
+      bingo: true, custom: true, classicMarket: true, cooldown: true, autoNews: true, autoTrade: true,
+      vagWrong: true, riskLoss: true, duelLoss: true, auctionBlank: true, autoLoss: false },
     classic: {
       gameId: 'erklaer', mode: 'single',
       players: D.classicPlayers.map((n, i) => ({ id: 'p' + i, name: n, tone: TONES[i % 6] })),
@@ -44,10 +48,15 @@
   /* Dazuschaltbar: Vaganten und Börsen-Extras. Ausgeschaltet zählen sie nirgends mit, der Spielstand bleibt aber erhalten. */
   const vagPacks = () => S.settings.vaganten ? S.vag.missions || [] : [];
   const autoOn = () => S.settings.extras && S.settings.marketAuto;
+  const modeOff = v => (v.startsWith('vag-') && !S.settings.vaganten) || (v.startsWith('bingo') && !S.settings.bingo) || (v === 'custom-game' && !S.settings.custom);
   function applyModes() {
     const root = document.documentElement.classList;
     root.toggle('no-vag', !S.settings.vaganten); root.toggle('no-extras', !S.settings.extras);
+    root.toggle('no-bingo', !S.settings.bingo); root.toggle('no-custom', !S.settings.custom);
+    root.toggle('no-home-count', !S.settings.homeCount); root.toggle('no-home-live', !S.settings.homeLive);
     E.NOISE.on = !!autoOn();
+    for (const k of Object.keys(E.RULES)) E.RULES[k] = S.settings[k] !== false;
+    E.MARKET.cooldown = S.settings.cooldown ? 5 * 60000 : 0;
   }
   const SESSION_KEY='pp.session.v3';
   /* Fernseher-Fenster: zeigt nur die Börse, liest den Spielstand mit und speichert selbst nie etwas. */
@@ -106,7 +115,7 @@
     if(v==='classic-setup'&&S.classic.started&&!S.classic.finished)v='classic-play';
     if(v==='classic-play'&&isMole())v='classic-mole';
     else if(v==='classic-mole'&&!isMole())v='classic-play';
-    if (v.startsWith('vag-') && !S.settings.vaganten) v = 'menu';
+    if (modeOff(v)) v = 'menu';
     if ((v==='vag-dash'||v==='vag-eval')&&(!S.vag.missions||S.vag.missions.length<2)) v='vag-setup';
     if(v==='vag-eval'&&Date.now()<new Date(S.vag.end).getTime())v='vag-dash';
     if((v==='classic-play'||v==='classic-mole'||v==='classic-scores')&&!S.classic.started)v='classic-setup';
@@ -147,7 +156,7 @@
     const t = $('#toast'); t.innerHTML = icon(ic) + esc(msg); t.classList.add('show');
     clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600);
   }
-  function flash(kind) { const f = document.createElement('div'); f.className = 'flash ' + kind; document.body.appendChild(f); setTimeout(() => f.remove(), 650); }
+  function flash(kind) { if (!S.settings.flash) return; const f = document.createElement('div'); f.className = 'flash ' + kind; document.body.appendChild(f); setTimeout(() => f.remove(), 650); }
   function bump(el) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
   const getPath = p => p.split('.').reduce((o, k) => o[k], S.classic.hasOwnProperty(p) ? S.classic : S);
   function setPath(p, v) { if (S.classic.hasOwnProperty(p)) { S.classic[p] = v; return; } const ks = p.split('.'); const last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; }
@@ -449,7 +458,7 @@
       if (!t.running) return;
       const now = performance.now();
       t.left -= (now - t.last) / 1000; t.last = now;
-      if (t.left <= 0) { t.left = 0; stopTimer(); updateTimer(); persist(); flash('bad'); toast('Zeit abgelaufen!', 'clock'); return; }
+      if (t.left <= 0) { t.left = 0; stopTimer(); updateTimer(); persist(); flash('bad'); PP_SOUND.play('timeup'); toast('Zeit abgelaufen!', 'clock'); return; }
       updateTimer(); t.raf = setTimeout(loop, 100);
     };
     t.raf = setTimeout(loop, 100); updateTimer();
@@ -675,9 +684,9 @@
       <li><b>Unauffällig erfüllen.</b> Geschafft? Deck die Karte sofort auf, zeig sie den anderen und kreuz sie an. Erst dann zählt sie.</li>
       ${expose ? `<li><b>Andere enttarnen.</b> Verhält sich jemand verdächtig? Ruf „Enttarnt!“ und sag, was die Person gerade erreichen will.
         <ul><li><b class="ok">Stimmt es,</b> muss sie dir die Karte geben. Ihre Mission ist verloren, du bekommst die Punkte. An der Börse tippst du ihren Code ein und drückst „Enttarnt“: Das Geld der Mission geht an dich.</li>
-        <li><b class="bad">Stimmt es nicht,</b> verlierst du 1 Punkt. Mach einen Strich auf deiner Agentenkarte.</li></ul></li>
+        <li><b class="bad">Stimmt es nicht,</b> ${S.settings.vagWrong ? 'verlierst du 1 Punkt. Mach einen Strich auf deiner Agentenkarte.' : 'passiert nichts. Das Spiel geht einfach weiter.'}</li></ul></li>
       <li><b>Ehrlich bleiben.</b> Der genaue Wortlaut ist egal. Trifft jemand den Kern deiner Mission, musst du es zugeben.</li>` : ''}
-      ${risk ? `<li><b>Risiko oder nicht?</b> Zwei deiner Karten tragen den Stempel „Risiko“. Ihr Börsencode ist eine Wette: Dein Kurs kann doppelt steigen, aber auch abstürzen oder die ganze Börse crashen. Du entscheidest, ob du ihn einlöst.</li>` : ''}
+      ${risk ? `<li><b>Risiko oder nicht?</b> Zwei deiner Karten tragen den Stempel „Risiko“. Ihr Börsencode ist eine Wette: ${S.settings.riskLoss ? 'Dein Kurs kann doppelt steigen, aber auch abstürzen oder die ganze Börse crashen.' : 'Mit Glück gibt es das Doppelte, sonst den normalen Gewinn.'} Du entscheidest, ob du ihn einlöst.</li>` : ''}
       <li><b>Auswerten.</b> Ende ist um ${time}. Dann kommen alle Karten auf den Tisch.</li>
     </ol>
     ${expose ? '<p class="briefing-example"><b>Beispiel:</b> Nico klopft dauernd auf den Tisch. Lisa ruft: „Enttarnt! Du willst, dass jemand mittrommelt!“ Es stimmt. Nico zeigt die Karte und Lisa bekommt die Punkte.</p>' : ''}
@@ -817,7 +826,7 @@
     next(); S.vag.tick = setInterval(next, 6000);
   }
 
-  const agentTotals = () => E.agentTotals(S.vag.missions, S.vag.results, S.vag.expose ? S.vag.caught : {}, S.vag.expose ? S.vag.wrong : {});
+  const agentTotals = () => E.agentTotals(S.vag.missions, S.vag.results, S.vag.expose ? S.vag.caught : {}, S.vag.expose && S.settings.vagWrong ? S.vag.wrong : {});
   function setCaught(agent, index, by) {
     const caught = S.vag.caught[agent] ||= {};
     if (by) { caught[index] = by; S.vag.results[agent] = (S.vag.results[agent] || []).filter(i => i !== index); }
@@ -840,7 +849,7 @@
           <span class="box">${icon('check')}</span><p>${esc(m.t)}</p>
           ${m.d === 6 ? '<span class="hard-tag">Hardcore</span>' : `<span class="stars">${[1, 2, 3, 4, 5].map(k => `<svg class="ic${k > m.d ? ' off' : ''}" viewBox="0 0 24 24"><path d="${D.icons.star}"/></svg>`).join('')}</span>`}
           ${expose ? `<label class="caught-by" data-action="ignore">Enttarnt von <select data-caught="${p.id}" data-j="${j}" aria-label="Mission ${j + 1} von ${esc(p.name)} enttarnt von"><option value="">niemandem</option>${packs.filter(o => o.id !== p.id).map(o => `<option value="${o.id}"${caught[j] === o.id ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>` : ''}</div>`).join('')}
-        ${expose ? `<div class="wrong-row"><span>Falsch verdächtigt<small>Striche auf der Agentenkarte, je −1</small></span><button class="icon-btn" data-action="wrong" data-p="${p.id}" data-d="-1" aria-label="${esc(p.name)}: ein Strich weniger" ${total.wrong ? '' : 'disabled'}>${icon('minus')}</button><output>${total.wrong}</output><button class="icon-btn" data-action="wrong" data-p="${p.id}" data-d="1" aria-label="${esc(p.name)}: ein Strich mehr">${icon('plus')}</button></div>` : ''}
+        ${expose && S.settings.vagWrong ? `<div class="wrong-row"><span>Falsch verdächtigt<small>Striche auf der Agentenkarte, je −1</small></span><button class="icon-btn" data-action="wrong" data-p="${p.id}" data-d="-1" aria-label="${esc(p.name)}: ein Strich weniger" ${total.wrong ? '' : 'disabled'}>${icon('minus')}</button><output>${total.wrong}</output><button class="icon-btn" data-action="wrong" data-p="${p.id}" data-d="1" aria-label="${esc(p.name)}: ein Strich mehr">${icon('plus')}</button></div>` : ''}
       </div>`;
     }).join('');
   }
@@ -1001,7 +1010,7 @@
     const at = Date.now(); if (!pct || at >= marketEnd()) return;
     for (const name of names) S.market.events.push({ at, type, agent: E.stockId(name), pct, text });
   }
-  const marketClassic = (p, points) => moveMarket(marketNames([p]), 'classic', points * E.MARKET.classicPoint, `${p.name} punktet bei ${game().name}.`);
+  const marketClassic = (p, points) => S.settings.classicMarket && moveMarket(marketNames([p]), 'classic', points * E.MARKET.classicPoint, `${p.name} punktet bei ${game().name}.`);
   const clock = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   /* Börsenbeträge sind Euro. Ganze Beträge ohne Nachkommastellen, sonst mit zwei. */
   const signed = v => { const r = Math.round(v * 100) / 100, a = Math.abs(r); return (r > 0 ? '+' : r < 0 ? '−' : '±') + (Number.isInteger(a) ? String(a) : a.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + ' €'; };
@@ -1009,7 +1018,7 @@
   function tickMarket() {
     if (TV) { const raw = localStorage.getItem(SESSION_KEY); if (raw !== tvRaw) { tvRaw = raw; loadSession(); marketAt = 0; } if (current === 'boerse' && !document.hidden && marketDue()) renderMarket(); return; }
     const stocks = S.market.stocks, now = Date.now();
-    if (autoOn() && stocks.length >= 2 && now < marketEnd() && now >= S.market.nextNews) {
+    if (autoOn() && S.settings.autoNews && stocks.length >= 2 && now < marketEnd() && now >= S.market.nextNews) {
       if (S.market.nextNews) {
         const news = E.marketNews(stocks, S.market.events, D.marketNews, now);
         S.market.events.push(news);
@@ -1020,7 +1029,7 @@
     }
     tickLive(now);
     renderMarketShortcut();
-    if (autoOn() && stocks.length >= 2 && now < marketEnd()) {
+    if (autoOn() && S.settings.autoTrade && stocks.length >= 2 && now < marketEnd()) {
       const nextTradeIn = () => E.TRADE.every[0] + Math.random() * (E.TRADE.every[1] - E.TRADE.every[0]);
       if (!S.market.nextTrade) { S.market.nextTrade = now + nextTradeIn(); persist(); }
       else if (now >= S.market.nextTrade) {
@@ -1140,7 +1149,7 @@
     if (arenaKey !== key) {
       arenaKey = key; box.hidden = false; box.className = 'market-arena ' + L.kind;
       const body = (game, note) => `<div class="arena-body"><p class="arena-game">${game}</p><div class="arena-meter"><div class="arena-bar"><i></i></div><span class="arena-time"></span></div><p class="arena-note">${note}</p></div>`;
-      const prize = 'Nur der Höchstbietende zahlt. Der Umschlag gibt sein Gebot ×0, ×1, ×2 oder ×3 zurück.';
+      const prize = 'Nur der Höchstbietende zahlt. Der Umschlag gibt sein Gebot ' + (S.settings.auctionBlank ? '×0, ×1, ×2 oder ×3' : '×1, ×2 oder ×3') + ' zurück.';
       const limit = `Höchstens ${E.euro(E.auctionLimit())} und höchstens der eigene Kurs.`;
       if (L.kind === 'auction' && L.sealed) {
         box.innerHTML = `<div class="arena-head"><span class="arena-badge">${icon('envelope')}Verdeckte Auktion</span><div class="arena-vs"><b>${auctionTitle(L)}</b></div></div>
@@ -1152,7 +1161,7 @@
       box.innerHTML = L.kind === 'duel'
         ? `<div class="arena-head"><span class="arena-badge">${icon('users')}Blitz-Duell</span><div class="arena-vs"><b>${name(L.a)}</b><span>gegen</span><b>${name(L.b)}</b></div></div>
           ${body(esc(L.game), accepted
-            ? `Spielt das Duell ohne Zeitlimit zu Ende. Tragt danach den Sieger ein. Er bekommt bis zu ${E.euro(E.LIVE.duelStake)} vom Verlierer.`
+            ? `Spielt das Duell ohne Zeitlimit zu Ende. Tragt danach den Sieger ein. ${S.settings.duelLoss ? `Er bekommt bis zu ${E.euro(E.LIVE.duelStake)} vom Verlierer.` : `Er bekommt ${E.euro(E.LIVE.duelStake)}, niemand verliert etwas.`}`
             : `Die drei Minuten sind die Annahmefrist. Keine Lust? Einfach ablehnen, niemand verliert etwas.`)}
           <div class="arena-controls">${accepted
             ? `<button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.a)}">${name(L.a)} gewinnt</button><button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.b)}">${name(L.b)} gewinnt</button>`
@@ -1190,7 +1199,7 @@
     $('#marketClock').textContent = !vag ? 'Börse geöffnet' : open ? `Börsenschluss in ${Math.floor(left / 3600)}:${pad(Math.floor(left / 60) % 60)}:${pad(left % 60)}` : 'Börse geschlossen';
     $('#marketCode').disabled = $('[data-action="market-code"]').disabled = !open;
     const shown = events.filter(e => e.type !== 'trade'), last = shown[shown.length - 1], lastStock = last && stocks.find(p => p.id === last.agent);
-    renderTicker(autoOn() ? events.filter(e => e.type === 'trade' && e.at <= now).slice(-10) : []);
+    renderTicker(autoOn() && S.settings.autoTrade ? events.filter(e => e.type === 'trade' && e.at <= now).slice(-10) : []);
     const riskDown = last?.type === 'risk' && (last.outcome === 'crash' || last.outcome === 'fall');
     const own = last && ['risk', 'duel', 'auction'].includes(last.type);
     const line = last ? `${clock(last.at)} Uhr · ${own ? last.text : `${last.type === 'code' ? (lastStock?.name || 'Jemand') + ' hat eine Mission geschafft.' : last.text} ${signed(last.pct)}`}` : 'Die Börse ist eröffnet.';
@@ -1361,7 +1370,7 @@
       showAlert(bad ? 'bad' : 'good', bad ? '▼' : '▲', kind[0], kind[1], last.text.replace(/^.*?\(/, '').replace(/\)$/, ''));
     } else if (last.type === 'duel') {
       const loser = events.find(e => e.grp === last.grp && e !== last);
-      showAlert('good', '▲', 'DUELL-SIEG', `${name(last.agent)} schlägt ${name(loser?.agent)}`, `${E.euro(last.euro)} wandern zu ${name(last.agent)}`);
+      showAlert('good', '▲', 'DUELL-SIEG', `${name(last.agent)} schlägt ${name(loser?.agent)}`, loser?.pct ? `${E.euro(last.euro)} wandern zu ${name(last.agent)}` : `${signed(last.euro)} für ${name(last.agent)}`);
     } else {
       const f = last.factor;
       const title = ['NIETE', 'GELD ZURÜCK', 'DOPPELT!', 'DREIFACH!'][f] || 'AUKTION';
@@ -1371,13 +1380,15 @@
   }
   function showAlert(tone, glyph, title, sub, small) {
     $('.market-alert')?.remove();
+    const sound = tone === 'bad' ? 'crash' : tone === 'good' ? 'win' : 'gong';
+    if (!S.settings.alerts) { PP_SOUND.play(sound); return; }
     const el = document.createElement('div');
     el.className = `market-alert ${tone}`;
     el.setAttribute('role', 'alert');
     el.innerHTML = `<div class="market-alert-box"><span class="market-alert-icon">${esc(glyph)}</span><b>${esc(title)}</b><span>${esc(sub)}</span><small>${esc(small)}</small></div>`;
     document.body.append(el);
-    PP_SOUND.play(tone === 'bad' ? 'crash' : tone === 'good' ? 'win' : 'gong');
-    if (tone === 'bad') document.body.classList.add('quake');
+    PP_SOUND.play(sound);
+    if (tone === 'bad' && S.settings.shake) document.body.classList.add('quake');
     else if (S.settings.motion && tone === 'good') { const r = el.querySelector('b').getBoundingClientRect(); FX.burst(r.left + r.width / 2, r.top + r.height / 2, { n: 90 }); }
     el.addEventListener('click', () => el.remove());
     setTimeout(() => document.body.classList.remove('quake'), 900);
@@ -1443,7 +1454,7 @@
     persist(); renderMarket(); flash('ok');
   }
   /* Verlauf: welche Codes wer wann eingelöst hat. Nur am Laptop, nicht auf dem Fernseher. */
-  const RISK_NAMES = { win: 'Volltreffer', rally: 'Rallye', crash: 'Börsencrash', fall: 'Absturz' };
+  const RISK_NAMES = { win: 'Volltreffer', rally: 'Rallye', crash: 'Börsencrash', fall: 'Absturz', safe: 'Normaler Gewinn' };
   function renderHistory(stocks, events) {
     const box = $('#marketHistory'), list = events.filter(e => e.code);
     box.hidden = TV || !list.length;
@@ -1529,7 +1540,7 @@
     },
     pack(i) {
       const p = S.vag.missions[i];
-      return '../print/mission-pack.html?' + new URLSearchParams({ embed: 1, name: p.name, code: p.codename, end: S.vag.end, expose: S.vag.expose ? 1 : 0, m: JSON.stringify(p.items.slice(p.printFrom || 0)), ...(p.printFrom && { nocover: 1 }) });
+      return '../print/mission-pack.html?' + new URLSearchParams({ embed: 1, name: p.name, code: p.codename, end: S.vag.end, expose: S.vag.expose ? 1 : 0, ...(!S.settings.vagWrong && { wrong: 0 }), ...(!S.settings.riskLoss && { loss: 0 }), m: JSON.stringify(p.items.slice(p.printFrom || 0)), ...(p.printFrom && { nocover: 1 }) });
     },
     oracle: s => '../print/orakel.html?' + new URLSearchParams({ embed: 1, name: s.name, year: new Date(oracleFrom()).getFullYear(), stats: JSON.stringify(E.eveningStats(S.market.stocks, S.market.events, s.id, Math.min(Date.now(), marketEnd()))) }),
     bingo: p => '../print/bingo.html?' + new URLSearchParams({ embed: 1, name: p.name, event: S.settings.eventTitle, cells: JSON.stringify(p.cells), ...(p.code && { code: p.code }) }),
@@ -1756,6 +1767,53 @@
     if (ic.dataset.shown !== want) { ic.innerHTML = icon(want); ic.dataset.shown = want; }
     if (!open) $('#oraclePick').hidden = true;
   }
+  function applySound() {
+    const st = S.settings;
+    PP_SOUND.configure({ sound: st.sound, volume: st.volume, music: st.music, musicVolume: st.musicVolume, click: st.sndClick, game: st.sndGame, alarm: st.sndAlarm, countdown: st.sndCountdown, midnight: st.sndMidnight });
+  }
+  /* Alle Regeln, durch die jemand etwas verliert. „Alle Strafen“ schaltet sie zusammen. */
+  const PENALTIES = ['vagWrong', 'riskLoss', 'duelLoss', 'auctionBlank', 'autoLoss'];
+  function renderPenalties() {
+    const n = PENALTIES.filter(k => S.settings[k]).length;
+    $('#penaltyState').textContent = n ? `${n} von ${PENALTIES.length} Strafen sind an. Sie wirken nur, wenn der Modus mitspielt.` : 'Keine Strafen: Niemand verliert etwas';
+    $$('#penaltySeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === (n === 0 ? 'off' : n === PENALTIES.length ? 'on' : '')));
+  }
+  function renderMarketRules() {
+    const st = S.settings, rows = [
+      st.vaganten && ['Mission Stufe 1 / 2 / 3 / 4 / 5', '+1 / 2 / 3 / 5 / 8 €'],
+      st.vaganten && ['Hardcore-Mission', '+12 €'],
+      ['Classic, pro Punkt', st.classicMarket ? '+1 €' : 'zählt nicht'],
+      st.bingo && ['Bingo (1. / 2. / jedes weitere)', '+4 / 3 / 2 €'],
+      st.vaganten && ['Risikokarte', st.riskLoss ? 'doppelt, oder Crash für alle −2 bis −5 €, eigener Absturz −3 bis −6 €, Rallye +2 €' : 'doppelt oder normal, nie ein Verlust'],
+      st.extras && ['Blitz-Duell', (st.duelLoss ? 'Sieger bekommt bis zu 3 € vom Verlierer.' : 'Sieger bekommt 3 €, niemand verliert.') + ' Ablehnen kostet nichts.'],
+      st.extras && ['Auktion', `Bis 20 €. Der Umschlag gibt das Gebot ${st.auctionBlank ? '×0 (20 %), ×1 (30 %)' : '×1 (50 %)'}, ×2 (30 %) oder ×3 (20 %) zurück.`],
+      autoOn() && st.autoNews && ['Eilmeldung für eine Person', st.autoLoss ? '±2, 3 oder 5 €, gleicht sich wieder aus' : '+2, 3 oder 5 €'],
+      autoOn() && st.autoNews && ['Eilmeldung für alle', st.autoLoss ? '−15 bis +8 €' : '+2 bis +8 €'],
+      ['Pause zwischen zwei Codes', st.cooldown ? '5 Minuten je Person' : 'keine']
+    ].filter(Boolean);
+    $('#marketRules').innerHTML = rows.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('');
+  }
+  function settingsTab(tab) {
+    $$('#settings [data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === tab));
+    $$('#settings [data-pane]').forEach(p => { p.hidden = p.dataset.pane !== tab; });
+    $('#settings .set-body').scrollTop = 0;
+  }
+  function resetSettings() {
+    if (!confirm('Alle Einstellungen auf Standard zurücksetzen? Spielstände, Drucker und Nur-Vorschau bleiben.')) return;
+    const { previewOnly, printerName, classicOptions } = S.settings;
+    S.settings = { ...defaultState().settings, previewOnly, ...(printerName && { printerName }), ...(classicOptions && { classicOptions }) };
+    settingsChanged(); toast('Einstellungen zurückgesetzt', 'check');
+  }
+  /* Nach einer Änderung: anwenden und die offene Ansicht neu zeichnen. */
+  function settingsChanged() {
+    applySettings();
+    if (modeOff(current)) go('menu');
+    else if (['menu', 'boerse', 'templates', 'bingo'].includes(current)) RENDER_NOW[current]();
+    if (current === 'vag-setup') renderEnvelopes();
+    if (current === 'vag-eval') renderEval();
+    persist();
+  }
+  const RENDER_NOW = { menu: () => renderHome(), boerse: () => { arenaKey = ''; renderMarket(); }, templates: () => renderTemplates(), bingo: () => renderBingo() };
   function applySettings() {
     const st = S.settings;
     if (!st.oracleFrom || Number.isNaN(new Date(st.oracleFrom).getTime())) st.oracleFrom = defaultOracleFrom();
@@ -1766,10 +1824,17 @@
     $$('[data-set]').forEach(el => { if (el.type === 'checkbox') el.checked = !!st[el.dataset.set]; else if (document.activeElement !== el) el.value = st[el.dataset.set]; });
     $$('#volumeSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.volume));
     $$('#auctionSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.auctionMode));
-    $('[data-set="liveAuto"]').disabled = !st.marketAuto;
-    applyModes();
-    $('#volumeSeg').classList.toggle('is-off', !st.sound);
-    PP_SOUND.setEnabled(st.sound); PP_SOUND.setVolume(st.volume);
+    $$('#musicSeg button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === st.musicVolume));
+    /* Unterpunkte sind gesperrt, solange ihr Hauptschalter aus ist. */
+    $$('[data-needs]').forEach(row => {
+      const off = !row.dataset.needs.split(' ').every(k => st[k]);
+      row.classList.toggle('is-off', off);
+      $$('input, button', row).forEach(el => { el.disabled = off; });
+    });
+    $$('[data-vag]').forEach(el => { el.checked = !!S.vag[el.dataset.vag]; el.disabled = !st.vaganten || !!S.vag.missions; });
+    $('#vagLocked').hidden = !S.vag.missions;
+    applyModes(); renderPenalties(); renderMarketRules();
+    applySound();
     applyPrintMode();
     if (!TV) store.save(st);
   }
@@ -1866,9 +1931,11 @@
     },
     'toggle-motion': () => { S.settings.motion = !S.settings.motion; applySettings(); toast('Animationen ' + (S.settings.motion ? 'an' : 'aus'), 'sparkle'); },
     'show-templates': () => { openDrawer(false); go('templates'); },
-    'open-settings': () => openDrawer(true), 'close-settings': () => openDrawer(false),
+    'open-settings': () => { applySettings(); openDrawer(true); }, 'settings-tab': el => settingsTab(el.dataset.tab), 'reset-settings': resetSettings,
+    'penalties': el => { for (const k of PENALTIES) S.settings[k] = el.dataset.v === 'on'; settingsChanged(); },
+    'music-volume': el => { S.settings.musicVolume = el.dataset.v; applySettings(); }, 'close-settings': () => openDrawer(false),
     volume: el => { S.settings.volume = el.dataset.v; applySettings(); PP_SOUND.play('pop'); },
-    'sound-test': () => PP_SOUND.play('win'),
+    'sound-test': el => PP_SOUND.play(el.dataset.sound || 'win', true),
     'countdown-test': () => { S.market.countdownTest = Date.now() + 15000; persist(); openDrawer(false); toast('Test-Countdown: 15 Sekunden bis zum Jahreswechsel', 'clock'); },
     'pick-game': el => pickClassic(el.dataset.id),
     'configure-game': el => pickClassic(el.dataset.game, true),
@@ -2000,25 +2067,17 @@
     else if (el.id === 'vagExpose' && !S.vag.missions) S.vag.expose = el.checked;
     else if (el.id === 'vagRisk' && !S.vag.missions) S.vag.risk = el.checked;
     else if (el.dataset.bind === 'vag.end'&&!S.vag.missions) S.vag.end = el.value;
+    else if (el.dataset.vag && !S.vag.missions) { S.vag[el.dataset.vag] = el.checked; if (current === 'vag-setup') { $('#vagExpose').checked = S.vag.expose; $('#vagRisk').checked = S.vag.risk === true; } }
     else if (el.dataset.set) {
       const key = el.dataset.set;
       S.settings[key] = el.type === 'checkbox' ? el.checked : el.value;
-      if (key === 'marketAuto') {
+      if (['marketAuto', 'autoNews', 'autoTrade'].includes(key)) {
         S.market.nextTrade = 0;
         S.market.nextNews = 0;
         S.market.nextLive = 0;
       }
-      applySettings();
-      if (key === 'vaganten' || key === 'extras') {
-        if (key === 'vaganten' && !el.checked && S.vag.missions?.length) toast('Vaganten ausgeblendet. Die Missionen bleiben gespeichert.', 'mask');
-        if (VIEWS[current].world === 'vag' && !S.settings.vaganten) go('menu');
-        else if (current === 'menu') renderHome();
-        else if (current === 'boerse') renderMarket();
-        else if (current === 'templates') renderTemplates();
-      }
-      if ((key === 'bingoVerify' || key === 'previewOnly') && current === 'bingo') renderBingo();
-      if (key === 'previewOnly' && current === 'vag-setup') renderEnvelopes();
-      if (key === 'marketAuto' && current === 'boerse') renderMarket();
+      settingsChanged();
+      if (key === 'vaganten' && !el.checked && S.vag.missions?.length) toast('Vaganten ausgeblendet. Die Missionen bleiben gespeichert.', 'mask');
     }
     if (k === 'player' || k === 'team') {
       for (const button of $$('[data-action="move-seat"]', el.closest('.player-row,.team-col'))) {
@@ -2051,6 +2110,7 @@
   /* ---------- Start ---------- */
   ['btnBack:back', 'btnMotion:sparkle', 'btnSettings:gear'].forEach(x => { const [id, ic] = x.split(':'); $('#' + id).innerHTML = icon(ic); });
   fillIcons();
+  $$('.app-version').forEach(el => { el.textContent = D.version; });
   applySettings();
   if (TV) {
     document.body.classList.add('tv'); document.title = 'PartyPrint · Börse';
@@ -2065,7 +2125,7 @@
     document.addEventListener('keydown', e => { if (e.key === 'F11' || e.key === 'f') { e.preventDefault(); full(); } else if (e.key === 'Escape') full(false); });
     document.addEventListener('fullscreenchange', () => document.body.classList.toggle('tv-full', !!document.fullscreenElement));
     window.addEventListener('storage', e => {
-      if (e.key === 'pp.settings') { Object.assign(S.settings, store.load()); applyModes(); if (current === 'boerse') renderMarket(); }
+      if (e.key === 'pp.settings') { Object.assign(S.settings, store.load()); applySettings(); arenaKey = ''; if (current === 'boerse') renderMarket(); }
       if (e.key === SESSION_KEY) { loadSession(); if (current === 'boerse') renderMarket(); }
     });
     setTimeout(() => $('#tvHint').classList.add('gone'), 12000);
