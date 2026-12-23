@@ -108,7 +108,7 @@ const MISSION_PCT=[0,1,2,3,5,8,12];
 const missionPct=m=>MISSION_PCT[m.d]||0;
 const bingoPct=place=>place?[4,3][place-1]||2:0;
 /* Börsenrisiko: Zwei normale Missionen pro Akte werden zur Wette. Wer sie einlöst, weiß vorher nicht, was passiert.
-   Volltreffer (35 % Chance): eigene Aktie +2×, alle anderen wackeln (−1 € für den Markt).
+   Volltreffer (35 % Chance): eigene Aktie +3× und 2 € extra, alle anderen wackeln (−1 € für den Markt).
    Börsencrash (25 %): alle Kurse fallen um 2–5 €.  Absturz (25 %): nur die eigene Aktie fällt um 3–6 €.
    Rallye (15 %): eigene Aktie +1×, alle Kurse +2 €. Im Vergleich zu den anderen lohnt sich das Risiko knapp. */
 function markRisk(items,rng=Math.random,count=2){
@@ -120,10 +120,10 @@ const RULES={riskLoss:true,duelLoss:true,auctionBlank:true,autoLoss:true};
 function riskOutcome(mission,rng=Math.random){
  const base=missionPct(mission),roll=rng(),span=(lo,hi)=>lo+Math.round(rng()*(hi-lo));
  if(!RULES.riskLoss){
-  if(roll<.35)return {kind:'win',own:base*2,all:0,text:'Risiko geglückt: {n} räumt ab.'};
+  if(roll<.35)return {kind:'win',own:base*3+2,all:0,text:'Risiko geglückt: {n} räumt ab.'};
   if(roll<.85)return {kind:'safe',own:base,all:0,text:'Kein Volltreffer, aber auch kein Verlust: {n} bekommt den normalen Gewinn.'};
  }
- if(roll<.35)return {kind:'win',own:base*2,all:-1,text:'Risiko geglückt: {n} räumt ab, der Rest der Börse wackelt.'};
+ if(roll<.35)return {kind:'win',own:base*3+2,all:-1,text:'Risiko geglückt: {n} räumt ab, der Rest der Börse wackelt.'};
  if(roll<.6)return {kind:'crash',own:0,all:-span(2,5),text:'Börsencrash! {n} hat zu hoch gepokert, alle Kurse fallen.'};
  if(roll<.85)return {kind:'fall',own:-span(3,6),all:0,text:'Risiko geplatzt: Die Aktie von {n} stürzt ab.'};
  return {kind:'rally',own:base,all:2,text:'{n} löst eine Rallye aus, alle Kurse steigen.'};
@@ -131,7 +131,7 @@ function riskOutcome(mission,rng=Math.random){
 /* Silvester-Börse. Der Kurs ist eine reine Funktion der Zeit: Startwert 0 € + alle Ereignisse in Euro + kleine Schwankung.
    Feste Euro-Beträge statt Prozent: Dieselbe Leistung ist für alle gleich viel wert, egal wie hoch der Kurs schon ist.
    Das Feld pct eines Ereignisses ist deshalb ein Euro-Betrag (historischer Name). Kein Kurs fällt unter 0 €. Die Schwankung ist bei kleinen Kursen kleiner, damit 0 € auch 0 € bleibt. */
-const MARKET={start:0,floor:0,classicPoint:1,cooldown:5*60000,firstNews:10*60000,newEvening:12*3600000};
+const MARKET={start:0,floor:0,classicPoint:1,cooldown:5*60000,firstNews:10*60000,newEvening:12*3600000,freeEnd:30*60000};
 /* Dieselbe Person ist in allen Spielmodi dieselbe Aktie: Es zählt der Name. */
 const stockId=name=>String(name).trim().toLocaleLowerCase('de');
 const CODE_CHARS='BCDFGHJKLMNPQRSTVWXZ23456789';
@@ -156,7 +156,7 @@ function marketPrice(id,events,t,joined=0){
 }
 /* Prüft einen Missions- oder Bingocode. Ein Code gilt einmal, pro Person höchstens alle 5 Minuten. */
 /* by = Name der Person, die enttarnt hat: Der Code der enttarnten Mission wird dann für sie gebucht (fester Betrag, ohne Risiko, ohne Sperre). */
-function redeemCode(packs,events,input,now,rng=Math.random,by=null){
+function redeemCode(packs,events,input,now,rng=Math.random,by=null,end=Infinity){
  const code=String(input||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
  const pack=packs.find(p=>p.items.some(m=>m.code&&m.code===code));
  if(!pack)return {error:'unknown'};
@@ -169,7 +169,7 @@ function redeemCode(packs,events,input,now,rng=Math.random,by=null){
   if(!who||stockId(who)===stockId(pack.name))return {error:'self',pack};
   return {pack,event:{at:now,type:'caught',agent:stockId(who),from:stockId(pack.name),code,pct:missionPct(mission),text:`${who} hat ${String(pack.name).trim()} enttarnt.`}};
  }
- const next=nextRedeem(stockId(pack.name),events);
+ const next=nextRedeem(stockId(pack.name),events,end);
  if(now<next)return {error:'wait',pack,next};
  if(mission.risk){
   const r=riskOutcome(mission,rng),agent=stockId(pack.name),text=r.text.replace('{n}',String(pack.name).trim());
@@ -180,13 +180,19 @@ function redeemCode(packs,events,input,now,rng=Math.random,by=null){
  }
  return {pack,event:{at:now,type:mission.type||'code',agent:stockId(pack.name),code,pct:mission.pct??missionPct(mission),...(mission.text&&{text:mission.text})}};
 }
-function nextRedeem(id,events){return Math.max(0,...events.filter(e=>e.code&&e.type!=='caught'&&e.agent===id).map(e=>e.at+MARKET.cooldown));}
+/* end = Börsenschluss. In der letzten halben Stunde gibt es keine Sperre mehr, damit alle ihre Codes loswerden. */
+function nextRedeem(id,events,end=Infinity){
+ const next=Math.max(0,...events.filter(e=>e.code&&e.type!=='caught'&&e.agent===id).map(e=>e.at+MARKET.cooldown));
+ return Number.isFinite(end)?Math.max(0,Math.min(next,end-MARKET.freeEnd)):next;
+}
 /* Live-Aktionen auf dem Fernseher: Blitz-Duell und Auktion, alles in festen Euro-Beträgen. */
-const LIVE={duelMs:3*60000,duelStake:3,auctionMs:90000,sealedMs:3*60000,auctionClaim:5*60000,maxBid:20,every:[20*60000,35*60000],
- factors:[[0,.2],[1,.3],[2,.3],[3,.2]]};
+const LIVE={duelMs:3*60000,duelStake:3,auctionMs:90000,sealedMs:3*60000,auctionClaim:5*60000,maxBid:10,every:[20*60000,35*60000]};
 const euro=v=>(v<0?'−':'')+Math.abs(v).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 const round2=v=>Math.round(v*100)/100;
 function stockPrice(stocks,events,id,t){const s=stocks.find(x=>x.id===id);return marketPrice(id,events,t,s?s.joined:0);}
+/* Fest gebuchtes Geld ohne das Kurszittern. Nur damit wird bezahlt, sonst entstünde Geld aus dem Nichts. */
+function money(stocks,events,id,t){const s=stocks.find(x=>x.id===id);return bookedPrice(id,events,t,s?s.joined:0);}
+const parseBid=bid=>round2(Number(String(bid).replace(/[€\s]/g,'').replace(',','.')));
 function pickDuel(stocks,events,rng=Math.random){
  if(stocks.length<2)return null;
  const duels=events.filter(e=>e.type==='duel'),count=id=>duels.filter(e=>e.agent===id).length;
@@ -195,24 +201,46 @@ function pickDuel(stocks,events,rng=Math.random){
  const a=order[0],b=order.slice(1).find(s=>!(last.has(a.id)&&last.has(s.id)))||order[1];
  return [a.id,b.id];
 }
-function auctionFactor(rng=Math.random){let r=rng();for(const [f,p] of LIVE.factors){if(r<p)return f||(RULES.auctionBlank?0:1);r-=p;}return 1;}
+/* Umschlag-Generator: Der Inhalt ist ein fester Geldbetrag, der vor dem ersten Gebot feststeht und nie vom Gebot abhängt.
+   - Fünf Arten von Umschlägen (kinds), der genaue Betrag wird in 50-Cent-Schritten ausgelost.
+   - Eine geheime Laune (moods) legt die Chancen fest. Sie hält 1 bis 3 Auktionen, danach kommt immer eine andere.
+   - Bei jedem Wechsel werden die Chancen neu verschoben (tilt). Auch dieselbe Laune ist beim nächsten Mal anders.
+   - Gedächtnis: Die letzten zwei Arten werden unwahrscheinlicher, aber nie unmöglich. Die letzten drei Beträge kommen nicht sofort wieder.
+   - Der Generator kennt weder Bieter noch Kurse. */
+const ENVELOPE={kinds:[[0,0],[1,4],[4.5,8],[8.5,13],[14,20]],
+ moods:{geizig:[30,40,20,8,2],launisch:[20,20,20,20,20],normal:[12,25,35,20,8],grosszuegig:[5,15,30,35,15],allesOderNichts:[45,8,7,10,30]}};
+/* Echter Zufall vom Betriebssystem, nicht vorhersagbar. */
+function trueRandom(){const c=globalThis.crypto;if(!c?.getRandomValues)return Math.random();return c.getRandomValues(new Uint32Array(1))[0]/4294967296;}
+function weighted(weights,rng){let r=rng()*weights.reduce((a,b)=>a+b,0);for(let i=0;i<weights.length;i++){r-=weights[i];if(r<0)return i;}return weights.length-1;}
+function nextEnvelope(state,rng=trueRandom){
+ const g=ENVELOPE.moods[state?.mood]?{...state}:{mood:null,left:0,tilt:[],kinds:[],values:[]};
+ if(g.left<=0){
+  const others=Object.keys(ENVELOPE.moods).filter(m=>m!==g.mood);
+  g.mood=others[Math.floor(rng()*others.length)];g.left=1+Math.floor(rng()*3);g.tilt=ENVELOPE.kinds.map(()=>.5+rng());
+ }
+ const weights=ENVELOPE.moods[g.mood].map((w,k)=>w*g.tilt[k]*(k===g.kinds[0]?.45:1)*(k===g.kinds[1]?.75:1));
+ const kind=weighted(weights,rng),[lo,hi]=ENVELOPE.kinds[kind],all=[];
+ for(let v=lo;v<=hi;v+=.5)all.push(v);
+ const fresh=all.filter(v=>!g.values.includes(v)),list=fresh.length?fresh:all,value=list[Math.floor(rng()*list.length)];
+ return {value,state:{...g,left:g.left-1,kinds:[kind,...g.kinds].slice(0,2),values:[value,...g.values].slice(0,3)}};
+}
 const auctionLimit=()=>LIVE.maxBid;
-/* Auktion: ein Umschlag, der das Gebot ×0, ×1, ×2 oder ×3 zurückgibt. */
-function startLive(kind,stocks,events,games,now,rng=Math.random,sealed=false){
+/* Auktion: genau ein Umschlag mit geheimem Inhalt (value). */
+function startLive(kind,stocks,events,games,now,rng=Math.random,sealed=false,value=0){
  const id=kind+'-'+now;
  if(kind==='duel'){const pair=pickDuel(stocks,events,rng);if(!pair)return null;
   return {id,kind,start:now,end:now+LIVE.duelMs,a:pair[0],b:pair[1],game:games[Math.floor(rng()*games.length)]};}
- return {id,kind,start:now,end:now+(sealed?LIVE.sealedMs:LIVE.auctionMs),...(sealed?{sealed:true,bids:{}}:{}),factor:auctionFactor(rng)};
+ return {id,kind,start:now,end:now+(sealed?LIVE.sealedMs:LIVE.auctionMs),...(sealed?{sealed:true,bids:{}}:{}),value};
 }
-/* Duell: Der Gewinner bekommt feste 3 € vom Verlierer (höchstens, was der Verlierer hat).
-   Ohne Strafe (RULES.duelLoss aus) bekommt er immer 3 €, und der Verlierer behält sein Geld. */
+/* Duell: Der Gewinner bekommt immer feste 3 €. Der Verlierer zahlt davon höchstens, was er hat, den Rest legt die Bank drauf.
+   Ohne Strafe (RULES.duelLoss aus) zahlt die Bank alles, und der Verlierer behält sein Geld. */
 function duelResult(live,winner,stocks,events,now){
  if(winner!==live.a&&winner!==live.b)return {error:'player'};
- const loser=winner===live.a?live.b:live.a,pl=stockPrice(stocks,events,loser,now);
- const stake=RULES.duelLoss?round2(Math.max(0,Math.min(LIVE.duelStake,pl-MARKET.floor))):LIVE.duelStake,name=id=>stocks.find(s=>s.id===id)?.name||id;
- const text=`${name(winner)} gewinnt das Duell gegen ${name(loser)}: ${RULES.duelLoss?`${euro(stake)} wandern rüber`:`+${euro(stake)}, niemand verliert etwas`}.`;
+ const loser=winner===live.a?live.b:live.a,stake=LIVE.duelStake,name=id=>stocks.find(s=>s.id===id)?.name||id;
+ const pay=RULES.duelLoss?round2(Math.max(0,Math.min(stake,money(stocks,events,loser,now)-MARKET.floor))):0;
+ const text=`${name(winner)} gewinnt das Duell gegen ${name(loser)}: ${pay===stake?`${euro(stake)} wandern rüber`:pay?`+${euro(stake)}, davon ${euro(pay)} von ${name(loser)}, den Rest zahlt die Bank`:`+${euro(stake)}, niemand verliert etwas`}.`;
  return {stake,events:[{at:now,type:'duel',outcome:'win',lead:true,grp:live.id,agent:winner,pct:stake,euro:stake,text},
-  {at:now,type:'duel',outcome:'loss',grp:live.id,agent:loser,pct:RULES.duelLoss?-stake:0,euro:RULES.duelLoss?-stake:0,text}]};
+  {at:now,type:'duel',outcome:'loss',grp:live.id,agent:loser,pct:pay?-pay:0,euro:pay?-pay:0,text}]};
 }
 /* Kein Duell, keine Strafe: Der Eintrag bucht 0 € und merkt sich nur das Paar, damit nicht sofort dieselben zwei gefragt werden. */
 const duelSkipped=e=>e.type==='duel'&&(e.outcome==='timeout'||e.outcome==='declined')&&!e.pct;
@@ -222,18 +250,19 @@ function duelTimeout(live,stocks,now,declined=false){
  const text=`${reason}: ${name(live.a)} gegen ${name(live.b)} fällt aus. Niemand verliert etwas.`;
  return [live.a,live.b].map((agent,i)=>({at:now,type:'duel',outcome:declined?'declined':'timeout',...(i?{}:{lead:true}),grp:live.id,agent,pct:0,text}));
 }
-/* Nur das Höchstgebot wird bezahlt: höchstens 20 € und höchstens der eigene Kurs. */
-const bidMax=(live,stocks,events,id,now)=>Math.max(0,Math.min(LIVE.maxBid,Math.floor(stockPrice(stocks,events,id,now)-MARKET.floor)));
+/* Nur das Höchstgebot wird bezahlt: höchstens 10 € und höchstens das eigene, fest gebuchte Geld. */
+const bidMax=(live,stocks,events,id,now)=>Math.max(0,Math.min(LIVE.maxBid,Math.floor(money(stocks,events,id,now)-MARKET.floor)));
 function auctionResult(live,winner,bid,stocks,events,now){
  const s=stocks.find(x=>x.id===winner);
  if(!s)return {error:'player'};
- bid=round2(Number(String(bid).replace(',','.')));
+ bid=parseBid(bid);
  if(!(bid>0))return {error:'bid'};
  const max=bidMax(live,stocks,events,winner,now);
  if(bid>max)return {error:'max',max};
- const reward=round2(bid*live.factor),net=round2(reward-bid);
- const text=`${s.name} ersteigert den Umschlag für ${euro(bid)}. Drin: ×${live.factor}, also ${net>0?'+':''}${euro(net)}.`;
- return {net,event:{at:now,type:'auction',grp:live.id,outcome:'x'+live.factor,lead:true,agent:winner,pct:net,euro:net,bid,factor:live.factor,text}};
+ /* Ohne die Strafe (RULES.auctionBlank aus) gibt es mindestens das Gebot zurück. */
+ const value=live.value||0,reward=RULES.auctionBlank?value:Math.max(value,bid),net=round2(reward-bid);
+ const text=`${s.name} ersteigert den Umschlag für ${euro(bid)}. Drin: ${value?euro(value):'nichts'}, also ${net>0?'+':''}${euro(net)}.`;
+ return {net,event:{at:now,type:'auction',grp:live.id,outcome:net>0?'plus':net<0?'minus':'null',lead:true,agent:winner,pct:net,euro:net,bid,value,factor:round2(reward/bid),text}};
 }
 /* Verdeckte Auktion: Jede Person gibt am Laptop geheim ein Gebot ab (neu abgeben überschreibt).
    Am Ende gewinnt das höchste Gebot, bei Gleichstand das frühere. Gebote über dem, was jemand inzwischen hat,
@@ -241,7 +270,7 @@ function auctionResult(live,winner,bid,stocks,events,now){
 function sealedBid(live,id,bid,stocks,events,now){
  if(now>=live.end)return {error:'closed'};
  if(!stocks.some(s=>s.id===id))return {error:'player'};
- bid=round2(Number(String(bid).replace(',','.')));
+ bid=parseBid(bid);
  if(!(bid>0))return {error:'bid'};
  const max=bidMax(live,stocks,events,id,now);if(bid>max)return {error:'max',max};
  return {live:{...live,bids:{...live.bids,[id]:{v:bid,at:now}}}};
@@ -319,6 +348,13 @@ function joinMarket(market,names,mode,now){
  }
  return next;
 }
+/* Vertippter Name: legt die Aktie from in die Aktie to. Alle Buchungen und Codes wandern mit. */
+function mergeStock(market,from,to){
+ const a=market.stocks.find(s=>s.id===from),b=market.stocks.find(s=>s.id===to);
+ if(!a||!b||a===b)return market;
+ return {...market,stocks:market.stocks.filter(s=>s!==a).map(s=>s===b?{...b,modes:[...new Set([...b.modes,...a.modes])]}:s),
+  events:market.events.map(e=>e.agent===from||e.from===from?{...e,...(e.agent===from?{agent:to,at:Math.max(e.at,b.joined)}:{}),...(e.from===from?{from:to}:{})}:e)};
+}
 /* Ein Spielmodus wurde zurückgesetzt: Wer nur dort mitspielte, verschwindet von der Börse. */
 function leaveMarket(market,mode){
  const stocks=market.stocks.map(s=>({...s,modes:s.modes.filter(m=>m!==mode)})).filter(s=>s.modes.length);
@@ -335,5 +371,5 @@ function marketNews(packs,events,news,now,rng=Math.random){
  const size=open?Math.abs(open.pct):pick([2,3,5]);
  return {at:now,type:'news',agent:pack.id,key,text:key.replace('{n}',pack.name),pct:up?size:-size};
 }
-return {NOISE,RULES,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,auctionFactor,startLive,duelResult,duelTimeout,duelSkipped,auctionLimit,auctionResult,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,refillItems,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
+return {NOISE,RULES,MARKET,LIVE,TRADE,marketTrade,euro,stockPrice,pickDuel,ENVELOPE,trueRandom,nextEnvelope,mergeStock,startLive,duelResult,duelTimeout,duelSkipped,auctionLimit,auctionResult,sealedBid,sealedResult,eveningStats,stockId,joinMarket,leaveMarket,missionCodes,marketPrice,redeemCode,nextRedeem,marketNews,freshFirst,markSeen,bingoCard,bingoLine,bingoPoints,bingoPct,missionPct,markRisk,riskOutcome,agentTotals,missionPoints,moleRound,moleScores,shuffled,mix,allocate,allocateOne,refillItems,missionScore,ranked,cardDeck,missionFits,awardRound,championshipRanking};
 });

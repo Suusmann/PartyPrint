@@ -119,6 +119,11 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
    if(r.risk==='crash')assert.ok(own<50&&other<50);if(r.risk==='fall')assert.ok(own<other);if(r.risk==='win'||r.risk==='rally')assert.ok(own>other);}
   assert.equal(seen.size,4,'alle vier Ausgänge kommen vor');
   const r=E.redeemCode([rp],[],'RRRR',t);assert.equal(E.redeemCode([rp],[r.event,...r.extra],'RRRR',t+20*min).error,'used');}
+ // Kurz vor Börsenschluss keine Sperre
+ {const end=t+60*min,one=[{at:end-31*min,agent:'x',code:'Q'}];assert.equal(E.nextRedeem('x',one),end-26*min);assert.equal(E.nextRedeem('x',one,end),end-30*min);assert.equal(E.nextRedeem('x',one,Infinity),end-26*min);}
+ // Vertippter Name: alles wandert zur richtigen Aktie
+ {const mk={stocks:[{id:'mara',name:'Mara',joined:t,modes:['classic']},{id:'marra',name:'Marra',joined:t+min,modes:['custom']}],events:[{at:t+min,agent:'mara',pct:3},{at:t+2*min,agent:'marra',pct:4,code:'ZZ'},{at:t+3*min,agent:'tim',from:'marra',pct:1}]},
+   g=E.mergeStock(mk,'marra','mara');assert.deepEqual(g.stocks.map(s=>s.id),['mara']);assert.deepEqual(g.stocks[0].modes,['classic','custom']);assert.equal(g.events.filter(e=>e.agent==='mara').reduce((v,e)=>v+e.pct,0),7);assert.equal(g.events[2].from,'mara');assert.equal(E.mergeStock(mk,'mara','mara'),mk);}
  const viaBingo=[E.redeemCode([bingoPack(false)],[],'BBBB',t).event];
  assert.equal(E.redeemCode(packs,viaBingo,x.code,t+4*min).error,'wait');
  assert.equal(E.redeemCode([bingoPack(false)],viaBingo,'BBBB',t+20*min).error,'used');
@@ -160,16 +165,30 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
  const skip=E.duelTimeout(duel,stocks,at);assert.deepEqual(skip.map(e=>e.pct),[0,0]);assert.ok(skip.every(E.duelSkipped));for(const s of stocks)assert.equal(P([...base,...skip],s.id),P(base,s.id));assert.ok(skip.every(e=>e.outcome==='timeout'));
  // Kein Duell zweimal hintereinander mit denselben zwei Personen
  for(let i=0;i<30;i++){const d1=E.startLive('duel',stocks,after,['x'],t,rng);const pair=new Set([d1.a,d1.b]);assert.ok(!(pair.has(duel.a)&&pair.has(duel.b)));}
- // Auktion: Gebot höchstens 50 € für alle, Ergebnis genau Gebot × (Faktor − 1)
- for(const factor of [0,1,2,3]){
-  const auc={id:'auction-'+factor,kind:'auction',start:t,end:t+E.LIVE.auctionMs,factor};
+ // Auktion: Gebot höchstens 10 € für alle, Ergebnis ist Inhalt minus Gebot, egal wie hoch geboten wird
+ for(const value of [0,4.5,8,20]){
+  const auc={id:'auction-'+value,kind:'auction',start:t,end:t+E.LIVE.auctionMs,value};
   assert.equal(E.auctionResult(auc,'bea','0',stocks,base,at).error,'bid');
   const max=E.auctionResult(auc,'bea',999,stocks,base,at);assert.equal(max.error,'max');assert.equal(max.max,E.LIVE.maxBid);
-  const a=E.auctionResult(auc,'bea','5,50',stocks,base,at);assert.equal(a.net,5.5*(factor-1));
+  const a=E.auctionResult(auc,'bea','5,50',stocks,base,at);assert.equal(a.net,value-5.5);
   assert.ok(Math.abs(P([...base,a.event],'bea')-P(base,'bea')-a.net)<.006);
  }
- const odds={0:0,1:0,2:0,3:0};for(let i=0;i<4000;i++)odds[E.auctionFactor(rng)]++;
- assert.ok(odds[0]>600&&odds[0]<1000&&odds[3]>600&&odds[3]<1000&&odds[1]>1000&&odds[2]>1000);
+ // Umschlag-Generator: nichts lässt sich ausrechnen
+ {const sum=a=>a.reduce((x,y)=>x+y,0),runs=[],kindOf=v=>E.ENVELOPE.kinds.findIndex(([lo,hi])=>v>=lo&&v<=hi),follow={},moods=new Set();
+  for(let evening=0;evening<3000;evening++){let g,prev=null,len=0;const vals=[];
+   for(let i=0;i<8;i++){const x=E.nextEnvelope(g,rng);
+    assert.ok(x.value>=0&&x.value<=20&&x.value*2===Math.round(x.value*2));
+    if(g&&x.value)assert.ok(!g.values.includes(x.value)||kindOf(x.value)<0,'derselbe Betrag kommt nicht sofort wieder');
+    if(g){if(g.left>0)assert.equal(x.state.mood,g.mood);else assert.notEqual(x.state.mood,g.mood);const k=kindOf(g.values[0])+'>'+kindOf(x.value);follow[k]=(follow[k]||0)+1;}
+    len=prev===x.state.mood?len+1:1;assert.ok(len<=3);prev=x.state.mood;moods.add(prev);g=x.state;vals.push(x.value);}
+   runs.push(vals);}
+  assert.equal(moods.size,5);assert.equal(Object.keys(follow).length,25,'jede Art kann auf jede folgen');
+  const means=runs.map(v=>sum(v)/v.length),mean=sum(means)/means.length;
+  assert.ok(Math.min(...means)<3.5&&Math.max(...means)>10,'jeder Abend hat einen anderen Schnitt');
+  // Immer das Höchste bieten lohnt sich nicht, kleine Gebote können sich lohnen
+  assert.ok(mean<E.LIVE.maxBid-2&&mean>4,'Schnitt '+mean);
+  const loss=sum(runs.flat().map(v=>v<5?1:0))/runs.flat().length;assert.ok(loss>.25&&loss<.6,'Verlustquote '+loss);
+  console.log('Umschläge: Schnitt '+mean.toFixed(2)+' €, je Abend '+Math.min(...means).toFixed(1)+' bis '+Math.max(...means).toFixed(1)+' €, bei 5 € Gebot Verlust in '+(loss*100).toFixed(0)+' %.');}
  // Händler: kleine Schritte, gedeckelt auf ±5 € pro Person, nie zweimal dieselbe Aktie, Kennungen eindeutig, Ruhe nach Aktionen
  assert.equal(E.marketTrade(stocks,base,at,rng,duel),null);
  assert.equal(E.marketTrade(stocks,[...base,...r.events],at+min,rng),null);
@@ -191,11 +210,13 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
   {const N2={market:[['Crash',[-15,-5]]],up:['{n}+'],down:['{n}-']};for(let i=0;i<50;i++){const e=E.marketNews([],[],N2,t,rng);assert.ok(e.pct<=-5&&e.pct>=-15&&Number.isInteger(e.pct));}}
   const crash=[{at:t-40*min,agent:'jonas',pct:-500}];assert.ok(P(crash,'jonas')>=E.MARKET.floor);
   {const up=P([...crash,{at:t,agent:'jonas',pct:5}],'jonas');assert.ok(up>=4&&up<=6,'nach +5 € vom Boden: '+up);assert.equal(P([],'jonas'),0);}
-  const poor=[{at:t-40*min,agent:'niels',pct:-88}],d2={...duel,a:'mara',b:'niels'};assert.ok(E.duelResult(d2,'mara',stocks,poor,at).stake===0);
-  const auc={id:'auction-x',kind:'auction',start:t,end:t+1,factor:2};assert.equal(E.auctionResult(auc,'niels',999,stocks,poor,at).max,0);}
+  const poor=[{at:t-40*min,agent:'niels',pct:-88}],d2={...duel,a:'mara',b:'niels'};const pr=E.duelResult(d2,'mara',stocks,poor,at);assert.deepEqual(pr.events.map(e=>e.pct),[3,0]);
+  const few=[{at:t-40*min,agent:'niels',pct:1}];assert.deepEqual(E.duelResult(d2,'mara',stocks,few,at).events.map(e=>e.pct),[3,-1]);
+  {const on=E.NOISE.on;E.NOISE.on=true;const ten=[{at:t-40*min,agent:'niels',pct:10}],a0={id:'auction-n',kind:'auction',start:t,end:t+9e6,value:2};for(let i=0;i<400;i++){assert.equal(E.auctionResult(a0,'niels',11,stocks,ten,t+i*7000).max,10);assert.ok(!E.auctionResult(a0,'niels','10 €',stocks,ten,t+i*7000).error);}E.NOISE.on=on;}
+  const auc={id:'auction-x',kind:'auction',start:t,end:t+1,value:2};assert.equal(E.auctionResult(auc,'niels',999,stocks,poor,at).max,0);}
  const st=E.eveningStats(stocks,after,duel.a,at);assert.equal(st.duelsWon,1);assert.equal(st.of,4);
  {
-  const auction={id:'sealed',kind:'auction',sealed:true,start:t,end:t+min,bids:{},factor:2};
+  const auction={id:'sealed',kind:'auction',sealed:true,start:t,end:t+min,bids:{},value:2};
   assert.ok(E.sealedBid(auction,'mara',2,stocks,base,auction.end-1).live);
   assert.deepEqual(E.sealedBid(auction,'mara',2,stocks,base,auction.end),{error:'closed'});
   E.NOISE.on=false;
@@ -224,17 +245,17 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
   E.NOISE.on=false;
   const group=['paul','susan','mara','niels'].map(id=>({id,name:id,joined:0}));
   const ev=[50,50,50,50].map((pct,i)=>({at:0,agent:group[i].id,pct,type:'classic'}));
-  const sealed=E.startLive('auction',group,ev,[],1000,()=>.5,true);
-  assert.ok(sealed.sealed&&[0,1,2,3].includes(sealed.factor)&&!('offer' in sealed));
+  const sealed=E.startLive('auction',group,ev,[],1000,()=>.5,true,7.5);
+  assert.ok(sealed.sealed&&sealed.value===7.5&&!('offer' in sealed));
   assert.equal(E.auctionLimit(sealed),E.LIVE.maxBid);
   const placed=E.sealedBid(sealed,'susan',4,group,ev,1001);
   const sale=E.sealedResult(placed.live,group,ev,1002);
   assert.equal(sale.event.agent,'susan');
-  assert.equal(sale.event.pct,4*sealed.factor-4);
+  assert.equal(sale.event.pct,3.5);
   assert.equal(E.auctionResult(sealed,'paul',21,group,ev,1001).error,'max');
   E.NOISE.on=true;
  }
- console.log(`PASS: Euro-Börse (Start 0 €, 1/2/3/5/8/12 € je Stufe, gleich viel für alle, nie unter 0 €, Zufall abschaltbar), Blitz-Duell, Auktion (×0–×3, Gebotsgrenze), ${trades.length} faire Händler-Käufe, Orakel-Zahlen.`);
+ console.log(`PASS: Euro-Börse (Start 0 €, 1/2/3/5/8/12 € je Stufe, gleich viel für alle, nie unter 0 €, Zufall abschaltbar), Blitz-Duell, Auktion (ein geheimer Umschlag, Gebotsgrenze), ${trades.length} faire Händler-Käufe, Orakel-Zahlen.`);
 }
 {
  // 2.9: Enttarnt bucht den Code der enttarnten Mission für die Person, die richtig geraten hat. Nachschub ohne doppelte Missionen.
@@ -262,15 +283,15 @@ console.log('PASS: Hardcore-Punkte, Enttarnen, falsche Verdächtigungen und Der 
  const sweep=()=>{const seen={risk:[],auction:[],news:[],trade:[]};let past=[...base];
   for(let i=0;i<400;i++){
    const r=E.riskOutcome({d:3},rng);seen.risk.push(r.own,r.all);
-   seen.auction.push(E.auctionFactor(rng));
+   seen.auction.push(E.auctionResult({id:'x',value:E.nextEnvelope(null,rng).value},'a',5,stocks,base,now).net);
    const n=E.marketNews(stocks,past,news,now+i,rng);past.push(n);seen.news.push(n.pct);
    const t=E.marketTrade(stocks,base,now,rng);if(t)seen.trade.push(t.pct);
   }return seen;};
  for(const k in E.RULES)E.RULES[k]=true;
- const hard=sweep();for(const k of ['risk','news','trade'])assert.ok(hard[k].some(v=>v<0),k);assert.ok(hard.auction.includes(0));
+ const hard=sweep();for(const k of ['risk','news','trade'])assert.ok(hard[k].some(v=>v<0),k);assert.ok(hard.auction.includes(-5));
  const duel=E.startLive('duel',stocks,base,['x'],now,rng);assert.equal(E.duelResult(duel,'a',stocks,base,now).events[1].pct,-3);
  for(const k in E.RULES)E.RULES[k]=false;
- const soft=sweep();for(const k of ['risk','news','trade']){assert.ok(soft[k].length);assert.ok(soft[k].every(v=>v>=0),k);}assert.ok(!soft.auction.includes(0));
+ const soft=sweep();for(const k of ['risk','news','trade']){assert.ok(soft[k].length);assert.ok(soft[k].every(v=>v>=0),k);}assert.ok(soft.auction.every(v=>v>=0));
  const d=E.duelResult(duel,'a',stocks,[],now);assert.deepEqual(d.events.map(e=>e.pct),[3,0]);
  Object.assign(E.RULES,saved);
  console.log('PASS: Alle Strafen einzeln abschaltbar, ohne Strafen verliert niemand Geld.');

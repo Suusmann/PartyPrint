@@ -57,6 +57,6 @@ window.PP_DATA.duels = [
   'Wörter mit S: Abwechselnd ein Wort mit S. Wer zögert oder eins doppelt sagt, verliert.',
   'Schätzen: Wie viele Gläser stehen im Raum? Jemand zählt nach. Näher dran gewinnt.',
   'Pantomime-Blitz: Jeder stellt in 20 Sekunden ein Tier dar. Die Runde stimmt ab.',
-  'Wer weiß es? Jemand fragt, in welchem Jahr ihr euch kennengelernt habt. Wer näher dran ist, gewinnt.',
+  'Fotos schätzen: Jemand fragt, wie viele Fotos auf seinem Handy sind. Wer näher dran ist, gewinnt.',
   'Münze im Kopf: Beide rufen gleichzeitig „Kopf“ oder „Zahl“. Jemand wirft eine Münze oder entscheidet per Handy.'
 ];

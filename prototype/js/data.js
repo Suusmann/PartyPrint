@@ -4,7 +4,7 @@
    ========================================================================== */
 window.PP_DATA = {
   /* Dieselbe Nummer wie in WindowsHost/PartyPrint.Windows.csproj (tests/browser.test.cjs prüft das). */
-  version: '3.4.0',
+  version: '3.4.1',
   icons: {
     speech: 'M4 5h16v10H9l-5 4z',
     note: 'M9 18V6l11-2v12M9 18a3 3 0 11-6 0 3 3 0 016 0zM20 16a3 3 0 11-6 0 3 3 0 016 0z',

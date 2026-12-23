@@ -245,10 +245,10 @@ Wie viele Minuten hat ein ganzer Tag? | 1440
 Wie viele Sekunden hat eine Stunde? | 3600
 Wie viele Monate haben 31 Tage? | 7
 Welches ist das größte Landtier der Welt? | Afrikanischer Elefant
-Welche Farbe entsteht, wenn man blaue und gelbe Farbe mischt? | Grün
+Was ist die Hauptstadt von Neuseeland? | Wellington
 Wie viele Ringe hat das olympische Symbol? | 5
 Welcher Planet ist der Sonne am nächsten? | Merkur
-Wie viele Beine hat eine Spinne? | 8
+Wie viele Halswirbel hat eine Giraffe? | 7
 Für welche Zahl steht das römische Zeichen L? | 50
 Für welche Zahl steht das römische Zeichen C? | 100
 Wie viele Tasten hat ein übliches Klavier? | 88
@@ -287,8 +287,8 @@ Wie viele Bundesländer hat Österreich? | 9
 Welches deutsche Bundesland hat die größte Fläche? | Bayern
 Welches deutsche Bundesland hat die meisten Einwohner? | Nordrhein-Westfalen
 Wie heißt der höchste Berg Deutschlands? | Zugspitze
-Wie heißt der höchste Berg der Welt? | Mount Everest
-In welcher deutschen Großstadt steht der berühmte Dom am Rhein? | Köln
+Auf welchem Kontinent liegt der Kilimandscharo? | Afrika
+In welcher Stadt steht die Sagrada Família? | Barcelona
 Welcher Fluss fließt durch London? | Themse
 Welcher Fluss fließt durch Paris? | Seine
 Welcher Fluss fließt durch Dresden und Hamburg? | Elbe
@@ -298,9 +298,9 @@ Welches ist das kleinste Land der Erde? | Vatikanstadt
 Wie viele Sterne hat die Flagge der USA? | 50
 Wie viele Sterne hat die Flagge der Europäischen Union? | 12
 Welches Land hat ein rotes Ahornblatt auf der Flagge? | Kanada
-In welchem Land steht der Schiefe Turm von Pisa? | Italien
+In welchem Land steht die Tempelanlage Angkor Wat? | Kambodscha
 In welcher Stadt steht das Kolosseum? | Rom
-In welcher Stadt steht das Brandenburger Tor? | Berlin
+In welcher Stadt steht die Elbphilharmonie? | Hamburg
 In welcher Stadt steht die Freiheitsstatue? | New York
 In welchem Land liegt die alte Inkastadt Machu Picchu? | Peru
 In welchem Land steht das Taj Mahal? | Indien
@@ -326,10 +326,10 @@ Aus welcher Stadt kamen die Beatles? | Liverpool
 Aus welchem Land kommt die Band ABBA? | Schweden
 Wie viele Saiten hat eine normale Gitarre? | 6
 Wie viele Saiten hat eine Geige? | 4
-Wie viele Spieler hat eine Fußballmannschaft auf dem Feld? | 11
+Wie viele Punkte zählt ein Touchdown im American Football? | 6
 Wie viele Spieler hat eine Basketballmannschaft auf dem Feld? | 5
 Wie viele Spieler hat eine Handballmannschaft mit Torwart auf dem Feld? | 7
-Wie viele Minuten dauert ein normales Fußballspiel ohne Nachspielzeit? | 90
+Wie lang ist ein Marathon, auf ganze Kilometer gerundet? | 42
 In welchem Land wurde Deutschland 2014 Fußballweltmeister? | Brasilien
 Wie viele Pins stehen beim Bowling am Anfang? | 10
 Wie viele Löcher hat ein großer Golfplatz normalerweise? | 18
@@ -337,53 +337,53 @@ Wie viele Punkte gibt beim Darts der Treffer genau in die Mitte? | 50
 Wie viele Punkte schafft man beim Darts höchstens mit drei Pfeilen? | 180
 Was ergeben zwei gegenüberliegende Würfelseiten zusammen? | 7
 Wie viele Augen hat ein Würfel auf allen Seiten zusammen? | 21
-Wie viele Ecken hat ein Würfel? | 8
+Wie viele Kanten hat ein Würfel? | 12
 Was ergibt 12 mal 12? | 144
-Was ergibt 7 mal 8? | 56
+Was ergibt 17 mal 6? | 102
 Wie viel sind 15 Prozent von 200? | 30
-Was ist die Hälfte von 350? | 175
-Wie viele Eier sind ein Dutzend? | 12
-Wie viele Milliliter hat ein Liter? | 1000
-Wie viele Nullen hat eine Million? | 6
+Wie viel sind 25 Prozent von 360? | 90
+Wie viele Nullen hat eine Billion? | 12
+Wie viele Liter passen in einen Kubikmeter? | 1000
+Welche ist die kleinste Primzahl? | 2
 Wie viele Nullen hat eine Milliarde? | 9
-Wie viele Grad hat ein rechter Winkel? | 90
+Wie viele Grad haben die drei Winkel eines Dreiecks zusammen? | 180
 Wie viele Grad hat ein ganzer Kreis? | 360
-Bei wie viel Grad Celsius kocht Wasser normalerweise? | 100
-Wie lautet die chemische Formel für Wasser? | H2O
+Bei wie viel Grad Fahrenheit gefriert Wasser? | 32
+Für welches Element steht das chemische Zeichen K? | Kalium
 Für welches Metall steht das chemische Zeichen Au? | Gold
 Für welches Metall steht das chemische Zeichen Fe? | Eisen
 Aus welchem Gas besteht der größte Teil unserer Luft? | Stickstoff
 Wie viele Planeten hat unser Sonnensystem? | 8
 Welcher Planet ist der größte in unserem Sonnensystem? | Jupiter
-Welcher Planet wird „Roter Planet“ genannt? | Mars
+Welcher Planet liegt so schräg, dass er fast um die Sonne rollt? | Uranus
 Welches ist das größte Organ des Menschen? | Die Haut
 Wie viele Herzen hat ein Krake? | 3
-Wie viele Beine hat eine Biene? | 6
+Wie viele Augen hat eine Biene? | 5
 Welches ist das schnellste Landtier? | Gepard
 Welches ist das größte Tier der Welt? | Blauwal
 Welches ist der größte Vogel der Welt? | Strauß
 Wie heißt ein männliches Schwein? | Eber
-Wie heißt das Junge vom Pferd? | Fohlen
+Wie heißt das Junge vom Wildschwein? | Frischling
 Wie heißt das Junge vom Reh? | Kitz
 Welches Säugetier kann richtig fliegen? | Fledermaus
 Welches Tier baut Dämme in Flüssen? | Biber
-Aus welcher Frucht macht man Guacamole? | Avocado
-Aus welchem Getreide macht man Popcorn? | Mais
+Aus welcher Pflanze wird Tequila gemacht? | Agave
+Aus welcher Hülsenfrucht macht man Hummus? | Kichererbse
 Welches Gewürz gilt als das teuerste der Welt? | Safran
-Aus welchem Land kommt Sushi? | Japan
+Aus welchem Land kommt das Gericht Kimchi? | Korea
 Aus welchem Land kommt die Paella? | Spanien
 Aus welchem Land kommt der Feta-Käse? | Griechenland
 Wie heißt der kleine Hund von Obelix? | Idefix
 Wie heißt die Schwester von Elsa in „Die Eiskönigin“? | Anna
-Wie heißt der beste Freund von SpongeBob? | Patrick
-Wie heißt die Zauberschule von Harry Potter? | Hogwarts
-Wie viele Zwerge leben bei Schneewittchen? | 7
+Wie heißt die Schnecke von SpongeBob? | Gary
+Wie heißt die Eule von Harry Potter? | Hedwig
+Wie heißt das Pferd von Pippi Langstrumpf? | Kleiner Onkel
 Wie viele Geißlein gibt es im Märchen mit dem bösen Wolf? | 7
-Welches große Tier wohnt bei Pippi Langstrumpf? | Ein Pferd
+Wie heißt der Affe von Pippi Langstrumpf? | Herr Nilsson
 Wie heißt der Gegner von Batman mit den grünen Haaren? | Joker
-Welche Nummer hat der Geheimagent James Bond? | 007
-Welche Farbe hat das Pokémon Pikachu? | Gelb
-An welchem Datum ist Heiligabend? | 24. Dezember
+Für welchen Geheimdienst arbeitet James Bond? | MI6
+Welches Pokémon hat im Pokédex die Nummer 1? | Bisasam
+An welchem Datum ist Heilige Drei Könige? | 6. Januar
 An welchem Datum ist Nikolaustag? | 6. Dezember
 An welchem Datum ist der Tag der Deutschen Einheit? | 3. Oktober
 Welches Land feiert am 4. Juli seine Unabhängigkeit? | USA
@@ -391,7 +391,7 @@ Nach welchem Papst ist der 31. Dezember benannt? | Silvester I.
 Wie schreibt man die Zahl 2027 mit römischen Zeichen? | MMXXVII
 Welches Tier ist das Wappentier von Deutschland? | Adler
 Wie viele Streifen hat die Flagge der USA? | 13
-Welche Stadt heißt auch „Stadt der Liebe“? | Paris
+Welche Stadt heißt auch „Ewige Stadt“? | Rom
 Auf welcher Insel liegt die Stadt Palma? | Mallorca
 Zu welchem Land gehört die Insel Kreta? | Griechenland
 Wie viele Stunden hat eine ganze Woche? | 168
@@ -475,14 +475,14 @@ Faultier | Krokodil | Elefant | Igel | Papagei
   cards.challenge = lines(`
 Erfinde einen Werbespruch für eine Banane.
 Zähle laut und fehlerfrei von 30 bis 10 rückwärts.
-Nenne zehn verschiedene Tiere.
-Nenne acht Filme.
+Nenne zu jedem Buchstaben von A bis H ein Tier.
+Nenne sechs Filme, in denen ein Tier eine wichtige Rolle spielt.
 Nenne vier Wörter, die sich auf „Haus“ reimen.
 Zeichne einen Elefanten. Mindestens einer muss ihn erkennen.
 Nenne fünf Länder, die mit S anfangen.
 Erzähle eine Mini-Geschichte, in der Kaffee und ein Pinguin vorkommen.
-Nenne acht verschiedene Berufe.
-Nenne zehn Obst- oder Gemüsesorten.
+Nenne sieben Berufe, bei denen man auch nachts arbeitet.
+Nenne acht Obst- oder Gemüsesorten, die nicht rot sind.
 Erfinde drei Tiere, die es nicht gibt, und beschreibe sie kurz.
 Nenne fünf Städte, die mit B anfangen.
 Nenne zehn Wörter, die mit M anfangen.
@@ -498,9 +498,9 @@ Sage dreimal schnell und fehlerfrei: „Zwischen zwei Zwetschgenzweigen zwitsche
 Sage dreimal schnell und fehlerfrei: „Schnecken erschrecken, wenn Schnecken an Schnecken schlecken.“
 Sage das Alphabet fehlerfrei auf und klatsche bei A, E, I, O und U.
 Sage die Monate rückwärts auf, von Dezember bis Januar.
-Sage die Wochentage rückwärts auf, von Sonntag bis Montag.
-Zähle in Dreierschritten bis 60: 3, 6, 9 und so weiter.
-Zähle in Siebenerschritten bis 70: 7, 14, 21 und so weiter.
+Sage jeden zweiten Wochentag auf, von Montag an, bis alle sieben dran waren.
+Zähle von 100 in Siebenerschritten rückwärts bis 51: 100, 93, 86 und so weiter.
+Zähle von 1 bis 40. Statt jeder Zahl, die durch 4 teilbar ist, klatschst du.
 Zähle von 1 bis 30. Statt jeder Zahl, in der eine 3 vorkommt, sagst du „Prosit“.
 Sage ohne Uhr „Stopp“, wenn 20 Sekunden um sind. Bis zu drei Sekunden daneben zählt.
 Schätze ohne Uhr, wie spät es ist. Bis zu zehn Minuten daneben zählt.
@@ -688,30 +688,30 @@ Hexe | Pirat mit Holzbein | Spieluhr | Darth Vader
 
   /* Kategorien mit vielen möglichen Antworten. */
   cards.drei = words(`
-Obst mit Kernen | Berufe mit Uniform | Dinge an einem Bahnhof | Gelbe Lebensmittel | Tiere mit Schnabel
-Dinge in einer Werkzeugkiste | Länder am Meer | Dinge mit Rollen | Wörter mit doppeltem L | Dinge in einem Museum
+Obst mit Kernen | Berufe mit Uniform | Das findet man an einem Bahnhof | Gelbe Lebensmittel | Tiere mit Schnabel
+Dinge in einer Werkzeugkiste | Länder am Meer | Gegenstände mit Rollen | Wörter mit doppeltem L | Das findet man in einem Museum
 Essen aus Kartoffeln | Orte, an denen man Schlange steht | Tiere, die im Wasser leben | Instrumente mit Saiten | Dinge mit Knöpfen
-Orte mit einer Bühne | Sportarten mit Ball | Dinge, die man falten kann | Planeten | Dinge aus Glas
-Dinge, die man zum Camping mitnimmt | Italienische Gerichte | Pflanzen im Garten | Dinge mit Reißverschluss | Dinge im Badezimmer
-Dinge in einer Bücherei | Getränke ohne Kohlensäure | Tiere mit Streifen | Dinge mit einem Griff | Dinge bei einer Hochzeit
-Süßigkeiten mit Schokolade | Dinge, die man aufhängt | Fahrzeuge ohne Motor | Dinge im Gefrierfach | Dinge mit Deckel
-Brettspiele | Dinge aus Papier | Dinge in einer Sporttasche | Dinge in einer Bäckerei | Dinge an Silvester
-Rote Lebensmittel | Grüne Lebensmittel | Weiße Lebensmittel | Dinge, die rund sind | Dinge, die brennen können
-Dinge, die klingeln oder piepen | Dinge, die stinken | Dinge, die gut riechen | Dinge, die kleben | Dinge, die glitzern
-Dinge, die man nur im Winter braucht | Dinge, die man nur im Sommer braucht | Dinge am Strand | Dinge im Schwimmbad | Dinge auf einem Spielplatz
-Dinge in einem Krankenhaus | Dinge in einer Schule | Dinge in einem Büro | Dinge in einer Handtasche | Dinge in einem Koffer
-Dinge im Kühlschrank | Dinge in einer Küchenschublade | Dinge auf dem Frühstückstisch | Dinge im Kinderzimmer | Dinge im Auto
-Dinge, die fliegen | Dinge, die schwimmen | Dinge mit Rädern | Dinge mit Batterie | Dinge mit Stecker
-Dinge aus Holz | Dinge aus Metall | Dinge aus Plastik | Dinge aus Leder | Dinge aus Wolle
-Dinge, die man oft verliert | Dinge, die man sammeln kann | Dinge, die man verschenkt | Dinge, die leicht kaputtgehen | Dinge, die man werfen kann
-Dinge, die es nur im Paar gibt | Dinge, die man an den Füßen trägt | Dinge, die man auf dem Kopf trägt | Dinge, die man morgens macht | Dinge, die man im Kino macht
+Orte mit einer Bühne | Sportarten mit Ball | Sachen, die man falten kann | Planeten | Etwas aus Glas
+Dinge, die man zum Camping mitnimmt | Italienische Gerichte | Pflanzen im Garten | Gegenstände mit Reißverschluss | Dinge im Badezimmer
+Das findet man in einer Bücherei | Getränke ohne Kohlensäure | Tiere mit Streifen | Dinge mit einem Griff | Dinge bei einer Hochzeit
+Süßigkeiten mit Schokolade | Etwas, das man aufhängt | Fahrzeuge ohne Motor | Das findet man im Gefrierfach | Etwas mit Deckel
+Brettspiele | Gegenstände aus Papier | Dinge in einer Sporttasche | Das findet man in einer Bäckerei | Dinge an Silvester
+Rote Lebensmittel | Grüne Lebensmittel | Weiße Lebensmittel | Sachen, die rund sind | Dinge, die brennen können
+Sachen, die klingeln oder piepen | Dinge, die stinken | Sachen, die gut riechen | Dinge, die kleben | Sachen, die glitzern
+Sachen, die man nur im Winter braucht | Dinge, die man nur im Sommer braucht | Das findet man am Strand | Dinge im Schwimmbad | Das findet man auf einem Spielplatz
+Dinge in einem Krankenhaus | Das findet man in einer Schule | Dinge in einem Büro | Das findet man in einer Handtasche | Dinge in einem Koffer
+Das findet man im Kühlschrank | Dinge in einer Küchenschublade | Das findet man auf dem Frühstückstisch | Dinge im Kinderzimmer | Das findet man im Auto
+Dinge, die fliegen | Sachen, die schwimmen | Dinge mit Rädern | Etwas mit Batterie | Gegenstände mit Stecker
+Dinge aus Holz | Etwas aus Metall | Gegenstände aus Plastik | Dinge aus Leder | Etwas aus Wolle
+Etwas, das man oft verliert | Sachen, die man sammeln kann | Dinge, die man verschenkt | Dinge, die leicht kaputtgehen | Etwas, das man werfen kann
+Sachen, die es nur im Paar gibt | Sachen, die man an den Füßen trägt | Dinge, die man auf dem Kopf trägt | Etwas, das man morgens macht | Sachen, die man im Kino macht
 Dinge, vor denen viele Angst haben | Gründe, zu spät zu kommen | Gründe, zu feiern | Ausreden, um nicht zu spülen | Gute Vorsätze für das neue Jahr
 Dinge, die man im Stau macht | Tiere auf dem Bauernhof | Tiere in Afrika | Tiere im Wald | Tiere mit vier Buchstaben
 Tiere, die Eier legen | Haustiere | Insekten | Vögel | Fische
 Hunderassen | Bäume | Blumen | Gemüsesorten | Beeren
 Nüsse | Käsesorten | Brotsorten | Nudelsorten | Eissorten
 Pizzabeläge | Kuchen oder Torten | Suppen | Gewürze | Dinge zum Grillen
-Heiße Getränke | Cocktails | Fast-Food-Gerichte | Dinge, die man aufs Brot streicht | Lebensmittel mit K
+Heiße Getränke | Cocktails | Fast-Food-Gerichte | Etwas, das man aufs Brot streicht | Lebensmittel mit K
 Länder in Europa | Länder in Asien | Länder in Afrika | Inseln | Hauptstädte
 Städte mit H | Deutsche Bundesländer | Flüsse | Gebirge | Berühmte Bauwerke
 Sprachen | Währungen | Automarken | Sportarten im Wasser | Sportarten im Winter
@@ -729,19 +729,19 @@ Feste und Feiertage | Dinge am Weihnachtsbaum | Faschingskostüme | Wörter, die
 ZEBRA | LAMPE | RAKETE | GABEL | KISSEN | WOLKE | KAMERA | SANDUHR | KONFETTI | FEUERWERK
 BIENE | MELONE | KAPPE | PALME | GARTEN | STERN | MAUER | PIRAT | KOMPASS | TORTE
 SILBER | SOCKE | INSEL | FENSTER | LATERNE | TIGER | TROMMEL | KAKTUS | PAPAGEI | EISBERG
-AMPEL | HASE | KALENDER | WINDRAD | GLETSCHER | MONDLICHT | APFEL | BANANE | BIRNE | KIRSCHE
-TOMATE | GURKE | ZWIEBEL | BROT | BUTTER | HONIG | KUCHEN | PIZZA | NUDEL | SUPPE
+AMPEL | MITTWOCH | KALENDER | WINDRAD | GLETSCHER | MONDLICHT | APFEL | BANANE | BIRNE | KIRSCHE
+TOMATE | GURKE | ZWIEBEL | KARTOFFEL | BUTTER | HONIG | KUCHEN | PIZZA | NUDEL | SUPPE
 SALAT | ZUCKER | KAFFEE | WASSER | FLASCHE | TELLER | TASSE | MESSER | PFANNE | KANNE
-TISCH | STUHL | SOFA | SCHRANK | SPIEGEL | TEPPICH | WECKER | KERZE | BESEN | EIMER
+TISCH | STUHL | ZITRONE | SCHRANK | SPIEGEL | TEPPICH | WECKER | KERZE | BESEN | EIMER
 HAMMER | NAGEL | LEITER | PINSEL | SCHERE | ZANGE | SCHRAUBE | BOHRER | SCHLAUCH | BATTERIE
-HUND | KATZE | PFERD | ELEFANT | GIRAFFE | KAMEL | ADLER | PINGUIN | DELFIN | SPINNE
-SCHNECKE | FROSCH | SCHLANGE | HAMSTER | FLAMINGO | KROKODIL | AMEISE | FUCHS | WOLF | IGEL
-AUTO | FAHRRAD | TRAKTOR | FLUGZEUG | BAGGER | SCHIFF | ROLLER | TAXI | TUNNEL | KREUZUNG
+HANDTUCH | KATZE | PFERD | ELEFANT | GIRAFFE | KAMEL | ADLER | PINGUIN | DELFIN | SPINNE
+SCHNECKE | FROSCH | SCHLANGE | HAMSTER | FLAMINGO | KROKODIL | AMEISE | FUCHS | HIMBEERE | PYRAMIDE
+BAHNHOF | FAHRRAD | TRAKTOR | FLUGZEUG | BAGGER | SCHIFF | ROLLER | FLUGHAFEN | TUNNEL | KREUZUNG
 SOMMER | WINTER | HERBST | STURM | NEBEL | BLITZ | DONNER | SCHNEE | SONNE | PLANET
-GITARRE | KLAVIER | TROMPETE | GEIGE | MUSIK | DISCO | PARTY | TANZ | MASKE | KRONE
-BURG | RITTER | DRACHE | HEXE | KOFFER | STRAND | HAFEN | ANKER | MUSCHEL | WELLE
-SCHULE | TAFEL | FEDER | BRIEF | ZEITUNG | COMPUTER | TELEFON | ROBOTER | MAGNET | ROSE
-DEZEMBER | JANUAR | SEKT | KORKEN | MINUTE | SEKUNDE | WUNDER | GESCHENK | SCHLEIFE | BALLON
+GITARRE | KLAVIER | TROMPETE | GEIGE | MUSIK | DISCO | PARTY | ABENTEUER | MASKE | KRONE
+SCHATTEN | RITTER | DRACHE | HEXE | KOFFER | STRAND | HAFEN | ANKER | MUSCHEL | WELLE
+SCHULE | TAFEL | FEDER | BRIEF | ZEITUNG | COMPUTER | TELEFON | ROBOTER | MAGNET | GEHEIMNIS
+DEZEMBER | JANUAR | KNOBLAUCH | KORKEN | MINUTE | SEKUNDE | WUNDER | GESCHENK | SCHLEIFE | BALLON
 `).map(term => ({ term, answer: [...term].reverse().join(' ') }));
 
   /* 150 Merkkarten aus fünf Gruppen mit je 30 bekannten Wörtern.

@@ -147,7 +147,7 @@
         ${EYE.replace('class="eye"', 'class="eye" style="position:static;width:14mm;height:14mm"')}
         <div class="stamp" style="font-size:8.5pt;transform:rotate(-5deg)">${x.d === 6 ? 'Hardcore' : x.risk ? 'Risiko' : 'Top Secret'}</div></div>
       <div class="order"><p class="${cls}">${esc(x.t)}</p></div>
-      ${x.risk ? `<div class="risk"><b>!</b><span><strong>Börsenrisiko</strong>Beim Einlösen entscheidet der Zufall: ${loss ? 'Kurs hoch oder Crash für alle. Einlösen ist freiwillig.' : 'doppelter Gewinn oder normaler Gewinn.'}</span></div>` : ''}
+      ${x.risk ? `<div class="risk"><b>!</b><span><strong>Börsenrisiko</strong>Beim Einlösen entscheidet der Zufall: ${loss ? 'Kurs hoch oder Crash für alle. Einlösen ist freiwillig.' : 'dreifacher Gewinn oder normaler Gewinn.'}</span></div>` : ''}
       <div class="meta${x.code ? ' with-code' : ''}"><div><small>Schwierigkeit</small>${x.d === 6 ? '<b>HARDCORE</b>' : `<span class="stars">${'★'.repeat(x.d)}${'☆'.repeat(5 - x.d)}</span>`}</div><div><small>Belohnung</small><b>${x.d === 6 ? 10 : x.d} ${x.d === 1 ? 'Punkt' : 'Punkte'}</b></div>${x.code ? `<div><small>Börsencode</small><b class="mono">${esc(x.code)}</b></div>` : ''}</div>
       <div class="meta" style="margin-top:2mm"><div><small>Agent:in</small><b>${esc(name)}</b></div><div><small>Deckname</small><b class="mono" style="font-size:9.5pt">${esc(code).toUpperCase()}</b></div></div>
       <div class="done"><div class="box"></div><div class="sig">Erfüllt · Uhrzeit: ________</div></div>

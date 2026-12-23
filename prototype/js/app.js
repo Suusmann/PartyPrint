@@ -576,7 +576,8 @@
     if (m?.phase !== 'vote' || m.accused === undefined) return;
     const won = E.moleScores(c.players, m.moleId, m.accused);
     c.roundScores = won;
-    for (const p of c.players) { c.scores[p.id] = score(p.id) + won[p.id]; marketClassic(p, won[p.id]); }
+    const id = 'c' + Date.now();
+    for (const p of c.players) { c.scores[p.id] = score(p.id) + won[p.id]; marketClassic(p, won[p.id], id); }
     m.phase = 'result'; persist(); renderMole();
     flash(m.accused === m.moleId ? 'ok' : 'bad');
   }
@@ -740,7 +741,7 @@
     if (!$('#briefing').classList.contains('open') || $('#briefingConfirm').hidden) return;
     try {
       const {plan, existing, names} = vagStartPlan();
-      const packs = [...existing], used = codePacks();
+      const packs = [...existing], used = codePacks(true);
       const codenames = E.shuffled(D.codenames.filter(code => !existing.some(p => p.codename === code)));
       for (const [i, name] of names.entries()) {
         const index = packs.length;
@@ -751,7 +752,7 @@
       }
       const at = Date.now();
       if (at >= new Date(S.vag.end).getTime()) throw Error('Bitte eine zukünftige Endzeit wählen.');
-      S.market = E.joinMarket(S.market, names, 'vag', at);
+      enterMarket(names, 'vag', at);
       Object.assign(S.vag, {
         targetCount: plan.agents, perPlayer: plan.count, levels: plan.levels, expose: plan.expose, risk: plan.risk,
         missions: packs, count: packs.length, names: packs.map(p => p.name), roster: []
@@ -908,7 +909,13 @@
   /* ---------- Silvester-Börse: wer mitspielt, ist eine Aktie – egal in welchem Modus ---------- */
   /* Nur die Vaganten haben ein festes Ende. Ohne sie bleibt die Börse offen. */
   const marketEnd = () => vagPacks().length ? new Date(S.vag.end).getTime() : Infinity;
-  const joinMarket = (names, mode) => { if (Date.now() < marketEnd()) S.market = E.joinMarket(S.market, names, mode, Date.now()); };
+  const joinMarket = (names, mode) => { if (Date.now() < marketEnd()) enterMarket(names, mode, Date.now()); };
+  /* Beginnt dabei ein neuer Börsenabend, bleiben alle mit Akte oder Bingokarte trotzdem an der Börse. */
+  function enterMarket(names, mode, at) {
+    S.market = E.joinMarket(S.market, names, mode, at);
+    S.market = E.joinMarket(S.market, vagPacks().map(p => p.name), 'vag', at);
+    S.market = E.joinMarket(S.market, S.bingo.players.map(p => p.name), 'bingo', at);
+  }
   function updateCustomMarketStatus() {
     const closed = Date.now() >= marketEnd();
     $('#customMarketClosed').hidden = !closed;
@@ -976,7 +983,7 @@
       seen.add(agent);
       results.push({ agent, name: knownNames().find(n => E.stockId(n) === agent) || typed, reward: prizes[i].reward, label: placeLabel(prizes[i], i), kind: prizes[i].kind, place: i + 1 });
     }
-    S.market = E.joinMarket(S.market, results.map(r => r.name), 'custom', now);
+    enterMarket(results.map(r => r.name), 'custom', now);
     results.forEach((r, k) => {
       if (k && !r.reward) return;
       const text = k === 0 ? r.name + ' gewinnt „' + round.title + '“.' : r.kind === 'loser' ? r.name + ' verliert „' + round.title + '“.' : r.name + ' wird ' + r.place + '. bei „' + round.title + '“.';
@@ -997,7 +1004,8 @@
   }
   const marketNames = list => list.flatMap(p => S.classic.mode === 'teams' ? (p.members || []).filter(m => m.trim()) : [p.name]);
   /* Nach der Kartenprüfung bestimmt die Reihenfolge der Einlösung die Bingo-Plätze. */
-  const codePacks = (all = false) => [...(all ? S.vag.missions || [] : vagPacks()), ...S.bingo.players.filter(p => p.code).map(p => ({ name: p.name, items: [{ code: p.code, type: 'bingo', locked: S.settings.bingoVerify && !p.checked && !p.place, pct: E.bingoPct(p.place || S.bingo.players.filter(x => x.place).length + 1), text: `${p.name} hat ein Bingo eingelöst.` }] }))];
+  /* all: für neue Codes. Auch ausgeschaltete Vaganten und schon eingelöste Codes sind vergeben. */
+  const codePacks = (all = false) => [...(all ? [...S.vag.missions || [], { name: '', items: S.market.events.filter(e => e.code).map(e => ({ code: e.code })) }] : vagPacks()), ...S.bingo.players.filter(p => p.code).map(p => ({ name: p.name, items: [{ code: p.code, type: 'bingo', locked: S.settings.bingoVerify && !p.checked && !p.place, pct: E.bingoPct(p.place || S.bingo.players.filter(x => x.place).length + 1), text: `${p.name} hat ein Bingo eingelöst.` }] }))];
   const codeOpen = id => codePacks().some(p => E.stockId(p.name) === id && p.items.some(m => m.code && !m.locked && !S.market.events.some(e => e.code === m.code)));
   function marketRanking() {
     const now = Math.min(Date.now(), marketEnd());
@@ -1006,11 +1014,14 @@
       return { name: p.name, tone: TONES[i % 6], points: Math.round(E.marketPrice(p.id, events, now, p.joined) * 100) / 100 };
     }));
   }
-  function moveMarket(names, type, pct, text) {
+  function moveMarket(names, type, pct, text, extra = {}) {
     const at = Date.now(); if (!pct || at >= marketEnd()) return;
-    for (const name of names) S.market.events.push({ at, type, agent: E.stockId(name), pct, text });
+    enterMarket(names, type, at);
+    for (const name of names) S.market.events.push({ at, type, agent: E.stockId(name), pct, text, ...extra });
   }
-  const marketClassic = (p, points) => S.settings.classicMarket && moveMarket(marketNames([p]), 'classic', points * E.MARKET.classicPoint, `${p.name} punktet bei ${game().name}.`);
+  /* pt merkt sich Spiel, Runde und Person, damit „Letzte Buchung zurücknehmen“ auch den Classic-Punkt zurücknimmt. */
+  const marketClassic = (p, points, id = 'c' + Date.now()) => S.settings.classicMarket && moveMarket(marketNames([p]), 'classic', points * E.MARKET.classicPoint, `${p.name} punktet bei ${game().name}.`,
+    { pt: { id, game: S.classic.gameSerial, round: S.classic.round, pid: p.id, points } });
   const clock = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   /* Börsenbeträge sind Euro. Ganze Beträge ohne Nachkommastellen, sonst mit zwei. */
   const signed = v => { const r = Math.round(v * 100) / 100, a = Math.abs(r); return (r > 0 ? '+' : r < 0 ? '−' : '±') + (Number.isInteger(a) ? String(a) : a.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + ' €'; };
@@ -1049,7 +1060,7 @@
   function marketDue(now = Date.now()) {
     const m = S.market, wait = oracleFrom() - now;
     return m.events.length !== marketCount || m.live || vagPacks().length || performance.now() - moveAt < 4000
-      || (wait > -2000 && wait < 3600e3) || m.stocks.some(p => E.nextRedeem(p.id, m.events) > now - 2000)
+      || (wait > -2000 && wait < 3600e3) || m.stocks.some(p => E.nextRedeem(p.id, m.events, marketEnd()) > now - 2000)
       || Math.abs(now - marketAt) >= (E.NOISE.on ? 2000 : 10000);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && current === 'boerse') renderMarket(); });
@@ -1058,8 +1069,10 @@
   function startLive(kind) {
     const stocks = S.market.stocks, now = Date.now();
     if (!S.settings.extras || S.market.live || now >= marketEnd() || stocks.length < 2) return;
-    const live = E.startLive(kind, stocks, S.market.events, D.duels, now, Math.random, kind === 'auction' && S.settings.auctionMode === 'sealed');
+    const envelope = kind === 'auction' ? E.nextEnvelope(S.market.envelope) : null;
+    const live = E.startLive(kind, stocks, S.market.events, D.duels, now, E.trueRandom, kind === 'auction' && S.settings.auctionMode === 'sealed', envelope?.value);
     if (!live) return;
+    if (envelope) S.market.envelope = envelope.state;
     S.market.live = live; S.market.liveCount = (S.market.liveCount || 0) + 1; S.market.nextLive = now + nextLiveIn();
     persist(); renderMarket();
   }
@@ -1134,7 +1147,7 @@
     if (!r) { persist(); renderMarket(); toast('Auktion ohne Gebote beendet', 'clock'); return; }
     bookAuction(r);
   }
-  const auctionTitle = () => 'Multiplikator-Umschlag';
+  const auctionTitle = () => 'Ein geheimer Umschlag';
   let arenaKey = null;
   function renderArena(now, open) {
     const L = S.market.live, box = $('#marketArena'), stocks = S.market.stocks;
@@ -1149,8 +1162,8 @@
     if (arenaKey !== key) {
       arenaKey = key; box.hidden = false; box.className = 'market-arena ' + L.kind;
       const body = (game, note) => `<div class="arena-body"><p class="arena-game">${game}</p><div class="arena-meter"><div class="arena-bar"><i></i></div><span class="arena-time"></span></div><p class="arena-note">${note}</p></div>`;
-      const prize = 'Nur der Höchstbietende zahlt. Der Umschlag gibt sein Gebot ' + (S.settings.auctionBlank ? '×0, ×1, ×2 oder ×3' : '×1, ×2 oder ×3') + ' zurück.';
-      const limit = `Höchstens ${E.euro(E.auctionLimit())} und höchstens der eigene Kurs.`;
+      const prize = 'Im Umschlag steckt ein geheimer Geldbetrag. Wer am meisten bietet, zahlt sein Gebot und bekommt den Inhalt. ' + (S.settings.auctionBlank ? 'Er kann auch leer sein!' : 'Mindestens das Gebot kommt zurück.');
+      const limit = `Höchstens ${E.euro(E.auctionLimit())} und nie mehr, als du hast.`;
       if (L.kind === 'auction' && L.sealed) {
         box.innerHTML = `<div class="arena-head"><span class="arena-badge">${icon('envelope')}Verdeckte Auktion</span><div class="arena-vs"><b>${auctionTitle(L)}</b></div></div>
           ${body(prize, limit + ' Gebt am Laptop in der Börse geheim ab. Ein neues Gebot ersetzt das alte.')}
@@ -1161,7 +1174,7 @@
       box.innerHTML = L.kind === 'duel'
         ? `<div class="arena-head"><span class="arena-badge">${icon('users')}Blitz-Duell</span><div class="arena-vs"><b>${name(L.a)}</b><span>gegen</span><b>${name(L.b)}</b></div></div>
           ${body(esc(L.game), accepted
-            ? `Spielt das Duell ohne Zeitlimit zu Ende. Tragt danach den Sieger ein. ${S.settings.duelLoss ? `Er bekommt bis zu ${E.euro(E.LIVE.duelStake)} vom Verlierer.` : `Er bekommt ${E.euro(E.LIVE.duelStake)}, niemand verliert etwas.`}`
+            ? `Spielt das Duell ohne Zeitlimit zu Ende. Tragt danach den Sieger ein. ${S.settings.duelLoss ? `Er bekommt ${E.euro(E.LIVE.duelStake)} vom Verlierer. Hat der zu wenig, zahlt die Bank den Rest.` : `Er bekommt ${E.euro(E.LIVE.duelStake)}, niemand verliert etwas.`}`
             : `Die drei Minuten sind die Annahmefrist. Keine Lust? Einfach ablehnen, niemand verliert etwas.`)}
           <div class="arena-controls">${accepted
             ? `<button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.a)}">${name(L.a)} gewinnt</button><button class="btn btn-ice" data-action="duel-win" data-id="${esc(L.b)}">${name(L.b)} gewinnt</button>`
@@ -1187,7 +1200,9 @@
     $('#marketLive').hidden = !stocks.length;
     $('#marketForm').hidden = !codePacks().length;
     $('[data-action="market-ceremony"]').hidden = stocks.length < 2;
-    $('[data-action="market-undo"]').hidden = !open || !events.some(e => (e.code || e.grp) && !E.duelSkipped(e));
+    $('[data-action="market-undo"]').hidden = !open || !events.some(e => (e.code || e.grp || e.pt) && !E.duelSkipped(e));
+    $('[data-action="merge-open"]').hidden = TV || !open || stocks.length < 2 || !!S.market.live;
+    if (stocks.length < 2 || S.market.live) $('#mergePick').hidden = true;
     $('[data-action="oracle-open"]').hidden = TV || !stocks.length;
     renderOracleLock();
     renderArena(now, open);
@@ -1258,7 +1273,7 @@
     for (const { p, points, price, marks } of rows) {
       const c = cardEls.get(p.id); if (!c) continue;
       const change = price - E.MARKET.start, dir = Math.round(change) > 0 ? 'up' : Math.round(change) < 0 ? 'down' : 'flat', rank = ranks.find(r => r.id === p.id).rank;
-      const next = E.nextRedeem(p.id, events), wait = open && next > now;
+      const next = E.nextRedeem(p.id, events, marketEnd()), wait = open && next > now;
       const path = points.map(([t, v], i) => (i ? 'L' : 'M') + x(t).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
       const rankMove = trackRank(p.id, rank);
       put(c.el, 'className', `stock ${dir}${rank === 1 ? ' is-first' : ''}${moveClass(p.id)}`);
@@ -1372,9 +1387,8 @@
       const loser = events.find(e => e.grp === last.grp && e !== last);
       showAlert('good', '▲', 'DUELL-SIEG', `${name(last.agent)} schlägt ${name(loser?.agent)}`, loser?.pct ? `${E.euro(last.euro)} wandern zu ${name(last.agent)}` : `${signed(last.euro)} für ${name(last.agent)}`);
     } else {
-      const f = last.factor;
-      const title = ['NIETE', 'GELD ZURÜCK', 'DOPPELT!', 'DREIFACH!'][f] || 'AUKTION';
-      const detail = `Im Umschlag: ×${f} · ${signed(last.euro)}`;
+      const title = !last.value && last.euro < 0 ? 'NIETE' : last.value >= 14 ? 'JACKPOT!' : last.euro > 0 ? 'GEWINN!' : last.euro < 0 ? 'ZU VIEL GEBOTEN' : 'GELD ZURÜCK';
+      const detail = `Im Umschlag: ${last.value ? E.euro(last.value) : 'nichts'} · ${signed(last.euro)}`;
       showAlert(!last.euro ? 'gold' : last.euro < 0 ? 'bad' : 'good', '✉', title, `${name(last.agent)} hat ${E.euro(last.bid)} geboten`, detail);
     }
   }
@@ -1408,9 +1422,21 @@
   const waitText = ms => { const s = Math.ceil(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}:${pad(s % 60)} Min` : `${s} Sek`; };
   /* Rückgängig: nimmt die letzte Code-, Live- oder Spielbuchung zurück. */
   function undoCode() {
-    const events = S.market.events, i = events.map(e => !!(e.code || (e.grp && e.lead && !E.duelSkipped(e)))).lastIndexOf(true);
+    const events = S.market.events, i = events.map(e => !!(e.code || e.pt || (e.grp && e.lead && !E.duelSkipped(e)))).lastIndexOf(true);
     if (i < 0) return;
     const e = events[i], stock = S.market.stocks.find(s => s.id === e.agent);
+    if (e.pt) {
+      const same = events.filter(x => x.pt?.id === e.pt.id), c = S.classic, people = new Map(same.map(x => [x.pt.pid, x.pt]));
+      const who = [...new Set(same.map(x => S.market.stocks.find(s => s.id === x.agent)?.name || 'Unbekannt'))].join(', ');
+      if (!confirm(`Classic-Punkte von ${who} (${clock(e.at)} Uhr) zurücknehmen?`)) return;
+      S.market.events = events.filter(x => x.pt?.id !== e.pt.id);
+      const running = c.started && c.gameSerial === e.pt.game;
+      if (running) for (const pt of people.values()) {
+        c.scores[pt.pid] = Math.max(0, score(pt.pid) - pt.points);
+        if (!c.finished && c.round === pt.round && c.roundScores?.[pt.pid]) c.roundScores[pt.pid] = Math.max(0, c.roundScores[pt.pid] - pt.points);
+      }
+      persist(); renderMarket(); toast(running ? 'Punkte bei Classic und Börse zurückgenommen' : 'Börsenpunkte zurückgenommen', 'check'); return;
+    }
     if (e.grp) {
       const label = { duel: 'Duell', auction: 'Auktion', custom: 'Eigenes Spiel' }[e.type];
       if (!confirm(`${label} von ${clock(e.at)} Uhr zurücknehmen? „${e.text}“`)) return;
@@ -1427,6 +1453,27 @@
       // Rückgängig entfernt die letzte Buchung. Frühere Plätze derselben Runde behalten ihren Rang.
     }
     persist(); renderMarket(); toast(`Code ${e.code} zurückgenommen`, 'check');
+  }
+  /* Vertippter Name: zwei Aktien derselben Person zusammenlegen. */
+  function mergeOpen() {
+    const box = $('#mergePick'); if (!box.hidden) { box.hidden = true; return; }
+    const opts = S.market.stocks.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+    box.innerHTML = `<span>Falscher Name:</span><select class="input" id="mergeFrom" aria-label="Falscher Name">${opts}</select><span>gehört zu:</span><select class="input" id="mergeTo" aria-label="Richtiger Name">${opts}</select><button class="btn btn-ice btn-sm" data-action="merge-do">Zusammenlegen</button><button class="link-btn" data-action="merge-open">Abbrechen</button>`;
+    box.hidden = false; $('#mergeTo').selectedIndex = 1;
+  }
+  function mergeDo() {
+    const from = $('#mergeFrom').value, to = $('#mergeTo').value, c = S.classic;
+    const a = S.market.stocks.find(s => s.id === from), b = S.market.stocks.find(s => s.id === to);
+    if (!a || !b || a === b) { toast('Bitte zwei verschiedene Namen wählen', 'x'); return; }
+    if (S.market.live) { toast('Erst das Duell oder die Auktion beenden', 'x'); return; }
+    if ([...(S.vag.missions || []), ...S.bingo.players].some(p => E.stockId(p.name) === from)) { toast(`Auf ${a.name} läuft noch eine Akte oder Bingokarte. Nimm ${a.name} als richtigen Namen.`, 'x'); return; }
+    const lists = [c.players.map(p => p.name), c.teams.flatMap(t => t.members || [])].map(l => l.map(n => E.stockId(n)));
+    if (lists.some(l => l.includes(from) && l.includes(to))) { toast(`${a.name} und ${b.name} stehen beide bei Classic. Bitte dort zuerst einen entfernen.`, 'x'); return; }
+    if (!confirm(`${a.name} in ${b.name} zusammenlegen? Alle Buchungen gehen an ${b.name}. Das lässt sich nicht zurücknehmen.`)) return;
+    S.market = E.mergeStock(S.market, from, to);
+    for (const p of c.players) if (E.stockId(p.name) === from) p.name = b.name;
+    for (const t of c.teams) if (t.members) t.members = t.members.map(n => E.stockId(n) === from ? b.name : n);
+    $('#mergePick').hidden = true; persist(); renderMarket(); toast(`${a.name} gehört jetzt zu ${b.name}`, 'check');
   }
   /* Enttarnt: Der Code der enttarnten Mission wird für die Person gebucht, die richtig geraten hat. */
   function caughtStart() {
@@ -1446,6 +1493,7 @@
     if (!by) return;
     const r = E.redeemCode(codePacks(), S.market.events, el.dataset.code, Date.now(), Math.random, by.name);
     if (r.error) { toast(r.error === 'used' ? 'Dieser Code ist schon eingelöst' : r.error === 'self' ? 'Man kann sich nicht selbst enttarnen' : 'Das ist kein Missionscode', 'x'); return; }
+    enterMarket([by.name], 'vag', r.event.at);
     S.market.events.push(r.event);
     setCaught(r.pack.id, r.pack.items.findIndex(m => m.code === r.event.code), by.id);
     $('#marketCode').value = '';
@@ -1482,12 +1530,13 @@
     const input = $('#marketCode');
     if (!input.value.trim()) { input.focus(); return; }
     if (Date.now() >= marketEnd()) { toast('Die Börse ist geschlossen', 'clock'); return; }
-    const r = E.redeemCode(codePacks(), S.market.events, input.value, Date.now());
+    const r = E.redeemCode(codePacks(), S.market.events, input.value, Date.now(), Math.random, null, marketEnd());
     if (r.error) {
       const hiddenVag = r.error === 'unknown' && !S.settings.vaganten && S.vag.missions?.some(p => p.items.some(m => m.code === input.value.trim().toUpperCase()));
       toast(hiddenVag ? 'Das ist ein Vaganten-Code. Vaganten ist gerade ausgeschaltet.' : r.error === 'unknown' ? 'Diesen Code gibt es nicht' : r.error === 'used' ? 'Dieser Code ist schon eingelöst' : r.error === 'locked' ? `Erst das Bingo von ${r.pack.name} prüfen lassen` : `${r.pack.name} kann erst ab ${clock(Math.ceil(r.next / 60000) * 60000)} Uhr wieder einlösen`, 'x');
       input.select(); return;
     }
+    enterMarket([r.pack.name], r.event.type === 'bingo' ? 'bingo' : 'vag', r.event.at);
     S.market.events.push(...(r.extra || []), r.event);
     input.value = '';
     if (r.risk) toast('⚡ ' + r.event.text, r.risk === 'win' || r.risk === 'rally' ? 'check' : 'x');
@@ -1784,12 +1833,12 @@
       st.vaganten && ['Hardcore-Mission', '+12 €'],
       ['Classic, pro Punkt', st.classicMarket ? '+1 €' : 'zählt nicht'],
       st.bingo && ['Bingo (1. / 2. / jedes weitere)', '+4 / 3 / 2 €'],
-      st.vaganten && ['Risikokarte', st.riskLoss ? 'doppelt, oder Crash für alle −2 bis −5 €, eigener Absturz −3 bis −6 €, Rallye +2 €' : 'doppelt oder normal, nie ein Verlust'],
-      st.extras && ['Blitz-Duell', (st.duelLoss ? 'Sieger bekommt bis zu 3 € vom Verlierer.' : 'Sieger bekommt 3 €, niemand verliert.') + ' Ablehnen kostet nichts.'],
-      st.extras && ['Auktion', `Bis 20 €. Der Umschlag gibt das Gebot ${st.auctionBlank ? '×0 (20 %), ×1 (30 %)' : '×1 (50 %)'}, ×2 (30 %) oder ×3 (20 %) zurück.`],
+      st.vaganten && ['Risikokarte', st.riskLoss ? 'dreifach plus 2 €, oder Crash für alle −2 bis −5 €, eigener Absturz −3 bis −6 €, Rallye +2 €' : 'dreifach plus 2 € oder normal, nie ein Verlust'],
+      st.extras && ['Blitz-Duell', (st.duelLoss ? 'Sieger bekommt 3 € vom Verlierer, bei leeren Taschen von der Bank.' : 'Sieger bekommt 3 €, niemand verliert.') + ' Ablehnen kostet nichts.'],
+      st.extras && ['Auktion', `Höchstens ${E.euro(E.auctionLimit())} bieten. Im Umschlag stecken 0 bis 20 €, die Chancen sind geheim und ändern sich.${st.auctionBlank ? '' : ' Mindestens das Gebot kommt zurück.'}`],
       autoOn() && st.autoNews && ['Eilmeldung für eine Person', st.autoLoss ? '±2, 3 oder 5 €, gleicht sich wieder aus' : '+2, 3 oder 5 €'],
       autoOn() && st.autoNews && ['Eilmeldung für alle', st.autoLoss ? '−15 bis +8 €' : '+2 bis +8 €'],
-      ['Pause zwischen zwei Codes', st.cooldown ? '5 Minuten je Person' : 'keine']
+      ['Pause zwischen zwei Codes', st.cooldown ? '5 Minuten je Person, in der letzten halben Stunde vor Börsenschluss keine' : 'keine']
     ].filter(Boolean);
     $('#marketRules').innerHTML = rows.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('');
   }
@@ -1988,6 +2037,8 @@
     evaluate,
     'market-code': redeemMarket,
     'market-undo': undoCode,
+    'merge-open': mergeOpen,
+    'merge-do': mergeDo,
     'market-caught': caughtStart,
     'caught-by': caughtBook,
     'caught-cancel': () => { $('#caughtPick').hidden = true; },

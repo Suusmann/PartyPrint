@@ -413,7 +413,7 @@
         <button class="btn btn-gold" data-action="market-ceremony" hidden><span data-icon="trophy"></span>Siegerehrung</button>
       </div>
     </header>
-    <div class="market-news" id="marketLive"><b id="marketKind">Börse</b><span id="marketNews" aria-live="polite"></span><button class="link-btn market-undo" data-action="market-undo" hidden><span data-icon="reset"></span>Letzte Buchung zurücknehmen</button></div>
+    <div class="market-news" id="marketLive"><b id="marketKind">Börse</b><span id="marketNews" aria-live="polite"></span><button class="link-btn market-undo" data-action="market-undo" hidden><span data-icon="reset"></span>Letzte Buchung zurücknehmen</button><button class="link-btn market-undo" data-action="merge-open" hidden><span data-icon="users"></span>Namen zusammenlegen</button></div>
     <div class="market-ticker" id="marketTicker" hidden></div>
     <div class="market-bar">
       <div class="market-form" id="marketForm">
@@ -424,6 +424,7 @@
     </div>
     <div class="oracle-pick" id="oraclePick" hidden></div>
     <div class="oracle-pick caught-pick" id="caughtPick" hidden></div>
+    <div class="oracle-pick merge-pick" id="mergePick" hidden></div>
     <section class="market-arena" id="marketArena" hidden aria-live="polite"></section>
     <p class="tv-hint" id="tvHint">Fenster auf den Fernseher ziehen, dann doppelklicken für Vollbild.</p>
     <div class="market-grid" id="marketGrid"></div>
@@ -652,16 +653,16 @@
 <label class="switch-row" data-needs="vaganten"><span><b>Enttarnen</b><small>Wer andere erwischt, bekommt ihre Mission</small></span><input type="checkbox" class="switch" data-vag="expose"></label>
 <label class="switch-row" data-needs="vaganten"><span><b>Falscher Verdacht kostet 1 Punkt <i class="pen">Strafe</i></b><small>Aus: Falsch raten hat keine Folgen</small></span><input type="checkbox" class="switch" data-set="vagWrong"></label>
 <label class="switch-row" data-needs="vaganten"><span><b>Risikokarten</b><small>Zwei Missionen pro Akte sind eine Wette an der Börse</small></span><input type="checkbox" class="switch" data-vag="risk"></label>
-<label class="switch-row" data-needs="vaganten"><span><b>Risiko kann schiefgehen <i class="pen">Strafe</i></b><small>Absturz und Crash für alle. Aus: doppelter oder normaler Gewinn.</small></span><input type="checkbox" class="switch" data-set="riskLoss"></label>
+<label class="switch-row" data-needs="vaganten"><span><b>Risiko kann schiefgehen <i class="pen">Strafe</i></b><small>Absturz und Crash für alle. Aus: dreifacher oder normaler Gewinn.</small></span><input type="checkbox" class="switch" data-set="riskLoss"></label>
 <p class="set-note" id="vagLocked" hidden>Enttarnen und Risikokarten sind fest, solange Missionen laufen.</p></section>
 <section class="set-card sc-custom"><header><span data-icon="trophy"></span><h4>Eigenes Spiel</h4></header><label class="switch-row"><span><b>Eigenes Spiel anbieten</b><small>Eigene Spiele mit Plätzen und Börsenpunkten</small></span><input type="checkbox" class="switch" data-set="custom"></label>
 <p class="set-note">Minuspunkte für den Verlierer trägst du beim Spiel selbst ein.</p></section>
-<section class="set-card sc-boerse"><header><span data-icon="bolt"></span><h4>Börse</h4></header><label class="switch-row"><span><b>Pause zwischen Codes</b><small>Jede Person löst höchstens alle 5 Minuten einen Code ein</small></span><input type="checkbox" class="switch" data-set="cooldown"></label>
+<section class="set-card sc-boerse"><header><span data-icon="bolt"></span><h4>Börse</h4></header><label class="switch-row"><span><b>Pause zwischen Codes</b><small>Jede Person löst höchstens alle 5 Minuten einen Code ein. Kurz vor Börsenschluss fällt die Pause weg.</small></span><input type="checkbox" class="switch" data-set="cooldown"></label>
 <details class="market-rules"><summary><span data-icon="info"></span>So rechnet die Börse gerade</summary><p>Alle starten bei <b>0 €</b>. Gebucht wird in festen Euro-Beträgen. Kein Kurs fällt unter 0 €.</p><table id="marketRules"></table></details></section>
 <section class="set-card sc-boerse"><header><span data-icon="envelope"></span><h4>Börsen-Extras</h4></header><label class="switch-row"><span><b>Börsen-Extras</b><small>Blitz-Duell, Auktion, Händler und Eilmeldungen. Aus: Nur Spiele und Codes bewegen die Kurse.</small></span><input type="checkbox" class="switch" data-set="extras"></label>
-<label class="switch-row" data-needs="extras"><span><b>Duell-Verlierer zahlt <i class="pen">Strafe</i></b><small>Bis zu 3 € an den Sieger. Aus: Der Sieger bekommt 3 €, niemand verliert. Ablehnen kostet nie etwas.</small></span><input type="checkbox" class="switch" data-set="duelLoss"></label>
+<label class="switch-row" data-needs="extras"><span><b>Duell-Verlierer zahlt <i class="pen">Strafe</i></b><small>Der Sieger bekommt immer 3 €. An: Der Verlierer zahlt sie, soweit er kann. Aus: Niemand verliert. Ablehnen kostet nie etwas.</small></span><input type="checkbox" class="switch" data-set="duelLoss"></label>
 <div class="switch-row" data-needs="extras"><span><b>Art der Auktion</b><small>Laut: Alle rufen, du trägst das höchste Gebot ein. Verdeckt: Jeder tippt geheim am Laptop.</small></span><div class="segmented segmented-sm" id="auctionSeg"><button type="button" data-action="auctionMode" data-v="loud">Laut</button><button type="button" data-action="auctionMode" data-v="sealed">Verdeckt</button></div></div>
-<label class="switch-row" data-needs="extras"><span><b>Leere Umschläge in der Auktion <i class="pen">Strafe</i></b><small>Jeder fünfte Umschlag ist leer, das Gebot ist weg. Aus: Man bekommt mindestens sein Gebot zurück.</small></span><input type="checkbox" class="switch" data-set="auctionBlank"></label></section>
+<label class="switch-row" data-needs="extras"><span><b>Auktion kann Geld kosten <i class="pen">Strafe</i></b><small>Im Umschlag kann weniger stecken als geboten, oder gar nichts. Aus: Man bekommt mindestens sein Gebot zurück.</small></span><input type="checkbox" class="switch" data-set="auctionBlank"></label></section>
 <section class="set-card sc-boerse"><header><span data-icon="clock"></span><h4>Börse von selbst</h4></header><label class="switch-row" data-needs="extras"><span><b>Automatische Kursbewegungen</b><small>Hauptschalter. Aus: Es passiert nur etwas, wenn ihr etwas tut.</small></span><input type="checkbox" class="switch" data-set="marketAuto"></label>
 <label class="switch-row" data-needs="extras marketAuto"><span><b>Eilmeldungen</b><small>Alle 15 bis 25 Minuten eine Nachricht</small></span><input type="checkbox" class="switch" data-set="autoNews"></label>
 <label class="switch-row" data-needs="extras marketAuto"><span><b>Händler</b><small>Kaufen kleine Anteile und laufen im Laufband</small></span><input type="checkbox" class="switch" data-set="autoTrade"></label>
