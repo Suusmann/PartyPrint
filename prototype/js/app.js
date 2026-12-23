@@ -36,7 +36,7 @@
       rounds: 3, turnTime: 60, round: 1, turnIdx: 0, scores: {}, turnPoints: 0, deck: [], card: null, cardNo: 0,
       timer: { left: 60, running: false, raf: 0, last: 0 }, finished: false, seen: []
     },
-    vag: { count: 0, targetCount:5, names: [], roster: [], perPlayer: 10, levels: [1,2,3,4,5], expose: true, risk: false, caught: {}, wrong: {}, end: '2027-01-01T00:00', missions: null, results: {}, startedAt: Date.now(), demoEnded: false, interval: 0, tick: 0 },
+    vag: { count: 0, names: [], roster: [], perPlayer: 10, levels: [1,2,3,4,5], expose: true, risk: false, caught: {}, wrong: {}, end: '2027-01-01T00:00', missions: null, results: {}, startedAt: Date.now(), demoEnded: false, interval: 0, tick: 0 },
     champ: {roster:[],mode:null,history:[],gameSerial:0,finished:false},
     bingo: { players: [], open: null },
     market: { stocks: [], events: [], nextNews: 0 },
@@ -213,20 +213,28 @@
   const rankingClassic = () => E.ranked(participants().map(p => ({ id: p.id, name: p.name, tone: p.tone, points: score(p.id) })));
 
   function renderGameGrid() {
+    const c = S.classic, live = c.started && !c.finished, known = live || c.seen.length > 0;
+    $('#quickRow').innerHTML = `<button class="btn btn-gold" data-action="surprise">${icon('sparkle')}Überrasch uns</button>` +
+      (known ? `<button class="btn btn-ghost" data-action="pick-game" data-id="${c.gameId}">${icon(live ? 'play' : 'reset')}${live ? 'Weiterspielen' : 'Nochmal'}: ${esc(game().name)}</button>` : '');
     $('#gameGrid').innerHTML = D.games.map((g, i) => {
       const options = classicOptions(g.id);
       return `<div class="game-choice">
-      <button class="tile tone-${g.tone}${g.id === S.classic.gameId ? ' is-selected' : ''}" style="--i:${i}" data-action="pick-game" data-id="${g.id}">
+      <button class="tile tone-${g.tone}${known && g.id === c.gameId ? ' is-selected' : ''}" style="--i:${i}" data-action="pick-game" data-id="${g.id}">
         <span class="tile-icon">${icon(g.icon)}</span>
         <span class="tile-kind">${esc(g.kind)}</span>
         <h3>${esc(g.name)}</h3><p>${esc(g.desc)}</p>
         <span class="tile-meta"><span>${icon('users')}${esc(g.players)}</span><span>${icon('clock')}${g.untimed || options.untimed ? 'Ohne Limit' : (options.time ?? defaultClassicTime(g.id)) + ' s'}</span></span>
-        ${g.id === S.classic.gameId ? '<span class="tile-sel">Zuletzt</span>' : ''}
+        ${known && g.id === c.gameId ? '<span class="tile-sel">Zuletzt</span>' : ''}
       </button>
-      <button class="icon-btn game-info" data-action="open-guide" data-game="${g.id}" aria-label="Anleitung für ${esc(g.name)}" title="Anleitung lesen">${icon('info')}</button>
-      <button class="icon-btn game-options" data-action="configure-game" data-game="${g.id}" aria-label="Einstellungen für ${esc(g.name)}" title="Einstellungen für ${esc(g.name)}">${icon('gear')}</button>
+      <button class="icon-btn game-options" data-action="open-guide" data-game="${g.id}" aria-label="Anleitung und Einstellungen für ${esc(g.name)}" title="Anleitung und Einstellungen">${icon('info')}</button>
       </div>`;
     }).join('');
+  }
+  /* Zufälliges Spiel, das zur Gruppengröße passt und nicht gerade dran war. */
+  function surprise() {
+    const n = S.champ.roster.length || S.classic.players.length, teams = S.champ.roster.length > 0 && S.champ.mode === 'teams';
+    const fits = D.games.filter(g => g.id !== 'random' && g.id !== S.classic.gameId && (S.classic.mode === 'teams' ? !(teams && g.id === 'maulwurf') : (parseInt(String(g.players).replace(/\D+/, ''), 10) || 2) <= n));
+    pickClassic(fits[Math.floor(Math.random() * fits.length)].id);
   }
   function pickClassic(id, configure = false) {
     const c = S.classic;
@@ -328,8 +336,7 @@
     openGuests();
   }
   function openGuests() {
-    guestDraft = [...S.guests]; renderGuests();
-    $('#guestName').value = '';
+    guestDraft = [...S.guests]; $('#guestName').value = ''; renderGuests();
     $('#guests').classList.add('open'); $('#guests').setAttribute('aria-hidden', 'false');
     setTimeout(() => { if ($('#guests').classList.contains('open')) $('#guestName').focus(); }, 60);
   }
@@ -339,15 +346,22 @@
     S.guestsAsked = true; persist();
   }
   function renderGuests() {
-    const n = guestDraft.length;
     $('#guestList').innerHTML = guestDraft.map((name, i) => `<li><span class="seat-number">${i + 1}.</span><span class="avatar tone-${TONES[i % 6]}">${initial(name)}</span><b>${esc(name)}</b><button class="icon-btn" data-action="guest-del" data-i="${i}" aria-label="${esc(name)} entfernen">${icon('x')}</button></li>`).join('') || '<li class="empty">Noch niemand. Tippe den ersten Namen ein und drücke Enter.</li>';
+    renderGuestSave();
+  }
+  const splitNames = text => text.split(/[,;\n]+/).map(n => n.trim().slice(0, 24)).filter(Boolean);
+  /* Ein getippter Name zählt schon mit, auch ohne Enter. */
+  function renderGuestSave() {
+    const all = [...guestDraft];
+    for (const name of splitNames($('#guestName').value)) if (all.length < GUEST_MAX && !all.some(n => sameGuest(n, name))) all.push(name);
+    const n = all.length;
     $('#guestSave').disabled = n < 2;
     $('#guestSaveText').textContent = n < 2 ? 'Mindestens 2 Namen' : `Mit ${n} Spielern los`;
     $('#guestLater').textContent = S.guests.length ? 'Abbrechen' : 'Später';
   }
   /* Mehrere Namen auf einmal gehen auch, mit Komma getrennt. */
   function addGuest() {
-    const field = $('#guestName'), names = field.value.split(/[,;\n]+/).map(n => n.trim().slice(0, 24)).filter(Boolean);
+    const field = $('#guestName'), names = splitNames(field.value);
     field.value = '';
     for (const name of names) {
       if (guestDraft.some(n => sameGuest(n, name))) { toast(`${name} steht schon in der Liste`, 'x'); continue; }
@@ -371,7 +385,7 @@
       c.teams = teams.map((t, k) => ({ ...t, members: names.filter((_, i) => i % teams.length === k) }));
     }
     if (S.vag.missions) busy.push('Vaganten');
-    else { S.vag.roster = names.length <= VAG_MAX ? [...names] : []; S.vag.targetCount = Math.min(VAG_MAX, names.length); }
+    else { S.vag.roster = names.length <= VAG_MAX ? [...names] : []; }
     /* Wer gestrichen wurde und noch nichts gebucht hat, verschwindet auch von der Börse. */
     const drop = s => gone.some(n => E.stockId(n) === s.id) && (s.modes || []).every(m => m === 'guest') && !S.market.events.some(e => e.agent === s.id);
     S.market.stocks = S.market.stocks.filter(s => !drop(s));
@@ -443,6 +457,8 @@
   }
   function renderSummary() {
     const c = S.classic, n = participants().length;
+    $('#classicNamesTitle').textContent = `${n} ${c.mode === 'single' ? 'Spieler' : 'Teams'}`;
+    $('#classicNamesSum').innerHTML = participants().map(p => `<i>${esc(p.name)}${p.members ? `: ${esc(p.members.join(', '))}` : ''}</i>`).join('');
     const duration = c.untimed ? 'Ohne Zeitlimit' : 'Geschätzte Dauer: ~'+Math.ceil(n*c.rounds*c.turnTime/60*1.3)+' min';
     $('#setupSummary').innerHTML = `<span>Spiel: <b>${esc(game().name)}</b></span><span>${c.mode === 'single' ? 'Spieler' : 'Teams'}: <b>${n}</b> · Runden: <b>${c.rounds}</b></span><span>${duration}</span>`;
   }
@@ -450,10 +466,11 @@
   function startClassic() {
     const c = S.classic;
     if(S.champ.finished){toast('Meisterschaft abgeschlossen. Starte eine neue in der Gesamtwertung.','trophy');return;}
+    if (!c.untimed && (!$('#classicSeconds').checkValidity() || !$('#classicSeconds').value)) $('#classicMore').open = true;
     if (!c.untimed && !$('#classicSeconds').checkValidity()) { $('#classicSeconds').reportValidity(); return; }
     if (!c.untimed && !$('#classicSeconds').value) { $('#classicSeconds').focus(); toast('Bitte 10–600 Sekunden eingeben.','clock'); return; }
     lockRoster();
-    if(participants().some(p=>!p.name.trim())||new Set(participants().map(p=>p.name.trim().toLowerCase())).size!==participants().length){toast('Bitte eindeutige Namen eintragen','x');return;}
+    if(participants().some(p=>!p.name.trim())||new Set(participants().map(p=>p.name.trim().toLowerCase())).size!==participants().length){$('#classicNames').open=true;toast('Bitte eindeutige Namen eintragen','x');return;}
     if(isMole()&&participants().length<3){toast('Der Maulwurf braucht mindestens 3 Spieler.','users');return;}
     const deck=isMole()?[]:E.freshFirst(E.cardDeck(D,c.gameId),c.seen);
     if(!isMole()&&participants().length*c.rounds>deck.length){toast('Nicht genug einmalige Karten – bitte weniger Runden wählen.','x');return;}
@@ -508,6 +525,11 @@
     $('#timerUnit').textContent = untimed ? 'Ohne Limit' : 'Sekunden';
     $('#btnTimer').disabled = untimed;
     $('[data-action="timer-reset"]').disabled = untimed;
+    /* Nächster Schritt: Karte ziehen, Zeit starten, werten. */
+    const fresh = !untimed && !t.running && t.left === S.classic.turnTime, phase = !S.classic.card ? 'draw' : fresh ? 'start' : 'answer';
+    const bar = $('#playBar'); if (bar.dataset.phase !== phase) bar.dataset.phase = phase;
+    $('.timer-ctl').classList.toggle('is-idle', phase !== 'answer' || untimed);
+    $('#cardLinks').hidden = !S.classic.card;
   }
   function toggleTimer() {
     const t = S.classic.timer;
@@ -661,8 +683,8 @@
 
   /* ---------- Vaganten ---------- */
   function missionPlan() {
-    const agents = Number($('#vagTarget').value);
-    if (!Number.isInteger(agents) || agents < 2 || agents > 12) throw Error('Bitte 2–12 Agenten einstellen.');
+    const agents = (S.vag.missions || []).length + S.vag.roster.length;
+    if (agents < 2 || agents > VAG_MAX) throw Error(`Bitte 2 bis ${VAG_MAX} Agenten eintragen.`);
     const count = Number($('#vagMissionCount').value);
     const levels = $$('[name="vagLevel"]:checked').map(input => Number(input.value));
     const mix = E.mix(count, levels);
@@ -679,12 +701,13 @@
     } catch (error) {
       $('#vagMix').textContent = error.message;
     }
+    const v = S.vag, end = new Date(v.end);
+    $('#vagMoreSum').textContent = [`${$('#vagMissionCount').value} Missionen`, Number.isFinite(end.getTime()) ? 'bis ' + clock(end) + ' Uhr' : 'Endzeit fehlt', v.levels.includes(6) ? 'mit Hardcore' : '', v.expose ? 'Enttarnen an' : 'Enttarnen aus', v.risk ? 'Risiko an' : ''].filter(Boolean).join(' · ');
   }
   function renderVagSetup() {
     $('#vagEnd').value=S.vag.end;
     const packs=S.vag.missions||[];
     $('#vagEnd').disabled=packs.length>0;
-    S.vag.targetCount=Math.max(packs.length,S.vag.targetCount||5);$('#vagTarget').value=S.vag.targetCount;$('#vagTarget').disabled=packs.length>0;
     $('#vagMissionCount').value = packs[0]?.items.length ?? S.vag.perPlayer;
     $('#vagMissionCount').disabled = packs.length > 0;
     for (const input of $$('[name="vagLevel"]')) {
@@ -702,26 +725,28 @@
   }
   function renderVagRoster() {
     const packs = S.vag.missions || [], roster = S.vag.roster;
-    const count = packs.length + roster.length, target = S.vag.targetCount;
+    const n = roster.length, running = packs.length > 0;
     const add = $('[data-action="add-vag-agent"]'), start = $('[data-action="prepare-vag-start"]');
-    add.disabled = count >= target;
+    add.disabled = running || n >= VAG_MAX;
     $('#agentName').disabled = add.disabled;
-    start.hidden = packs.length >= target;
-    start.disabled = count !== target || !roster.length;
+    start.hidden = $('#vagNames').hidden = running;
+    start.disabled = n < 2;
+    $('.view[data-view="vag-setup"] .setup-grid').classList.toggle('is-running', running);
+    $('#vagNamesSum').innerHTML = n ? roster.map(x => `<i>${esc(x)}</i>`).join('') : 'Noch niemand';
     namePicks($('#agentPicks'), add.disabled ? knownNames() : [...packs.map(p => p.name), ...roster], 'agentName');
     $('#agentList').innerHTML = roster.map((name, i) => `<div class="agent-roster-row"><b>${esc(name)}</b><button class="link-btn" data-action="remove-vag-agent" data-i="${i}" aria-label="${esc(name)} entfernen">Entfernen</button></div>`).join('');
   }
   function addVagAgent() {
     const field = $('#agentName'), name = field.value.trim(), roster = S.vag.roster, packs = S.vag.missions || [];
     if (!name) { field.focus(); return; }
-    if (packs.length + roster.length >= S.vag.targetCount) return;
+    if (packs.length || roster.length >= VAG_MAX) return;
     if ([...packs.map(p => p.name), ...roster].some(n => nameKey(n) === nameKey(name))) {
       toast('Dieser Name steht bereits auf der Teilnehmerliste', 'x'); field.select(); return;
     }
     roster.push(name);
     field.value = '';
     persist();
-    renderVagRoster();
+    renderVagRoster(); renderPlan(); renderEnvelopes();
     (field.disabled ? $('[data-action="prepare-vag-start"]') : field).focus();
   }
   function renderEnvelopes() {
@@ -735,8 +760,8 @@
       const info = (pk.round > 1 ? `Runde ${pk.round} · ${fresh} neue` : `${fresh} ${fresh === 1 ? 'Mission' : 'Missionen'}`) + ' · ' + (done ? 'alle erledigt' : state);
       return `<div class="envelope${done ? ' is-done' : ''}" style="--i:${i}"><span class="seal">${icon(done ? 'check' : 'lock')}</span><b>${esc(pk.name)}</b><small>${info}</small><div class="bingo-actions"><div class="btn-group">${preview}${print}</div>${refill}</div></div>`;
     }).join('');
-    $('#packCount').textContent=(m.length+S.vag.roster.length)+'/'+S.vag.targetCount+' Agenten';
-    $('#btnDash').disabled=m.length<2;
+    $('#packCount').textContent=(m.length||S.vag.roster.length)+' Agenten';
+    $('#btnDash').disabled=m.length<2;$('#btnDash').hidden=!m.length;
   }
   function briefing(start = false) {
     const expose = $('#vagExpose').checked, hardcore = $('[name="vagLevel"][value="6"]').checked, risk = $('#vagRisk').checked;
@@ -749,7 +774,7 @@
         <ul><li><b class="ok">Stimmt es,</b> muss sie dir die Karte geben. Ihre Mission ist verloren, du bekommst die Punkte. An der Börse tippst du ihren Code ein und drückst „Enttarnt“: Das Geld der Mission geht an dich.</li>
         <li><b class="bad">Stimmt es nicht,</b> ${S.settings.vagWrong ? 'verlierst du 1 Punkt. Mach einen Strich auf deiner Agentenkarte.' : 'passiert nichts. Das Spiel geht einfach weiter.'}</li></ul></li>
       <li><b>Ehrlich bleiben.</b> Der genaue Wortlaut ist egal. Trifft jemand den Kern deiner Mission, musst du es zugeben.</li>` : ''}
-      ${risk ? `<li><b>Risiko oder nicht?</b> Zwei deiner Karten tragen den Stempel „Risiko“. Ihr Börsencode ist eine Wette: ${S.settings.riskLoss ? 'Dein Kurs kann doppelt steigen, aber auch abstürzen oder die ganze Börse crashen.' : 'Mit Glück gibt es das Doppelte, sonst den normalen Gewinn.'} Du entscheidest, ob du ihn einlöst.</li>` : ''}
+      ${risk ? `<li><b>Risiko oder nicht?</b> Zwei deiner Karten tragen den Stempel „Risiko“. Ihr Börsencode ist eine Wette: ${S.settings.riskLoss ? 'Mit Glück gibt es das Dreifache plus 2 €. Es kann aber auch abwärts gehen, für dich oder für alle.' : 'Mit Glück gibt es das Dreifache plus 2 €, sonst den normalen Gewinn.'} Du entscheidest, ob du ihn einlöst.</li>` : ''}
       <li><b>Auswerten.</b> Ende ist um ${time}. Dann kommen alle Karten auf den Tisch.</li>
     </ol>
     ${expose ? '<p class="briefing-example"><b>Beispiel:</b> Nico klopft dauernd auf den Tisch. Lisa ruft: „Enttarnt! Du willst, dass jemand mittrommelt!“ Es stimmt. Nico zeigt die Karte und Lisa bekommt die Punkte.</p>' : ''}
@@ -781,7 +806,7 @@
         ${opt.rules ? `<p class="guide-own"><b>Eure Hausregeln:</b> ${esc(opt.rules)}</p>` : ''}
         ${G.house?.length ? `<p class="muted small">Beliebte Beispiele:</p>${list(G.house)}` : ''}</section>
       <p class="muted small">${esc(C.settings)}</p>`;
-    $('#guidePlay').hidden = current === 'classic-setup' || current === 'classic-play';
+    $('#guideOptions').hidden = $('#guidePlay').hidden = current === 'classic-setup' || current === 'classic-play';
     $('#guide').classList.add('open'); $('#guide').setAttribute('aria-hidden', 'false');
     $('#guideBody').scrollTop = 0;
   }
@@ -792,7 +817,7 @@
     if (!Number.isFinite(end) || end <= Date.now()) throw Error('Bitte eine zukünftige Endzeit wählen.');
     const plan = missionPlan();
     const existing = S.vag.missions || [], names = S.vag.roster;
-    if (!names.length || existing.length + names.length !== plan.agents) throw Error('Bitte die Teilnehmerliste vervollständigen.');
+    if (!names.length) throw Error('Bitte die Teilnehmerliste vervollständigen.');
     return { plan, existing, names };
   }
   function prepareVagStart() {
@@ -816,7 +841,7 @@
       if (at >= new Date(S.vag.end).getTime()) throw Error('Bitte eine zukünftige Endzeit wählen.');
       enterMarket(names, 'vag', at);
       Object.assign(S.vag, {
-        targetCount: plan.agents, perPlayer: plan.count, levels: plan.levels, expose: plan.expose, risk: plan.risk,
+        perPlayer: plan.count, levels: plan.levels, expose: plan.expose, risk: plan.risk,
         missions: packs, count: packs.length, names: packs.map(p => p.name), roster: []
       });
       if (!existing.length) Object.assign(S.vag, {results:{},caught:{},wrong:{},startedAt:at,demoEnded:false});
@@ -936,6 +961,7 @@
     $('[data-action="bingo-reset"]').hidden = !players.length;
     const open = bingoMissing().length;
     $('#bingoAll').hidden = !open;
+    $('#bingoSingleTitle').textContent = open ? 'Lieber einzeln drucken' : players.length ? 'Noch jemand dazu' : 'Karte drucken';
     $('#bingoAllText').textContent = `${S.settings.previewOnly ? 'Karten erstellen' : 'Karten drucken'} für alle (${open})`;
     namePicks($('#bingoPicks'), players.map(p => p.name), 'bingoName');
   }
@@ -1286,6 +1312,10 @@
     $('[data-action="oracle-open"]').hidden = TV || !stocks.length;
     renderOracleLock();
     renderArena(now, open);
+    /* Orakel und Siegerehrung: in der letzten halben Stunde und danach vorne, sonst unter „Mehr“. */
+    const soon = 30 * 60000, late = !open || Date.now() >= oracleFrom() - soon || marketEnd() - Date.now() <= soon, place = late ? $('.market-buttons') : $('#marketMoreRow');
+    for (const a of ['oracle-open', 'market-ceremony']) { const btn = $(`[data-action="${a}"]`); if (btn.parentElement !== place) place.append(btn); }
+    $('#marketMore').hidden = TV || ![...$('#marketMoreRow').children].some(x => !x.hidden);
     renderHistory(stocks, events);
     $('#caughtBtn').hidden = TV || !(vagPacks().length && S.vag.expose);
     $('#caughtBtn').disabled = !open;
@@ -1930,6 +1960,23 @@
     $$('#settings [data-pane]').forEach(p => { p.hidden = p.dataset.pane !== tab; });
     $('#settings .set-body').scrollTop = 0;
   }
+  /* Vorlagen schalten nur, was mitspielt. Strafen und alles andere bleiben, wie sie sind. */
+  const PLAY = { bingo: true, custom: true, classicMarket: true };
+  const PRESETS = {
+    ruhig: { ...PLAY, vaganten: false, extras: false, marketAuto: false },
+    normal: { ...PLAY, vaganten: false, extras: true, marketAuto: false },
+    voll: { ...PLAY, vaganten: true, extras: true, marketAuto: true, autoNews: true, autoTrade: true, liveAuto: true }
+  };
+  function applyPreset(el) {
+    Object.assign(S.settings, PRESETS[el.dataset.v]);
+    S.market.nextTrade = S.market.nextNews = S.market.nextLive = 0;
+    settingsChanged(); toast(`Vorlage „${el.querySelector('b').textContent}“ ist an`, 'check');
+  }
+  function renderPresets() {
+    const on = Object.keys(PRESETS).find(k => Object.entries(PRESETS[k]).every(([key, v]) => !!S.settings[key] === v));
+    $$('#presetRow button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === on));
+    $('#presetNote').textContent = on ? '' : 'Gerade ist eure eigene Mischung eingestellt.';
+  }
   function resetSettings() {
     if (!confirm('Alle Einstellungen auf Standard zurücksetzen? Spielstände, Drucker und Nur-Vorschau bleiben.')) return;
     const { previewOnly, printerName, classicOptions } = S.settings;
@@ -1965,7 +2012,7 @@
     });
     $$('[data-vag]').forEach(el => { el.checked = !!S.vag[el.dataset.vag]; el.disabled = !st.vaganten || !!S.vag.missions; });
     $('#vagLocked').hidden = !S.vag.missions;
-    applyModes(); renderPenalties(); renderMarketRules();
+    applyModes(); renderPresets(); renderPenalties(); renderMarketRules();
     applySound();
     applyPrintMode();
     if (!TV) store.save(st);
@@ -2026,7 +2073,7 @@
       '<button class="btn btn-sm btn-ghost" data-action="rail" data-to="boerse">Alle Kurse</button>';
     const n = S.market.stocks.length, top = rank[0];
     const state = {
-      classic: S.classic.players?.length ? `Zuletzt: ${game().name}` : 'Noch nicht gespielt',
+      classic: S.classic.started || S.classic.seen.length ? `Zuletzt: ${game().name}` : '15 Minispiele',
       vag: S.vag.missions?.length ? `${S.vag.missions.length} Agenten im Einsatz` : 'Noch keine Mission',
       bingo: S.bingo.players.length ? `${S.bingo.players.length} Karten im Spiel` : 'Noch keine Karten',
       boerse: n ? `${n} Aktien · vorn: ${top.name}` : 'Startet von selbst'
@@ -2034,8 +2081,12 @@
     document.querySelectorAll('.world-state').forEach(el => { el.textContent = state[el.dataset.state] || ''; });
   }
   const ENTER = {
+    'vag-setup': () => { $('#vagNames').open = S.vag.roster.length < 2; $('#vagMore').open = false; },
+    bingo: () => { $('#bingoSingle').open = !S.guests.length; },
     menu: () => { renderHome(); clearInterval(homeTimer); homeTimer = setInterval(homeCountdown, 1000); },
     'classic-setup': () => {
+      /* Stehen die Namen schon auf der Startseite, bleibt die Liste zugeklappt. */
+      $('#classicNames').open = !S.guests.length && !S.champ.roster.length; $('#classicMore').open = focusClassicOptions;
       if (focusClassicOptions) (S.classic.untimed ? $('#classicUntimed') : $('#classicSeconds')).focus();
       focusClassicOptions = false;
     },
@@ -2066,16 +2117,17 @@
     'toggle-motion': () => { S.settings.motion = !S.settings.motion; applySettings(); toast('Animationen ' + (S.settings.motion ? 'an' : 'aus'), 'sparkle'); },
     'show-templates': () => { openDrawer(false); go('templates'); },
     'open-settings': () => { applySettings(); openDrawer(true); }, 'settings-tab': el => settingsTab(el.dataset.tab), 'reset-settings': resetSettings,
+    preset: applyPreset,
     'penalties': el => { for (const k of PENALTIES) S.settings[k] = el.dataset.v === 'on'; settingsChanged(); },
     'music-volume': el => { S.settings.musicVolume = el.dataset.v; applySettings(); }, 'close-settings': () => openDrawer(false),
     volume: el => { S.settings.volume = el.dataset.v; applySettings(); PP_SOUND.play('pop'); },
     'sound-test': el => PP_SOUND.play(el.dataset.sound || 'win', true),
     'countdown-test': () => { S.market.countdownTest = Date.now() + 15000; persist(); openDrawer(false); toast('Test-Countdown: 15 Sekunden bis zum Jahreswechsel', 'clock'); },
     'pick-game': el => pickClassic(el.dataset.id),
-    'configure-game': el => pickClassic(el.dataset.game, true),
     'open-guide': el => openGuide(el.dataset.game || (current === 'classic-play' && activeGame()?.id) || S.classic.gameId),
     'close-guide': closeGuide,
     'guide-play': () => { const id = guideGame; closeGuide(); if (id) pickClassic(id); },
+    'guide-options': () => { const id = guideGame; closeGuide(); if (id) pickClassic(id, true); }, surprise,
     'move-seat': moveClassicSeat,
     mode: el => { if(S.champ.roster.length)return; S.classic.mode = el.dataset.mode; renderSetup(); },
     step: el => {
@@ -2094,12 +2146,13 @@
     'start-classic': startClassic,
     'timer-toggle': toggleTimer, 'timer-reset':()=>{if(!S.classic.card)resetTimer();else toast('Timer kann im Zug nicht zurückgesetzt werden','clock');},
     'draw-card': drawCard,
+    'reprint-card': () => drawCard(),
     'preview-card': () => {if(S.classic.card&&confirm('Geheimen Karteninhalt jetzt auf dem Bildschirm anzeigen?'))openPrint(PRINT.card(),'Classic-Spielkarte');},
     answer: el => answer(el.dataset.kind),
     'end-turn': endTurn,
     'ceremony-classic': () => { if(!S.classic.finished){toast('Spiel noch nicht beendet','clock');return;} S.ceremony = { source: 'classic', ranking: rankingClassic() }; go('ceremony'); },
     'add-vag-agent': addVagAgent,
-    'remove-vag-agent': el => { S.vag.roster.splice(Number(el.dataset.i), 1); renderVagRoster(); },
+    'remove-vag-agent': el => { S.vag.roster.splice(Number(el.dataset.i), 1); renderVagRoster(); renderPlan(); renderEnvelopes(); },
     'prepare-vag-start': prepareVagStart, 'confirm-agent': startVagGroup,
     'close-briefing': closeBriefing, 'open-briefing': () => briefing(),
     'mole-start': () => moleStep(m => { m.phase = 'pass'; }),
@@ -2171,12 +2224,16 @@
     'close-print': closePrint,
     'do-print': printPreview
   };
-  document.addEventListener('click', e => { const el = e.target.closest('[data-action]'); if (el && A[el.dataset.action]) { e.preventDefault(); if(!el.disabled){A[el.dataset.action](el,e);persist();} } });
+  document.addEventListener('click', e => { const el = e.target.closest('[data-action]');
+    /* Doppelklick: Im Spiel wechselt der große Knopf, der zweite Klick darf nicht schon den nächsten Schritt auslösen. */
+    if (el && e.detail > 1 && el.closest('#playBar')) return;
+    if (el && A[el.dataset.action]) { e.preventDefault(); if(!el.disabled){A[el.dataset.action](el,e);persist();} } });
   $('#customSetup').addEventListener('submit', e => { e.preventDefault(); createCustomGame(); });
   $('#customResult').addEventListener('submit', e => { e.preventDefault(); finishCustomGame(); });
   $('#customNames').addEventListener('input', () => { const r = S.customGame; if (r && !r.winner) namePicks($('#customPicks'), $$('#customNames input').map(f => f.value.trim()).filter(Boolean), 'custom'); });
   document.addEventListener('input', e => {
     const el = e.target, k = el.dataset.edit;
+    if (el.id === 'guestName') { renderGuestSave(); return; }
     if (k === 'player') S.classic.players[+el.dataset.i].name = el.value;
     else if (k === 'team') S.classic.teams[+el.dataset.t].name = el.value;
     else if (k === 'member') S.classic.teams[+el.dataset.t].members[+el.dataset.m] = el.value;
@@ -2193,18 +2250,17 @@
       renderSummary();
     }
     else if (k === 'agent'&&!S.vag.missions) { S.vag.names[+el.dataset.i] = el.value; S.vag.missions = null; renderEnvelopes(); }
-    else if (!S.vag.missions && (el.id === 'vagTarget' || el.id === 'vagMissionCount' || el.name === 'vagLevel')) {
-      const agents = Number($('#vagTarget').value), count = Number($('#vagMissionCount').value);
-      if (Number.isInteger(agents) && agents >= 2 && agents <= 12) S.vag.targetCount = agents;
+    else if (!S.vag.missions && (el.id === 'vagMissionCount' || el.name === 'vagLevel')) {
+      const count = Number($('#vagMissionCount').value);
       if (Number.isInteger(count) && count >= 1 && count <= 25) S.vag.perPlayer = count;
       S.vag.levels = $$('[name="vagLevel"]:checked').map(input => Number(input.value));
       renderPlan();
       renderVagRoster();
       renderEnvelopes();
     }
-    else if (el.id === 'vagExpose' && !S.vag.missions) S.vag.expose = el.checked;
-    else if (el.id === 'vagRisk' && !S.vag.missions) S.vag.risk = el.checked;
-    else if (el.dataset.bind === 'vag.end'&&!S.vag.missions) S.vag.end = el.value;
+    else if (el.id === 'vagExpose' && !S.vag.missions) { S.vag.expose = el.checked; renderPlan(); }
+    else if (el.id === 'vagRisk' && !S.vag.missions) { S.vag.risk = el.checked; renderPlan(); }
+    else if (el.dataset.bind === 'vag.end'&&!S.vag.missions) { S.vag.end = el.value; renderPlan(); }
     else if (el.dataset.vag && !S.vag.missions) { S.vag[el.dataset.vag] = el.checked; if (current === 'vag-setup') { $('#vagExpose').checked = S.vag.expose; $('#vagRisk').checked = S.vag.risk === true; } }
     else if (el.dataset.set) {
       const key = el.dataset.set;

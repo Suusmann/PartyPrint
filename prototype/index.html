@@ -115,7 +115,7 @@
         <span class="eyebrow eyebrow-gold">PartyPrint Classic</span>
         <h2 class="h1">Was spielen wir?</h2>
       </div>
-      <div class="head-actions"><button class="btn btn-ghost" data-action="go" data-to="classic-champ"><span data-icon="trophy"></span>Classic-Meisterschaft</button></div>
+      <div class="head-actions"><button class="btn btn-ghost" data-action="go" data-to="classic-champ"><span data-icon="trophy"></span>Classic-Meisterschaft</button><div class="quick-row" id="quickRow"></div></div>
     </header>
     <div class="tile-grid" id="gameGrid"></div>
   </section>
@@ -133,11 +133,14 @@
       </div>
     </header>
     <div class="setup-grid">
-      <div class="panel setup-main" id="setupMain"></div>
+      <div class="panel setup-names"><details class="fold" id="classicNames"><summary><span class="fold-title" id="classicNamesTitle">Spieler</span><span class="fold-names" id="classicNamesSum"></span><span class="fold-do">Ändern</span></summary><div class="setup-main" id="setupMain"></div></details></div>
       <aside class="panel setup-side">
         <h3 class="h3">Spielregeln</h3>
         <p id="classicDefaultRules" class="muted small"></p>
         <button class="link-btn guide-link" data-action="open-guide"><span data-icon="info"></span>Ganze Anleitung lesen</button>
+        <div class="summary" id="setupSummary"></div>
+        <button class="btn btn-gold btn-lg btn-block" data-action="start-classic"><span data-icon="play"></span>Spiel starten</button>
+        <details class="fold" id="classicMore"><summary><span class="fold-title">Anpassen</span><span class="fold-info">Runden, Zeit, Hausregeln</span></summary>
         <div class="field">
           <label>Runden</label>
           <div class="stepper" data-step="rounds" data-min="1" data-max="10" data-inc="1"></div>
@@ -151,8 +154,7 @@
           <label for="classicHouseRules">Hausregeln (optional)</label>
           <textarea class="input" id="classicHouseRules" maxlength="280" rows="2" placeholder="Was gilt für eure Runde?"></textarea>
         </div>
-        <div class="summary" id="setupSummary"></div>
-        <button class="btn btn-gold btn-lg btn-block" data-action="start-classic"><span data-icon="play"></span>Spiel starten</button>
+        </details>
       </aside>
     </div>
   </section>
@@ -214,15 +216,20 @@
             <div class="pc-back"><span class="pc-logo">PARTY<b>PRINT</b></span><span class="pc-hint" id="cardHint">Noch keine Karte</span></div>
           </div>
         </div>
-        <button class="btn btn-gold btn-lg btn-block" data-action="draw-card"><span data-icon="printer"></span><span data-preview-label="Karte ziehen &amp; anzeigen">Karte ziehen &amp; drucken</span></button>
-        <button class="link-btn link-center" data-action="preview-card"><span data-icon="eye"></span>Kartenvorschau (nur Spielleitung)</button>
+        <div class="card-links" id="cardLinks" hidden>
+          <button class="link-btn" data-action="reprint-card"><span data-icon="printer"></span><span data-preview-label="Nochmal zeigen">Nochmal drucken</span></button>
+          <button class="link-btn" data-action="preview-card"><span data-icon="eye"></span>Karte ansehen (Spielleitung)</button>
+        </div>
       </div>
     </div>
 
-    <div class="answer-bar">
-      <button class="btn btn-answer btn-ok" data-action="answer" data-kind="ok"><span data-icon="check"></span>Richtig</button>
-      <button class="btn btn-answer btn-bad" data-action="answer" data-kind="bad"><span data-icon="x"></span>Falsch</button>
-      <button class="btn btn-answer btn-skip" data-action="answer" data-kind="skip"><span data-icon="skip"></span>Überspringen</button>
+    <!-- Ein Knopf für den nächsten Schritt: Karte, dann Zeit, dann Richtig oder Falsch -->
+    <div class="answer-bar" id="playBar" data-phase="draw">
+      <button class="btn btn-gold btn-answer" data-on="draw" data-action="draw-card"><span data-icon="printer"></span><span data-preview-label="Karte ziehen &amp; anzeigen">Karte ziehen &amp; drucken</span></button>
+      <button class="btn btn-ice btn-answer" data-on="start" id="btnStart" data-action="timer-toggle"><span data-icon="play"></span>Zeit starten</button>
+      <button class="btn btn-answer btn-ok" data-on="answer" data-action="answer" data-kind="ok"><span data-icon="check"></span>Richtig</button>
+      <button class="btn btn-answer btn-bad" data-on="answer" data-action="answer" data-kind="bad"><span data-icon="x"></span>Falsch</button>
+      <button class="btn btn-answer btn-skip" data-on="start answer" data-action="answer" data-kind="skip"><span data-icon="skip"></span>Überspringen</button>
       <button class="btn btn-ghost btn-answer-sm" data-action="end-turn">Zug beenden<span data-icon="arrow"></span></button>
     </div>
   </section>
@@ -270,17 +277,26 @@
         <span class="eyebrow eyebrow-violet">PartyPrint Vaganten · Spielleitung</span>
         <h2 class="h1">Operation Mitternacht</h2>
       </div>
-      <p class="lead">Gib deinen Namen ein und hole dir deine persönliche Agentenakte. Erfüllte Missionen sofort aufdecken; alle anderen bleiben geheim.</p>
+      <p class="lead">Jeder bekommt geheime Missionen. Wer eine schafft, deckt sie sofort auf.</p>
       <button class="btn btn-ghost" data-action="open-briefing"><span data-icon="question"></span>So funktioniert’s</button>
     </header>
     <div class="setup-grid">
       <div class="panel vag-config">
+        <details class="fold" id="vagNames"><summary><span class="fold-title">Agenten</span><span class="fold-names" id="vagNamesSum"></span><span class="fold-do">Ändern</span></summary>
+        <div class="field">
+          <label for="agentName">Noch jemand dazu</label>
+          <div class="input-row"><input class="input" id="agentName" maxlength="32" autocomplete="off" placeholder="Namen eingeben"><button class="btn btn-ghost" data-action="add-vag-agent"><span data-icon="user"></span>Hinzufügen</button></div>
+          <div class="name-picks" id="agentPicks" hidden></div>
+        </div>
+        <div class="agent-list" id="agentList"></div>
+        </details>
+        <button class="btn btn-violet btn-lg btn-block" data-action="prepare-vag-start"><span data-icon="play"></span>Missionen starten</button>
+        <details class="fold" id="vagMore"><summary><span class="fold-title">Anpassen</span><span class="fold-info" id="vagMoreSum"></span></summary>
         <div class="config-row">
           <div class="field field-grow">
             <label for="vagEnd">Missionsende</label>
             <input class="input input-mono" type="datetime-local" id="vagEnd" data-bind="vag.end">
           </div>
-          <div class="field"><label for="vagTarget">Geplante Agenten</label><input id="vagTarget" class="input input-mono" type="number" min="2" max="12" value="5"></div>
           <div class="field"><label for="vagMissionCount">Missionen pro Agent</label><input id="vagMissionCount" class="input input-mono" type="number" min="1" max="25" value="10"></div>
         </div>
         <fieldset class="vag-levels">
@@ -297,13 +313,7 @@
           <label class="vag-expose"><input type="checkbox" id="vagRisk"> <span><b>Börsenrisiko</b> · 2 Missionen pro Akte sind eine Wette: Kurs hoch oder Crash für alle</span></label>
           <p id="vagMix" class="muted small" aria-live="polite"></p>
         </fieldset>
-        <div class="field">
-          <label for="agentName">Name für die Teilnehmerliste</label>
-          <div class="input-row"><input class="input" id="agentName" maxlength="32" autocomplete="off" placeholder="Namen eingeben"><button class="btn btn-ghost" data-action="add-vag-agent"><span data-icon="user"></span>Hinzufügen</button></div>
-          <div class="name-picks" id="agentPicks" hidden></div>
-        </div>
-        <div class="agent-list" id="agentList"></div>
-        <button class="btn btn-violet btn-lg btn-block" data-action="prepare-vag-start"><span data-icon="play"></span>Alle Agenten gemeinsam starten</button>
+        </details>
       </div>
       <aside class="panel vag-side">
         <div class="vag-side-head">
@@ -369,15 +379,14 @@
     </header>
     <div class="setup-grid">
       <div class="panel vag-config">
-        <div class="field">
-          <label for="bingoName">Dein Name</label>
-          <input class="input" id="bingoName" maxlength="24" autocomplete="off" placeholder="Namen eingeben">
-          <div class="name-picks" id="bingoPicks" hidden></div>
-          <div class="bingo-print">
-          <button class="btn btn-mint btn-lg" data-action="bingo-add"><span data-icon="printer"></span><span data-preview-label="Bingokarte erstellen">Bingokarte drucken</span></button>
-          <button class="btn btn-gold btn-lg" id="bingoAll" data-action="bingo-all" hidden><span data-icon="printer"></span><span id="bingoAllText">Karten für alle drucken</span></button>
+        <button class="btn btn-gold btn-lg btn-block" id="bingoAll" data-action="bingo-all" hidden><span data-icon="printer"></span><span id="bingoAllText">Karten für alle drucken</span></button>
+        <details class="fold" id="bingoSingle"><summary><span class="fold-title" id="bingoSingleTitle">Noch jemand dazu</span></summary>
+          <div class="field">
+            <label for="bingoName">Dein Name</label>
+            <div class="input-row"><input class="input" id="bingoName" maxlength="24" autocomplete="off" placeholder="Namen eingeben"><button class="btn btn-mint" data-action="bingo-add"><span data-icon="printer"></span><span data-preview-label="Bingokarte erstellen">Bingokarte drucken</span></button></div>
+            <div class="name-picks" id="bingoPicks" hidden></div>
           </div>
-        </div>
+        </details>
         <ol class="steps">
           <li><b>Beobachten.</b> Passiert etwas von deiner Karte, kreuzt du das Feld an. Ein Satz in „Anführungszeichen“ muss fallen, bei „Thema“ muss jemand darüber reden. Der Joker in der Mitte zählt sofort als Kreuz.</li>
           <li><b>Nur andere zählen.</b> Was du selbst tust oder sagst, gilt nicht. Du darfst aber unauffällig nachhelfen.</li>
@@ -413,18 +422,23 @@
         <h2 class="h1">Silvester-Börse</h2>
       </div>
       <div class="head-actions market-buttons">
-        <div class="btn-group" role="group" aria-label="Börse"><button class="btn btn-ghost" data-action="market-tv"><span data-icon="tv"></span>Fernseher-Fenster</button><button class="btn btn-ghost" data-action="oracle-open" hidden><span data-icon="sparkle"></span><span id="oracleLabel">Neujahrsorakel</span></button></div>
-        <button class="btn btn-gold" data-action="market-ceremony" hidden><span data-icon="trophy"></span>Siegerehrung</button>
+        <button class="btn btn-ghost" data-action="market-tv"><span data-icon="tv"></span>Fernseher-Fenster</button>
       </div>
     </header>
-    <div class="market-news" id="marketLive"><b id="marketKind">Börse</b><span id="marketNews" aria-live="polite"></span><button class="link-btn market-undo" data-action="market-undo" hidden><span data-icon="reset"></span>Letzte Buchung zurücknehmen</button><button class="link-btn market-undo" data-action="merge-open" hidden><span data-icon="users"></span>Namen zusammenlegen</button></div>
+    <div class="market-news" id="marketLive"><b id="marketKind">Börse</b><span id="marketNews" aria-live="polite"></span><button class="link-btn market-undo" data-action="market-undo" hidden><span data-icon="reset"></span>Letzte Buchung zurücknehmen</button></div>
     <div class="market-ticker" id="marketTicker" hidden></div>
     <div class="market-bar">
       <div class="market-form" id="marketForm">
         <label for="marketCode">Code von der Karte<span class="vag-only"> · Wer enttarnt hat: „Enttarnt“</span></label>
         <div><input class="input input-mono" id="marketCode" maxlength="6" autocomplete="off" spellcheck="false" placeholder="CODE"><button class="btn btn-ice" data-action="market-code"><span data-icon="check"></span>Einlösen</button><button class="btn btn-ghost" id="caughtBtn" data-action="market-caught" hidden><span data-icon="eye"></span>Enttarnt</button></div>
       </div>
+      <!-- Seltenes liegt unter „Mehr“. Kurz vor Mitternacht rücken Orakel und Siegerehrung in den Kopf der Seite. -->
+      <details class="fold market-more" id="marketMore"><summary><span class="fold-title">Mehr</span></summary><div class="market-more-row" id="marketMoreRow">
       <div class="market-live-start" id="liveStart"><span>Live auf dem Fernseher</span><div class="btn-group" role="group" aria-label="Live-Aktion starten"><button class="btn btn-ghost btn-sm" data-action="live-duel"><span data-icon="users"></span>Blitz-Duell</button><button class="btn btn-ghost btn-sm" data-action="live-auction"><span data-icon="envelope"></span>Auktion</button></div><small id="liveNext"></small></div>
+      <button class="btn btn-ghost" data-action="oracle-open" hidden><span data-icon="sparkle"></span><span id="oracleLabel">Neujahrsorakel</span></button>
+      <button class="btn btn-gold" data-action="market-ceremony" hidden><span data-icon="trophy"></span>Siegerehrung</button>
+      <button class="btn btn-ghost" data-action="merge-open" hidden><span data-icon="users"></span>Namen zusammenlegen</button>
+      </div></details>
     </div>
     <div class="oracle-pick" id="oraclePick" hidden></div>
     <div class="oracle-pick caught-pick" id="caughtPick" hidden></div>
@@ -570,6 +584,7 @@
     <div class="modal-foot">
       <span class="muted small" id="guideMeta"></span>
       <button class="btn btn-ghost" data-action="close-guide">Schließen</button>
+      <button class="btn btn-ghost" data-action="guide-options" id="guideOptions"><span data-icon="gear"></span>Einstellungen</button>
       <button class="btn btn-gold" data-action="guide-play" id="guidePlay"><span data-icon="play"></span>Dieses Spiel wählen</button>
     </div>
   </div>
@@ -667,7 +682,14 @@
 <div class="sound-row" data-needs="sound"><button class="icon-btn" type="button" data-action="sound-test" data-sound="midnight" aria-label="Mitternacht anhören" title="Anhören"><span data-icon="play"></span></button><label class="switch-row"><span><b>Mitternacht</b><small>Fanfare und Feuerwerksknall</small></span><input type="checkbox" class="switch" data-set="sndMidnight"></label></div></section>
 </div></div>
 <div class="set-pane" data-pane="modi" role="tabpanel" aria-label="Spielmodi" hidden>
-<div class="set-title"><h3>Spielmodi</h3><p>Was mitspielt und nach welchen Regeln. Alles gilt sofort.</p></div>
+<div class="set-title"><h3>Spielmodi</h3><p>Such dir eine Vorlage aus. Alles gilt sofort, Spielstände bleiben.</p></div>
+<div class="preset-row" id="presetRow" role="group" aria-label="Vorlagen">
+<button type="button" data-action="preset" data-v="ruhig"><b>Ruhig</b><span>Classic, Bingo, eigene Spiele und die Börse. Läuft nebenbei.</span></button>
+<button type="button" data-action="preset" data-v="normal"><b>Normal</b><span>Dazu Blitz-Duell und Auktion, aber nur auf Knopfdruck.</span></button>
+<button type="button" data-action="preset" data-v="voll"><b>Volles Programm</b><span>Dazu geheime Missionen. Duelle, Auktionen und Eilmeldungen kommen von selbst.</span></button>
+</div>
+<p class="set-note" id="presetNote"></p>
+<details class="fold" id="modiMore"><summary><span class="fold-title">Genauer einstellen</span><span class="fold-info">Jeder Modus und jede Strafe einzeln</span></summary>
 <div class="set-grid">
 <section class="set-card set-wide penalty-card"><div><h4>Alle Strafen</h4><p id="penaltyState"></p></div><div class="segmented segmented-sm" id="penaltySeg"><button type="button" data-action="penalties" data-v="off">Alle aus</button><button type="button" data-action="penalties" data-v="on">Alle an</button></div></section>
 <section class="set-card sc-classic"><header><span data-icon="speech"></span><h4>Classic</h4></header><label class="switch-row"><span><b>Punkte zählen an der Börse</b><small>Jeder Punkt bringt +1 €</small></span><input type="checkbox" class="switch" data-set="classicMarket"></label>
@@ -693,7 +715,7 @@
 <label class="switch-row" data-needs="extras marketAuto"><span><b>Händler</b><small>Kaufen kleine Anteile und laufen im Laufband</small></span><input type="checkbox" class="switch" data-set="autoTrade"></label>
 <label class="switch-row" data-needs="extras marketAuto"><span><b>Kurse dürfen von selbst fallen <i class="pen">Strafe</i></b><small>Schlechte Nachrichten, Crash und Verkäufe. Aus: Nur gute Nachrichten.</small></span><input type="checkbox" class="switch" data-set="autoLoss"></label>
 <label class="switch-row" data-needs="extras marketAuto"><span><b>Duell und Auktion automatisch</b><small>Etwa alle 20 bis 35 Minuten. Aus: nur auf Knopfdruck.</small></span><input type="checkbox" class="switch" data-set="liveAuto"></label></section>
-</div></div>
+</div></details></div>
 <div class="set-pane" data-pane="drucker" role="tabpanel" aria-label="Drucker" hidden>
 <div class="set-title"><h3>Drucker</h3><p>Etiketten, Testdruck und Aufträge.</p></div>
 <div class="set-grid">
