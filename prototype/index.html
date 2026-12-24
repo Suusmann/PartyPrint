@@ -224,6 +224,7 @@
       </div>
     </div>
 
+    <p class="play-call" id="playCall" aria-live="polite"></p>
     <!-- Ein Knopf für den nächsten Schritt: Karte, dann Zeit, dann Richtig oder Falsch -->
     <div class="answer-bar" id="playBar" data-phase="draw">
       <button class="btn btn-gold btn-answer" data-on="draw" data-action="draw-card"><span data-icon="printer"></span><span data-preview-label="Karte ziehen &amp; anzeigen">Karte ziehen &amp; drucken</span></button>
@@ -231,6 +232,7 @@
       <button class="btn btn-answer btn-ok" data-on="answer" data-action="answer" data-kind="ok"><span data-icon="check"></span>Richtig</button>
       <button class="btn btn-answer btn-bad" data-on="answer" data-action="answer" data-kind="bad"><span data-icon="x"></span>Falsch</button>
       <button class="btn btn-answer btn-skip" data-on="start answer" data-action="answer" data-kind="skip"><span data-icon="skip"></span>Überspringen</button>
+      <div class="pick-bar" id="pickBar" data-on="pick"></div>
       <button class="btn btn-ghost btn-answer-sm" data-action="end-turn">Zug beenden<span data-icon="arrow"></span></button>
     </div>
   </section>
@@ -695,6 +697,7 @@
 <div class="set-grid">
 <section class="set-card set-wide penalty-card"><div><h4>Alle Strafen</h4><p id="penaltyState"></p></div><div class="segmented segmented-sm" id="penaltySeg"><button type="button" data-action="penalties" data-v="off">Alle aus</button><button type="button" data-action="penalties" data-v="on">Alle an</button></div></section>
 <section class="set-card sc-classic"><header><span data-icon="speech"></span><h4>Classic</h4></header><label class="switch-row"><span><b>Punkte zählen an der Börse</b><small>Jeder Punkt bringt +1 €</small></span><input type="checkbox" class="switch" data-set="classicMarket"></label>
+<label class="switch-row"><span><b>Alle spielen mit</b><small>Wer etwas errät oder es besser weiß, bekommt auch einen Punkt</small></span><input type="checkbox" class="switch" data-set="classicJoin"></label>
 <p class="set-note">Zeit, Runden und Hausregeln stellst du direkt beim Spiel ein.</p></section>
 <section class="set-card sc-bingo"><header><span data-icon="check"></span><h4>Bingo</h4></header><label class="switch-row"><span><b>Bingo mitspielen</b><small>Aus: ausgeblendet. Gedruckte Codes gelten weiter.</small></span><input type="checkbox" class="switch" data-set="bingo"></label>
 <label class="switch-row" data-needs="bingo"><span><b>Bingo-Reihe in der App prüfen</b><small>Aus: Ein gültiger Code zählt direkt. An: Die Spielleitung bestätigt zuerst die Reihe.</small></span><input type="checkbox" class="switch" data-set="bingoVerify"></label></section>

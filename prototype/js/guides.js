@@ -6,10 +6,10 @@
     erklaer: {
       goal: 'Deine Mitspieler sollen den Begriff auf der Karte erraten – du darfst ihn aber nicht einfach sagen.',
       steps: [
-        'Auf „Karte ziehen & drucken“ klicken. Nur die aktive Person schaut auf das Etikett.',
+        'Die aktive Person druckt ihre Karte selbst. Die anderen schauen weg, denn sie raten gleich.',
         'Countdown starten und den Begriff mit eigenen Worten erklären.',
         'Die fünf Tabuwörter auf der Karte sind verboten – genauso Wortteile davon und der Begriff selbst.',
-        'Wird der Begriff in der Zeit erraten, klickt die Spielleitung auf „Richtig“.'
+        'Erraten: „Richtig“, dann antippen, wer es war. Beide bekommen einen Punkt.'
       ],
       fouls: 'Tabuwort gesagt, Übersetzung in eine andere Sprache, „klingt wie …“ oder Buchstaben verraten: „Falsch“.',
       tips: ['Über Situationen erklären („Das machst du um Mitternacht mit dem Glas …“).', 'Lieber viele kurze Hinweise als einen langen Satz.'],
@@ -42,14 +42,14 @@
     quiz: {
       goal: 'Beantworte die Wissensfrage richtig.',
       steps: [
-        'Die nächste Person im Uhrzeigersinn zieht die Karte und liest die Frage laut vor.',
+        'Die nächste Person im Uhrzeigersinn druckt die Karte und liest die Frage laut vor.',
         'Die Lösung steht offen auf der Karte. Die aktive Person schaut deshalb nicht hin. Dann den Countdown starten.',
-        'Nur die aktive Person antwortet, innerhalb der Zeit.',
-        'Stimmt die Antwort: „Richtig“, sonst „Falsch“.'
+        'Erst antwortet nur die aktive Person, innerhalb der Zeit.',
+        'Stimmt die Antwort: „Richtig“. Bei „Falsch“ dürfen alle anderen ran: Wer es zuerst weiß, bekommt den Punkt.'
       ],
       fouls: 'Hilfe aus der Runde oder vom Handy zählt nicht.',
       tips: ['Laut nachdenken ist erlaubt.'],
-      house: ['Bei Zahlenfragen gelten ±10 % noch als richtig.', 'Bei falscher Antwort darf die nächste Person zum Spaß antworten (ohne Punkt).']
+      house: ['Bei Zahlenfragen gelten ±10 % noch als richtig.']
     },
     summ: {
       goal: 'Summe eine Melodie, bis die anderen den Titel erraten.',
@@ -139,10 +139,10 @@
     rueckwaerts: {
       goal: 'Buchstabiere das vorgelesene Wort rückwärts.',
       steps: [
-        'Die Sitzplätze im Uhrzeigersinn eintragen – PartyPrint zeigt, wer liest und wer buchstabiert.',
-        'Die lesende Person zieht die Karte und liest das Wort einmal deutlich vor. Die Lösung steht offen auf der Karte, also zeigt sie sie nicht.',
-        'Die nächste Person im Uhrzeigersinn buchstabiert es rückwärts. Beispiel: LAMPE → E – P – M – A – L.',
-        'Fehlerfrei: „Richtig“, der Punkt geht an die buchstabierende Person. Danach rücken beide Rollen einen Platz weiter.'
+        'Auf dem Bildschirm steht, wer für wen druckt. Die nächste Person im Uhrzeigersinn druckt die Karte und liest das Wort einmal deutlich vor.',
+        'Die Lösung steht offen auf der Karte. Die aktive Person schaut deshalb nicht hin.',
+        'Die aktive Person buchstabiert das Wort rückwärts. Beispiel: LAMPE → E – P – M – A – L.',
+        'Fehlerfrei: „Richtig“. Bei „Falsch“ dürfen es die anderen versuchen.'
       ],
       fouls: 'Aufschreiben oder in die Luft malen ist verboten. Ein falscher Buchstabe: „Falsch“.',
       tips: ['Langsam ist erlaubt – nur die Zeit zählt.', 'Silbe für Silbe von hinten denken.'],
@@ -151,7 +151,7 @@
     merkduell: {
       goal: 'Merke dir die fünf vorgelesenen Wörter und nenne mindestens drei davon.',
       steps: [
-        'Die nächste Person im Uhrzeigersinn zieht die Karte und liest die fünf Wörter einmal vor.',
+        'Die nächste Person im Uhrzeigersinn druckt die Karte und liest die fünf Wörter einmal vor.',
         'Danach hält sie die Karte verdeckt. Jetzt den Countdown starten.',
         'Die aktive Person nennt so viele Wörter wie möglich, Reihenfolge egal.',
         'Mindestens drei richtig: „Richtig“.'
@@ -177,7 +177,7 @@
     random: {
       goal: 'Jeder Zug ist ein Überraschungs-Minispiel aus allen Classic-Spielen.',
       steps: [
-        'Karte ziehen und drucken. Auf dem Etikett steht, welches Spiel es ist.',
+        'Auf dem Bildschirm steht vor dem Drucken, welches Spiel kommt und wer für wen druckt.',
         'Es gilt die Regel des gezogenen Spiels – sie wird beim Zug angezeigt.',
         'Countdown starten, spielen, die Spielleitung trägt „Richtig“ oder „Falsch“ ein.'
       ],
@@ -187,7 +187,7 @@
     }
   };
   D.guideCommon = {
-    points: 'Jedes „Richtig“ bringt einen Spielpunkt. Wer am Ende einer Runde vorne liegt, bekommt drei Meisterschaftspunkte – bei Gleichstand alle Rundensieger. „Falsch“ und „Überspringen“ kosten nichts. Läuft die Silvester-Börse, steigt die eigene Aktie mit jedem Spielpunkt.',
+    points: 'Jedes „Richtig“ bringt einen Spielpunkt. Alle spielen mit: Erraten die anderen etwas, bekommt auch einen Punkt, wer es erraten hat. Klappt eine Frage oder Aufgabe nicht, darf es jemand anderes versuchen und den Punkt holen. Im Teammodus zählt nur das Team am Zug. Wer am Ende einer Runde vorne liegt, bekommt drei Meisterschaftspunkte – bei Gleichstand alle Rundensieger. „Falsch“ und „Überspringen“ kosten nichts. Läuft die Silvester-Börse, steigt die eigene Aktie mit jedem Spielpunkt.',
     house: 'Hausregeln sind eure eigenen Absprachen nur für dieses Spiel. Ihr tragt sie im Setup unter „Hausregeln (optional)“ ein. PartyPrint speichert sie für das Spiel und zeigt sie während des Spiels unter „Spielregeln“ an. Ausgewertet werden sie nicht – darauf achtet die Spielleitung.',
     settings: 'Über den Info-Knopf der Kachel und dann „Einstellungen“: Anzahl Runden, Sekunden pro Zug (10–600) oder ganz ohne Zeitlimit.'
   };

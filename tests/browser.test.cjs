@@ -43,6 +43,7 @@ async function checkNight(browser) {
     else assert.notEqual(card.gameId, 'random');
     if (result !== 'skip' && await page.locator('#btnStart').isVisible()) await click('timer-toggle');
     await page.locator(`[data-action="answer"][data-kind="${result}"]`).click();
+    if (await page.locator('#playBar').getAttribute('data-phase') === 'pick') await page.locator('#pickBar .pick-none').click();
     return card;
   };
 
@@ -202,26 +203,24 @@ async function checkNight(browser) {
     for (const [i, name] of names.entries()) {
       if (game === 'random') assert.equal(await page.locator('#timerNum').textContent(), '95');
       const reverse = game === 'rueckwaerts';
-      const expectedPlayer = reverse ? names[(i + 1) % names.length] : name;
-      if (reverse) {
-        assert.equal(await page.locator('#curRole').textContent(), 'Buchstabiert');
-        assert.equal(await page.locator('#curSub').textContent(), name + ' zieht die Karte und liest vor');
-      }
+      const expectedPlayer = name;
       /* Wer rät, antwortet oder sich Wörter merkt, darf die Karte nicht sehen: Die nächste Person zieht sie. */
-      const holds = { merkduell: 'Merkt sich die Wörter', quiz: 'Antwortet' }[game], next = names[(i + 1) % names.length];
+      const holds = { merkduell: 'Merkt sich die Wörter', quiz: 'Antwortet', rueckwaerts: 'Buchstabiert' }[game], next = names[(i + 1) % names.length];
       if (holds) {
         assert.equal(await page.locator('#curRole').textContent(), holds);
-        assert.equal(await page.locator('#curSub').textContent(), next + ' zieht die Karte und liest vor');
+        assert.equal(await page.locator('#curSub').textContent(), next + ' druckt die Karte und liest vor');
       }
+      assert.equal(await page.locator('#playCall b').textContent(), holds ? next + ' druckt für ' + name : game === 'random' ? await page.locator('#playCall b').textContent() : name + ' druckt selbst');
+      const announced = await page.locator('#playGame').textContent();
       const card = await playTurn(['panto','quiz','rueckwaerts'].includes(game) && i === 0 ? 'ok' : 'skip', expectedPlayer, game);
       if (game === 'quiz') await (await printFrame('classic-card.html')).locator('.spelling-steps').filter({ hasText: next + ' liest vor' }).filter({ hasText: 'Nur ' + name + ' antwortet' }).waitFor();
       if (reverse) {
         const label = await printFrame('classic-card.html');
-        await label.locator('.spelling-steps').filter({ hasText: name + ' liest vor' }).waitFor();
+        await label.locator('.spelling-steps').filter({ hasText: next + ' liest vor' }).waitFor();
         assert.ok((await label.locator('.spelling-steps').textContent()).includes(expectedPlayer + ' buchstabiert'));
       }
       if (game === 'random') {
-        assert.notEqual(card.gameId, lastRandom);
+        assert.notEqual(card.gameId, lastRandom); assert.equal(announced, await page.evaluate(id => PP_DATA.games.find(g => g.id === id).name, card.gameId), 'Spiel steht vor dem Drucken fest');
         assert.equal((await state()).classic.turnTime, 95);
         lastRandom = card.gameId;
       }
@@ -235,7 +234,7 @@ async function checkNight(browser) {
   assert.ok(seen.length >= 70);
   assert.deepEqual((await state()).champ.history.find(r => r.label === 'Pantomime').winners, ['p0']);
   assert.equal((await state()).champ.history.filter(r => r.winners.length === 0).length, 9);
-  assert.deepEqual((await state()).champ.history.find(r => r.label === 'Rückwärtscode').winners, ['p1']);
+  assert.deepEqual((await state()).champ.history.find(r => r.label === 'Rückwärtscode').winners, ['p0']);
   // Der Maulwurf: eine Runde, der Maulwurf wird erwischt.
   await page.getByRole('button', { name: 'Weitere Spiele' }).click();
   await page.locator('.tile[data-id="maulwurf"]').click();
@@ -276,7 +275,7 @@ async function checkNight(browser) {
   console.log('Classic: vollständig gespielt: maulwurf');
   await page.getByRole('button', { name: 'Gesamtwertung' }).click();
   await route('classic-champ');
-  const champPoints = [12,6,0,0,0].map((p, i) => i === moleIndex ? p : p + 3);
+  const champPoints = [15,3,0,0,0].map((p, i) => i === moleIndex ? p : p + 3);
   assert.deepEqual(await page.locator('#champRanking .rank-pts').allTextContents(), [...champPoints].sort((a,b) => b - a).map(String));
   await click('finish-champ');
   await route('ceremony');
@@ -804,7 +803,7 @@ async function checkOptional(browser) {
     await route('classic-play');
     await page.locator('[data-action="draw-card"]').click();
     await page.locator('[data-action="timer-toggle"]:visible').click();
-    await page.locator('[data-action="answer"][data-kind="ok"]').click();
+    await page.locator('[data-action="answer"][data-kind="ok"]').click(); await page.locator('#pickBar .pick-none').click();
     const scored = (await state()).market.events.filter(e => e.type === 'classic');
     assert.deepEqual(scored.map(e => [e.agent, e.pct]), [['mara', 1]]);
     /* Startseite zeigt denselben Stand */
@@ -934,7 +933,7 @@ async function checkSimple(browser) {
     await page.clock.runFor(1500);
     await click('timer-toggle'); assert.equal(await page.locator('#btnTimer').textContent(), 'Weiter'); await click('timer-toggle');
     await click('reprint-card'); await page.locator('#printModal.open').waitFor(); await page.locator('#printModal [data-action="close-print"]').last().click();
-    await page.locator('[data-kind="ok"]').click(); assert.equal(await phase(), 'draw'); let s = await state(); assert.equal(s.classic.turnIdx, 1); assert.equal(s.classic.scores.p0, 1);
+    await page.locator('[data-kind="ok"]').dblclick(); assert.equal(await phase(), 'pick', 'Doppelklick wählt niemanden'); assert.ok(await fits('classic-play')); await page.locator('#pickBar .pick-none').click(); assert.equal(await phase(), 'draw'); let s = await state(); assert.equal(s.classic.turnIdx, 1); assert.equal(s.classic.scores.p0, 1);
     /* Ohne Zeitlimit entfällt der Schritt „Zeit starten“ */
     await page.evaluate(() => { const k = 'pp.session.v3', x = JSON.parse(localStorage.getItem(k)); x.classic.untimed = true; localStorage.setItem(k, JSON.stringify(x)); });
     await page.reload(); await page.locator('#playBar').waitFor(); await click('draw-card'); await page.locator('#printModal [data-action="close-print"]').last().click(); assert.equal(await phase(), 'answer'); await click('end-turn');
@@ -1001,8 +1000,54 @@ async function checkRaffle(browser) {
   } finally { await context.close(); }
 }
 
-/* PARTYPRINT_ONLY=night|bingo|custom|market|optional|settings|guests|simple|raffle startet nur einen Teil, damit die Teile gleichzeitig laufen können. */
-const PARTS = { bingo: checkPreviewBingo, custom: checkCustomGame, market: checkMarketControls, optional: checkOptional, settings: checkSettings, guests: checkGuests, simple: checkSimple, raffle: checkRaffle, night: checkNight };
+/* Classic: Wer druckt für wen, Punkte für alle, Zufallschaos mit Ansage, Teams und Schalter. */
+async function checkTogether(browser, teams = false) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'Europe/Berlin' });
+  try {
+    const page = await context.newPage(), errors = [], names = ['Nils', 'Paul', 'Mara', 'Eva'], shots = process.env.PARTYPRINT_SHOTS;
+    page.setDefaultTimeout(8000); page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => d.accept());
+    const state = async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('pp.session.v3')))), click = a => page.locator('[data-action="' + a + '"]:visible').first().click();
+    const phase = () => page.locator('#playBar').getAttribute('data-phase'), call = () => page.locator('#playCall').innerText(), shot = n => shots && page.screenshot({ path: shots + '/' + n + '.png' });
+    const go = async v => { await page.evaluate(x => { location.hash = x; }, v); await page.locator('.view[data-view="' + v + '"].active').waitFor(); };
+    const start = async id => { await go('classic'); await page.locator('.tile[data-id="' + id + '"]').click(); if (teams) await page.locator('[data-action="mode"]:visible').nth(1).click(); await click('start-classic'); await page.locator('.view[data-view="classic-play"].active').waitFor(); };
+    const draw = async () => { await click('draw-card'); await page.locator('#printModal.open').waitFor(); await page.locator('#printModal [data-action="close-print"]').last().click(); await page.locator('#printModal.open').waitFor({ state: 'hidden' }); assert.equal(await phase(), 'start'); await page.locator('#btnStart').click(); };
+    const say = kind => page.locator('[data-action="answer"][data-kind="' + kind + '"]').click(), chips = () => page.locator('#pickBar button').allTextContents(), pick = n => page.locator('#pickBar button', { hasText: n }).click();
+    await page.addInitScript(() => { if (!localStorage.getItem('pp.settings')) localStorage.setItem('pp.settings', JSON.stringify({ previewOnly: true })); });
+    await page.goto(app + '?motion=0#menu'); await page.locator('#guestName').fill(names.join(', ')); await page.locator('#guestSave').click();
+    /* Teams: kein Zwischenschritt */
+    if (teams) { await start('panto'); await draw(); await say('ok'); assert.equal(await phase(), 'draw'); assert.deepEqual(errors, []); return; }
+    /* Ratespiel: Erklärer und Erratende bekommen je einen Punkt, gemeinsam zurücknehmbar */
+    await start('panto'); assert.match(await call(), /Nils druckt selbst[\s\S]*schauen weg/); await draw(); await say('ok');
+    assert.equal(await phase(), 'pick'); assert.deepEqual(await chips(), ['Paul', 'Mara', 'Eva', 'Weiß nicht']); await shot('pick');
+    await page.reload(); await page.locator('#pickBar button').first().waitFor(); await pick('Mara');
+    let c = (await state()).classic; assert.deepEqual(c.scores, { p0: 1, p2: 1 }); assert.equal(c.turnIdx, 1); assert.equal(c.pick, null);
+    await go('boerse'); await click('market-undo'); const s = await state(); assert.deepEqual(s.classic.scores, { p0: 0, p2: 0 }); assert.equal(s.market.events.filter(e => e.type === 'classic').length, 0);
+    /* Fragespiele: Die nächste Person druckt. Bei „Falsch“ dürfen alle außer ihr ran */
+    for (const id of ['quiz', 'merkduell', 'rueckwaerts']) {
+      await start(id); assert.match(await call(), /Paul druckt für Nils[\s\S]*Nils schaut weg/); if (id === 'quiz') await shot('draw'); await draw(); assert.match(await call(), /Paul liest vor/); await say('bad');
+      assert.deepEqual(await chips(), ['Mara', 'Eva', 'Niemand']); await pick('Eva'); c = (await state()).classic; assert.deepEqual(c.scores, { p3: 1 }); assert.match(await call(), /Mara druckt für Paul/);
+      await draw(); await say('bad'); await pick('Niemand'); assert.deepEqual((await state()).classic.scores, { p3: 1 });
+      await draw(); await say('ok'); assert.equal(await phase(), 'draw'); assert.equal((await state()).classic.scores.p2, 1); assert.match(await call(), /Nils druckt für Eva/);
+    }
+    for (const id of ['challenge', 'reim', 'drei']) { await start(id); assert.match(await call(), /Nils druckt selbst[\s\S]*alle hören/); await draw(); await say('bad'); assert.deepEqual(await chips(), ['Paul', 'Mara', 'Eva', 'Niemand']); await pick('Paul'); }
+    /* Zufallschaos: Spiel und Druckperson stehen vor dem Drucken fest, auch nach Neuladen */
+    await start('random'); const secret = ['quiz', 'merkduell', 'rueckwaerts', 'werbin'], met = new Set();
+    for (let i = 0; i < 11; i++) {
+      const before = (await state()).classic, me = names[i % 4], next = names[(i + 1) % 4]; if (i === 2) { await page.reload(); await page.locator('#playCall b').waitFor(); assert.equal((await state()).classic.upcoming, before.upcoming); }
+      assert.ok((await call()).startsWith(secret.includes(before.upcoming) ? next + ' druckt für ' + me : me + ' druckt selbst')); met.add(before.upcoming);
+      await click('draw-card'); assert.equal((await state()).classic.card.gameId, before.upcoming); await page.locator('#printModal.open').waitFor(); await page.locator('#printModal [data-action="close-print"]').last().click(); await page.locator('#printModal.open').waitFor({ state: 'hidden' });
+      await say('skip');
+    }
+    assert.ok(met.size >= 4);
+    /* Ausgeschaltet: kein Zwischenschritt */
+    await page.evaluate(() => { const x = JSON.parse(localStorage.getItem('pp.settings')); x.classicJoin = false; localStorage.setItem('pp.settings', JSON.stringify(x)); }); await page.reload();
+    await start('quiz'); await draw(); await say('bad'); assert.equal(await phase(), 'draw'); assert.equal((await state()).classic.turnIdx, 1);
+    assert.deepEqual(errors, []); await checkTogether(browser, true);
+    console.log('PASS: Classic gemeinsam: Wer druckt für wen, Punkte fürs Erraten und Übernehmen, Zufallschaos mit Ansage, Teams, Schalter.');
+  } finally { await context.close(); }
+}
+/* PARTYPRINT_ONLY=night|bingo|custom|market|optional|settings|guests|simple|raffle|together startet nur einen Teil, damit die Teile gleichzeitig laufen können. */
+const PARTS = { bingo: checkPreviewBingo, custom: checkCustomGame, market: checkMarketControls, optional: checkOptional, settings: checkSettings, guests: checkGuests, simple: checkSimple, raffle: checkRaffle, together: checkTogether, night: checkNight };
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM, headless: true });
   try {

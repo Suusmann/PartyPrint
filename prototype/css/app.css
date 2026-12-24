@@ -492,6 +492,8 @@ body[data-view="vag-dash"] .topbar:hover { opacity: 1; }
 .toast { position: fixed; left: 50%; bottom: 32px; z-index: 60; transform: translate(-50%, calc(100% + 40px)); visibility: hidden; padding: 16px 24px; border-radius: 99px; background: #241D45; border: 1px solid var(--line-strong); box-shadow: var(--shadow-2); font: 600 17px/1 var(--font-display); display: flex; align-items: center; gap: 12px; transition: transform var(--dur-4) var(--ease-spring), visibility 0s var(--dur-4); }
 .toast .ic { color: var(--gold); }
 .toast { pointer-events: none; }
+/* Im Spiel liegen unten die Knöpfe und Namen: Meldungen darüber zeigen */
+body[data-view="classic-play"] .toast { bottom: 240px; }
 .toast.show { transform: translate(-50%, 0); visibility: visible; transition-delay: 0s; }
 
 /* Antwort-Flash über die ganze Bühne */
@@ -1159,7 +1161,13 @@ body.tv .market-bar { display: none !important; }
 .setup-side .summary { margin-top: 0; }
 .answer-bar { display: flex; }
 .answer-bar > [data-on] { display: none; flex: 1 1 0; }
-.answer-bar[data-phase="draw"] > [data-on~="draw"], .answer-bar[data-phase="start"] > [data-on~="start"], .answer-bar[data-phase="answer"] > [data-on~="answer"] { display: inline-flex; }
+.answer-bar[data-phase="draw"] > [data-on~="draw"], .answer-bar[data-phase="start"] > [data-on~="start"], .answer-bar[data-phase="answer"] > [data-on~="answer"], .answer-bar[data-phase="pick"] > [data-on~="pick"] { display: inline-flex; }
+.answer-bar[data-phase="pick"] > .btn-answer-sm { display: none; }
+.pick-bar { flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; min-height: 80px; }
+.pick-none { color: var(--text-2); border-style: dashed; }
+/* Wer druckt für wen? */
+.play-call { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 16px; margin: 0; text-align: center; color: var(--text-2); font-size: 17px; }
+.play-call b { font: 700 32px/1.1 var(--font-display); color: var(--text); overflow-wrap: anywhere; }
 .answer-bar > #btnStart, .answer-bar > .btn-ok { flex-grow: 1.6; }
 .answer-bar > .btn-skip { flex-grow: .7; }
 .timer-ctl.is-idle { visibility: hidden; }

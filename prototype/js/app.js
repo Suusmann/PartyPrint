@@ -27,7 +27,7 @@
     settings: { vaganten: false, extras: false, motion: !reduced, fireworks: true, liveAuto: true, marketAuto: false, previewOnly: false, bingoVerify: false, auctionMode: 'loud', sound: true, volume: 'mid', countdown: true, oracleFrom: '', eventTitle: 'Silvester 2026',
       sndClick: true, sndGame: true, sndAlarm: true, sndCountdown: true, sndMidnight: true, music: false, musicVolume: 'low',
       alerts: true, shake: true, flash: true, homeCount: true, homeLive: true,
-      raffle: false, raffleAuto: true, bingo: true, custom: true, classicMarket: true, cooldown: true, autoNews: true, autoTrade: true,
+      raffle: false, raffleAuto: true, bingo: true, custom: true, classicMarket: true, classicJoin: true, cooldown: true, autoNews: true, autoTrade: true,
       vagWrong: true, riskLoss: true, duelLoss: true, auctionBlank: true, autoLoss: false },
     classic: {
       gameId: 'erklaer', mode: 'single',
@@ -174,20 +174,21 @@
   /* „Wer bin ich?“ als eigenes Spiel: Alle am Tisch raten gleichzeitig. Im Zufallschaos bleibt es ein einzelner Zug mit Countdown. */
   const isWho = () => S.classic.gameId === 'werbin';
   const isTable = () => isMole() || isWho();
-  const activeGame=()=>D.games.find(g=>g.id===S.classic.card?.gameId)||game();
+  /* Im Zufallschaos steht das nächste Spiel schon vor dem Drucken fest, damit klar ist, wer für wen druckt. */
+  const activeGame=()=>D.games.find(g=>g.id===(S.classic.card?.gameId||(S.classic.gameId==='random'?S.classic.upcoming:null)))||game();
   const classicRules = {
     erklaer: 'Erkläre den Begriff ohne Tabuwörter oder Wortteile. Ein richtiger Treffer der Mitspieler zählt.',
     panto: 'Stelle den Begriff allein mit Bewegungen dar. Ein richtiger Treffer ohne Worte oder Geräusche zählt.',
     kritzel: 'Zeichne den Begriff ohne Buchstaben, Zahlen oder gesprochene Hinweise. Die Mitspieler raten.',
     quiz: 'Die nächste Person im Uhrzeigersinn liest die Frage vor und sieht die Lösung auf der Karte. Nur die aktive Person antwortet, ohne auf die Karte zu schauen.',
     summ: 'Summe die Melodie. Ein richtig erkannter Titel zählt. Worte und gesprochene Hinweise sind aus.',
-    werbin: 'Die nächste Person im Uhrzeigersinn zieht die Karte und gibt sie der aktiven Person verdeckt an die Stirn. Die stellt Ja/Nein-Fragen. Die richtige Lösung zählt.',
+    werbin: 'Die nächste Person im Uhrzeigersinn druckt die Karte und klebt sie der aktiven Person verdeckt an die Stirn. Die stellt Ja/Nein-Fragen. Die richtige Lösung zählt.',
     challenge: 'Versuche die gedruckte Aufgabe. Die anderen entscheiden, ob sie erfüllt ist. Jede Aufgabe ist freiwillig.',
     reim: 'Die aktive Person nennt drei verschiedene Wörter, die sich auf das Startwort reimen.',
     oneword: 'Gib ein einziges Hinweiswort ohne Bestandteile des Zielbegriffs. Ein richtiger Treffer der Mitspieler zählt.',
     sound: 'Stelle den Begriff nur mit Geräuschen dar. Worte und Gesten sind aus. Ein richtiger Treffer zählt.',
     drei: 'Nenne drei unterschiedliche, passende Beispiele zur Kategorie.',
-    rueckwaerts: 'Tragt die Namen im Uhrzeigersinn ein. Die erste Person zieht die Karte und liest das Wort vor. Die nächste Person buchstabiert rückwärts und bekommt bei Erfolg den Punkt. Beide Rollen rücken pro Zug einen Platz weiter. Beispiel: LAMPE → E – P – M – A – L.',
+    rueckwaerts: 'Die nächste Person im Uhrzeigersinn druckt die Karte und liest das Wort vor. Die aktive Person buchstabiert es rückwärts, ohne auf die Karte zu schauen. Beispiel: LAMPE → E – P – M – A – L.',
     merkduell: 'Die nächste Person im Uhrzeigersinn liest die fünf Wörter einmal vor und hält die Karte verdeckt. Dann startet der Countdown. Die aktive Person bekommt einen Punkt für mindestens drei richtige Wörter in beliebiger Reihenfolge.',
     maulwurf: 'Alle sehen nacheinander verdeckt ein Wort am Bildschirm. Eine Person bekommt ein leicht anderes Wort und weiß es selbst nicht. Jeder gibt reihum kurze Hinweise, dann zeigen alle gleichzeitig auf den Verdächtigen. Es wird nichts gedruckt.',
     random: 'Die Karten wechseln zwischen den Minispielen. Die Regel des gezogenen Kartentyps gilt für den Zug.'
@@ -197,15 +198,12 @@
   const defaultClassicTime = id => classicTimes[id] ?? game().time;
   let focusClassicOptions = false;
   const participants = () => (S.classic.mode === 'single' ? S.classic.players : S.classic.teams);
+  /* SECRET: Die Lösung steht auf der Karte, also druckt jemand anderes. GUESS: Die anderen raten. TASK: Die Aufgabe hören alle. */
+  const SECRET = ['quiz', 'merkduell', 'rueckwaerts', 'werbin'], GUESS = ['erklaer', 'panto', 'kritzel', 'summ', 'oneword', 'sound'], TASK = ['quiz', 'merkduell', 'rueckwaerts', 'challenge', 'reim', 'drei'];
   function classicTurn(g = activeGame()) {
     const roster = participants(), index = S.classic.turnIdx % roster.length;
-    /* Wer am Zug ist, darf diese Karten nicht sehen: Die nächste Person zieht und hält sie. */
-    if (['merkduell', 'quiz', 'werbin'].includes(g.id)) return { solver: roster[index], reader: roster[(index + 1) % roster.length] };
-    if (g.id !== 'rueckwaerts') return { solver: roster[index], reader: null };
-    if (S.classic.gameId === 'rueckwaerts') {
-      return { solver: roster[(index + 1) % roster.length], reader: roster[index] };
-    }
-    return { solver: roster[index], reader: roster[(index + roster.length - 1) % roster.length] };
+    /* Wer am Zug ist, darf diese Karten nicht sehen: Immer die nächste Person druckt und hält sie. */
+    return { solver: roster[index], reader: SECRET.includes(g.id) ? roster[(index + 1) % roster.length] : null };
   }
   function participantVoice(participant) {
     const members = participant.members;
@@ -484,14 +482,41 @@
     ensureChamp();
     c.gameSerial='G'+(++S.champ.gameSerial);c.roundScores={};
     saveClassicOptions();
-    Object.assign(c, { round: 1, turnIdx: 0, scores: {}, turnPoints: 0, card: null, cardNo: 0, lastRandomGame: null, finished: false, started:true, mole:null, who:null });
+    Object.assign(c, { round: 1, turnIdx: 0, scores: {}, turnPoints: 0, card: null, cardNo: 0, lastRandomGame: null, finished: false, started:true, mole:null, who:null, pick:null, upcoming:null });
     c.deck = deck;
     joinMarket(marketNames(participants()), 'classic');
     resetTimer();
     go('classic-play');
   }
 
+  /* Zufallschaos: Spiel für den nächsten Zug auslosen. Die passende Karte kommt oben auf den Stapel. */
+  function prepareRandom() {
+    const c = S.classic;
+    if (c.gameId !== 'random' || !c.started || c.finished || c.card || c.upcoming || !c.deck.length) return;
+    const available = [...new Set(c.deck.map(x => x.gameId))], choices = available.length > 1 ? available.filter(id => id !== c.lastRandomGame) : available;
+    c.upcoming = choices[Math.floor(Math.random() * choices.length)];
+    c.deck.push(...c.deck.splice(c.deck.findLastIndex(x => x.gameId === c.upcoming), 1));
+    persist();
+  }
+  /* Ein Satz über dem großen Knopf: Wer druckt für wen, und was machen die anderen? */
+  function renderCall() {
+    const c = S.classic, g = activeGame(), { solver, reader } = classicTurn(g), me = `<span class="who-target">${esc(participantVoice(solver))}</span>`, by = reader && `<span class="who-printer">${esc(participantVoice(reader))}</span>`;
+    const phase = $('#playBar').dataset.phase, others = c.mode === 'teams' ? 'Das eigene Team' : 'Alle anderen', guess = GUESS.includes(g.id), who = g.id === 'werbin';
+    const text = phase === 'draw' ? (reader ? [`${by} druckt für ${me}`, `${esc(participantVoice(solver))} schaut weg`] : guess ? [`${me} druckt selbst`, `${others} ${c.mode === 'teams' ? 'schaut' : 'schauen'} weg`] : [`${me} druckt selbst`, 'Die Aufgabe dürfen alle hören'])
+      : phase === 'pick' ? (c.pick.kind === 'guess' ? ['Wer hat es erraten?', `${esc(participantVoice(solver))} hat schon einen Punkt`] : ['Schafft es jemand anderes?', 'Wer es zuerst kann, bekommt den Punkt'])
+      : reader ? (who ? [`${me} fragt`, 'Alle anderen antworten mit Ja oder Nein'] : [`${by} liest vor`, `${esc(participantVoice(solver))} ${{ quiz: 'antwortet', merkduell: 'merkt sich die Wörter', rueckwaerts: 'buchstabiert rückwärts' }[g.id]}`])
+      : guess ? [`${me} ist dran`, `${others} ${c.mode === 'teams' ? 'rät' : 'raten'}`] : [`${me} liest vor und legt los`, 'Alle anderen passen auf, ob es stimmt'];
+    const html = `<b>${text[0]}</b><span>${text[1]}</span>`, el = $('#playCall');
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+  function renderPick() {
+    const c = S.classic, box = $('#pickBar');
+    if (!c.pick) { box.replaceChildren(); return; }
+    box.innerHTML = c.pick.ids.map(id => { const p = participants().find(x => x.id === id); return p ? `<button class="mole-chip" data-action="pick" data-id="${esc(id)}">${esc(p.name)}</button>` : ''; }).join('')
+      + `<button class="mole-chip pick-none" data-action="pick" data-id="">${c.pick.kind === 'guess' ? 'Weiß nicht' : 'Niemand'}</button>`;
+  }
   function renderPlay() {
+    prepareRandom();
     const c = S.classic, g = activeGame(), {solver:p, reader} = classicTurn(g);
     $('#playGame').innerHTML = icon(g.icon) + esc(g.name);
     $('#playRound').textContent = c.round; $('#playRounds').textContent = c.rounds;
@@ -501,7 +526,7 @@
     const soloTask = ['challenge','reim','drei'].includes(g.id);
     $('#curRole').textContent = g.id === 'rueckwaerts' ? 'Buchstabiert' : g.id === 'merkduell' ? 'Merkt sich die Wörter' : g.id === 'quiz' ? 'Antwortet' : g.id === 'werbin' ? 'Rät' : 'Am Zug';
     $('#curSub').textContent = reader
-      ? (c.mode === 'teams' ? participantVoice(p) + ' · ' : '') + participantVoice(reader) + (g.id === 'werbin' ? ' zieht die Karte. Nicht hinschauen!' : ' zieht die Karte und liest vor')
+      ? (c.mode === 'teams' ? participantVoice(p) + ' · ' : '') + participantVoice(reader) + (g.id === 'werbin' ? ' druckt die Karte. Nicht hinschauen!' : ' druckt die Karte und liest vor')
       : c.mode === 'teams' ? 'Für das Team am Zug: ' + participantVoice(p) : soloTask ? 'Die anderen passen auf, ob es stimmt' : 'Alle anderen raten mit';
     $('#turnPoints').textContent = score(p.id);
     $('#miniRank').innerHTML = rankingClassic().slice(0, 6).map((r, i) => `<li class="${r.id === p.id ? 'me' : ''}"><span class="muted">${r.rank}.</span><span class="avatar tone-${r.tone}">${initial(r.name)}</span>${esc(r.name)}<b>${r.points}</b></li>`).join('');
@@ -511,7 +536,7 @@
     const rules = [g.id === c.gameId ? '' : classicOptions(g.id).rules, c.houseRules].filter(Boolean).join('\n');
     $('#classicTurnHouseRules').textContent = rules ? 'Hausregeln: ' + rules : '';
     $('#classicTurnHouseRules').hidden = !rules;
-    updateTimer();
+    renderPick(); updateTimer();
   }
 
   /* Timer: zehnmal pro Sekunde statt bei jedem Bild, Ring über stroke-dashoffset */
@@ -532,8 +557,9 @@
     $('#btnTimer').disabled = untimed;
     $('[data-action="timer-reset"]').disabled = untimed;
     /* Nächster Schritt: Karte ziehen, Zeit starten, werten. */
-    const fresh = !untimed && !t.running && t.left === S.classic.turnTime, phase = !S.classic.card ? 'draw' : fresh ? 'start' : 'answer';
+    const fresh = !untimed && !t.running && t.left === S.classic.turnTime, phase = !S.classic.card ? 'draw' : S.classic.pick ? 'pick' : fresh ? 'start' : 'answer';
     const bar = $('#playBar'); if (bar.dataset.phase !== phase) bar.dataset.phase = phase;
+    if (!t.running) renderCall();
     $('.timer-ctl').classList.toggle('is-idle', phase !== 'answer' || untimed);
     $('#cardLinks').hidden = !S.classic.card;
   }
@@ -542,6 +568,7 @@
     if (S.classic.untimed) return;
     if (t.running) { stopTimer(); updateTimer(); return; }
     if(!S.classic.card){toast('Zuerst eine Karte ziehen','file');return;}
+    if(S.classic.pick)return;
     if(t.left<=0){toast('Zeit abgelaufen – Zug beenden','clock');return;}
     t.running = true; t.last = performance.now();
     const loop = () => {
@@ -559,29 +586,47 @@
     if(c.finished||!c.started)return;
     if(!c.card){
       if(!c.deck.length){toast('Alle Karten wurden bereits gespielt','flag');return;}
-      if(c.gameId==='random'){
-        const available = [...new Set(c.deck.map(x=>x.gameId))];
-        const choices = available.length > 1 ? available.filter(id => id !== c.lastRandomGame) : available;
-        const id = choices[Math.floor(Math.random()*choices.length)], i = c.deck.findLastIndex(x=>x.gameId===id);
-        c.lastRandomGame = id;
-        c.card=c.deck.splice(i,1)[0];
-      }else c.card=c.deck.pop();
+      prepareRandom();
+      c.card=c.deck.pop();
+      if(c.gameId==='random'){c.lastRandomGame=c.card.gameId;c.upcoming=null;}
       c.cardNo++;c.seen=E.markSeen(D,c.seen,c.card);persist();renderPlay();
     }
     secretPrint(PRINT.card(),'Classic-Karte #'+pad(c.cardNo));
   }
   function answer(kind) {
     const c=S.classic;if(!c.started||c.finished||!c.card){toast('Zuerst eine Karte ziehen','file');return;}
+    if(c.pick)return;
     if(kind==='ok'){
       if(!c.untimed&&c.timer.left<=0){toast('Zeit abgelaufen – kein Punkt','clock');return;}
       if(!c.untimed&&c.timer.left===c.turnTime&&!c.timer.running){toast('Zuerst den Countdown starten','clock');return;}
-      const {solver:p}=classicTurn();c.scores[p.id]=score(p.id)+1;c.roundScores||={};c.roundScores[p.id]=(c.roundScores[p.id]||0)+1;marketClassic(p,1);flash('ok');
-    }else if(kind==='bad')flash('bad');
+      const {solver:p}=classicTurn(),id='c'+Date.now();
+      classicPoint(p,id);flash('ok');
+      if(GUESS.includes(c.card.gameId)&&askOthers('guess',[p.id],id))return;
+    }else if(kind==='bad'){
+      flash('bad');
+      const {solver:p,reader}=classicTurn();
+      if(TASK.includes(c.card.gameId)&&askOthers('steal',[p.id,reader?.id]))return;
+    }
     endTurn();persist();
+  }
+  function classicPoint(p,id){const c=S.classic;c.scores[p.id]=score(p.id)+1;c.roundScores||={};c.roundScores[p.id]=(c.roundScores[p.id]||0)+1;marketClassic(p,1,id);}
+  /* Alle spielen mit: Wer errät oder es besser weiß, bekommt auch einen Punkt. Nur für Einzelspieler, abschaltbar. */
+  function askOthers(kind, without, id = null) {
+    const c = S.classic, ids = participants().map(p => p.id).filter(x => !without.includes(x));
+    if (!S.settings.classicJoin || c.mode !== 'single' || !ids.length) return false;
+    stopTimer();
+    if (kind === 'guess' && ids.length === 1) { classicPoint(participants().find(p => p.id === ids[0]), id); return false; }
+    c.pick = { kind, ids, id }; persist(); renderPlay(); return true;
+  }
+  function pickOther(pid) {
+    const c = S.classic; if (!c.pick || c.finished) return;
+    const p = c.pick.ids.includes(pid) && participants().find(x => x.id === pid);
+    if (p) { classicPoint(p, c.pick.id || undefined); PP_SOUND.play('pop'); }
+    endTurn(); persist();
   }
   function endTurn() {
     const c = S.classic;
-    if(!c.started||c.finished)return; stopTimer(); c.turnPoints = 0; c.card = null; c.turnIdx++;
+    if(!c.started||c.finished)return; stopTimer(); c.turnPoints = 0; c.card = null; c.pick = null; c.upcoming = null; c.turnIdx++;
     $('#playCard').dataset.state = 'empty'; $('#cardHint').textContent = 'Noch keine Karte';
     if (c.turnIdx >= participants().length && finishRound()) return;
     resetTimer(); renderPlay();
@@ -2297,7 +2342,7 @@
     'draw-card': drawCard,
     'reprint-card': () => drawCard(),
     'preview-card': () => {if(S.classic.card&&confirm('Geheimen Karteninhalt jetzt auf dem Bildschirm anzeigen?'))openPrint(PRINT.card(),'Classic-Spielkarte');},
-    answer: el => answer(el.dataset.kind),
+    answer: el => answer(el.dataset.kind), pick: el => pickOther(el.dataset.id),
     'end-turn': endTurn,
     'ceremony-classic': () => { if(!S.classic.finished){toast('Spiel noch nicht beendet','clock');return;} S.ceremony = { source: 'classic', ranking: rankingClassic() }; go('ceremony'); },
     'add-vag-agent': addVagAgent,
