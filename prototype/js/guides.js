@@ -177,7 +177,7 @@
     random: {
       goal: 'Jeder Zug ist ein Überraschungs-Minispiel aus allen Classic-Spielen.',
       steps: [
-        'Auf dem Bildschirm steht vor dem Drucken, welches Spiel kommt und wer für wen druckt.',
+        'Zufallschaos anklicken, und das erste Zufallsspiel ist sofort offen. Dort steht auch, wer für wen druckt.',
         'Es gilt die Regel des gezogenen Spiels – sie wird beim Zug angezeigt.',
         'Countdown starten, spielen, die Spielleitung trägt „Richtig“ oder „Falsch“ ein.'
       ],

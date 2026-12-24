@@ -259,6 +259,8 @@
     c.untimed = game().untimed || (options.untimed ?? false);
     c.houseRules = options.rules ?? '';
     focusClassicOptions = configure;
+    /* Zufallschaos: ein Klick, und das erste Zufallsspiel ist offen. Ohne eingetragene Namen erst zur Einrichtung. */
+    if (id === 'random' && !configure && (S.guests.length || S.champ.roster.length)) { renderSetup(); startClassic(); if (c.started) return; }
     go('classic-setup');
   }
   function saveClassicOptions() {

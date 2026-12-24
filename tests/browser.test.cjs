@@ -167,7 +167,8 @@ async function checkNight(browser) {
   for (const game of games.filter(id => id !== 'erklaer' && id !== 'maulwurf')) {
     await page.getByRole('button', { name: 'Weitere Spiele' }).click();
     await route('classic');
-    await page.locator(`.tile[data-id="${game}"]`).click();
+    /* Zufallschaos startet per Kachel sofort. Eigene Zeit geht über Anleitung → Einstellungen. */
+    if (game === 'random') { await page.locator('.game-options[data-game="random"]').click(); await click('guide-options'); } else await page.locator(`.tile[data-id="${game}"]`).click();
     await route('classic-setup');
     assert.ok(await page.locator('[data-edit="player"]').first().isDisabled());
     assert.ok(await page.locator('[data-action="move-seat"]').nth(1).isDisabled());
@@ -1031,7 +1032,7 @@ async function checkTogether(browser, teams = false) {
     }
     for (const id of ['challenge', 'reim', 'drei']) { await start(id); assert.match(await call(), /Nils druckt selbst[\s\S]*alle hören/); await draw(); await say('bad'); assert.deepEqual(await chips(), ['Paul', 'Mara', 'Eva', 'Niemand']); await pick('Paul'); }
     /* Zufallschaos: Spiel und Druckperson stehen vor dem Drucken fest, auch nach Neuladen */
-    await start('random'); const secret = ['quiz', 'merkduell', 'rueckwaerts', 'werbin'], met = new Set();
+    await go('classic'); await page.locator('.tile[data-id="random"]').click(); await page.locator('.view[data-view="classic-play"].active').waitFor(); await shot('chaos'); const secret = ['quiz', 'merkduell', 'rueckwaerts', 'werbin'], met = new Set();
     for (let i = 0; i < 11; i++) {
       const before = (await state()).classic, me = names[i % 4], next = names[(i + 1) % 4]; if (i === 2) { await page.reload(); await page.locator('#playCall b').waitFor(); assert.equal((await state()).classic.upcoming, before.upcoming); }
       assert.ok((await call()).startsWith(secret.includes(before.upcoming) ? next + ' druckt für ' + me : me + ' druckt selbst')); met.add(before.upcoming);
